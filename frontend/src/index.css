@@ -1,0 +1,182 @@
+/* Tailwind CSS Directives */
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* Mobile POS specific styles */
+@import './styles/mobile.css';
+
+@layer base {
+  html {
+    font-family: 'Inter', system-ui, sans-serif;
+    height: 100%;
+  }
+  
+  body {
+    @apply bg-gray-50 text-gray-900;
+    height: 100%;
+    margin: 0;
+    padding: 0;
+  }
+  
+  #root {
+    height: 100vh;
+    height: 100dvh; /* Dynamic viewport height for mobile */
+    height: -webkit-fill-available; /* iOS Safari fallback */
+    display: flex;
+    flex-direction: column;
+  }
+}
+
+@layer components {
+  .btn {
+    @apply inline-flex items-center justify-center px-4 py-2 border border-transparent text-sm font-medium rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-offset-2 transition-colors duration-200;
+  }
+  
+  .btn-primary {
+    @apply btn bg-primary-600 text-white hover:bg-primary-700 focus:ring-primary-500;
+  }
+  
+  .btn-secondary {
+    @apply btn bg-white text-gray-700 border-gray-300 hover:bg-gray-50 focus:ring-primary-500;
+  }
+  
+  .btn-danger {
+    @apply btn bg-red-600 text-white hover:bg-red-700 focus:ring-red-500;
+  }
+  
+  .input {
+    @apply block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm placeholder-gray-400 focus:outline-none focus:ring-primary-500 focus:border-primary-500 sm:text-sm;
+  }
+  
+  .card {
+    @apply bg-white overflow-hidden shadow rounded-lg;
+  }
+  
+  .card-header {
+    @apply px-4 py-5 sm:px-6 border-b border-gray-200;
+  }
+  
+  .card-body {
+    @apply px-4 py-5 sm:p-6;
+  }
+
+  /* Mobile-first responsive utilities */
+  .mobile-container {
+    @apply px-3 sm:px-4 lg:px-6;
+  }
+  
+  .mobile-card {
+    @apply bg-white rounded-lg shadow-sm border border-gray-100 p-3 sm:p-4 lg:p-6;
+  }
+  
+  .mobile-grid {
+    @apply grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-4 lg:gap-6;
+  }
+  
+  .mobile-button {
+    @apply px-3 py-2 sm:px-4 sm:py-2.5 text-sm sm:text-base font-medium rounded-lg transition-colors;
+  }
+  
+  .mobile-input {
+    @apply w-full px-3 py-2.5 sm:py-3 border border-gray-200 rounded-lg text-base sm:text-sm focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-transparent;
+  }
+  
+  .mobile-text-xs {
+    @apply text-xs sm:text-sm;
+  }
+  
+  .mobile-text-sm {
+    @apply text-sm sm:text-base;
+  }
+  
+  .mobile-text-base {
+    @apply text-base sm:text-lg;
+  }
+  
+  .mobile-text-lg {
+    @apply text-lg sm:text-xl;
+  }
+  
+  .mobile-text-xl {
+    @apply text-xl sm:text-2xl;
+  }
+
+  /* Touch-friendly interactions */
+  .touch-manipulation {
+    touch-action: manipulation;
+  }
+  
+  /* Ensure minimum tap target size on mobile */
+  @media (max-width: 1023px) {
+    button, .btn, input[type="button"], input[type="submit"] {
+      min-height: 44px;
+      touch-action: manipulation;
+    }
+    
+    /* Mobile-specific tap highlight */
+    button:active, .btn:active {
+      background-color: rgba(0, 0, 0, 0.1);
+    }
+  }
+  
+  /* Safe area padding for devices with notches */
+  @supports (padding: max(0px)) {
+    .safe-area-top {
+      padding-top: max(env(safe-area-inset-top), 1rem);
+    }
+    
+    .safe-area-bottom {
+      padding-bottom: max(env(safe-area-inset-bottom), 1rem);
+    }
+  }
+
+  /* Laptop and desktop specific styles */
+  @media (min-width: 1024px) and (max-width: 1440px) {
+    /* Laptop screens - optimize for better list viewing */
+    .laptop-optimized-table {
+      max-height: calc(100vh - 200px);
+      overflow-y: auto;
+    }
+    
+    .laptop-optimized-container {
+      height: calc(100vh - 120px);
+      overflow: hidden;
+    }
+    
+    /* Better spacing for laptop screens */
+    .laptop-spacing {
+      padding: 1rem 1.5rem;
+    }
+    
+    /* Optimize table row height for laptop */
+    .laptop-table-row {
+      min-height: 48px;
+    }
+  }
+
+  /* Desktop screens - full height utilization */
+  @media (min-width: 1441px) {
+    .desktop-optimized-table {
+      max-height: calc(100vh - 180px);
+      overflow-y: auto;
+    }
+    
+    .desktop-optimized-container {
+      height: calc(100vh - 100px);
+      overflow: hidden;
+    }
+  }
+} 
+
+/* Hide number input spinners (up/down arrows) across browsers */
+input[type="number"]::-webkit-outer-spin-button,
+input[type="number"]::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+
+input[type="number"] {
+  -moz-appearance: textfield; /* Firefox */
+  appearance: textfield;      /* Standard */
+}
