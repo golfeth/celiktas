@@ -87,7 +87,7 @@ export const AuthProvider = ({ children }) => {
       setError(null);
       setLoading(true);
       
-      const { data, error } = await supabase.auth.signInWithPassword({
+      const { error } = await supabase.auth.signInWithPassword({
         email: credentials.email,
         password: credentials.password
       });
@@ -126,7 +126,7 @@ export const AuthProvider = ({ children }) => {
       setError(null);
       setLoading(true);
       
-      const { data, error } = await supabase.auth.signUp({
+      const { error } = await supabase.auth.signUp({
         email: credentials.email,
         password: credentials.password,
         options: {
@@ -139,7 +139,7 @@ export const AuthProvider = ({ children }) => {
         return { success: false, error: error.message };
       }
 
-      return { success: true, data };
+      return { success: true };
     } catch (err) {
       const errorMessage = err.message || 'Sign up failed';
       setError(errorMessage);
