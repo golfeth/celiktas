@@ -17,7 +17,9 @@ CREATE TABLE categories (
     category_code INTEGER DEFAULT 0,
     is_active BOOLEAN DEFAULT true,
     created_at TIMESTAMPTZ DEFAULT NOW(),
-    updated_at TIMESTAMPTZ DEFAULT NOW()
+    updated_at TIMESTAMPTZ DEFAULT NOW(),
+    created_by UUID REFERENCES auth.users(id),
+    updated_by UUID REFERENCES auth.users(id)
 );
 
 -- Products Table
@@ -40,7 +42,8 @@ CREATE TABLE products (
     is_active BOOLEAN DEFAULT true,
     created_at TIMESTAMPTZ DEFAULT NOW(),
     updated_at TIMESTAMPTZ DEFAULT NOW(),
-    created_by UUID REFERENCES auth.users(id)
+    created_by UUID REFERENCES auth.users(id),
+    updated_by UUID REFERENCES auth.users(id)
 );
 
 -- Customers Table
@@ -59,7 +62,8 @@ CREATE TABLE customers (
     is_active BOOLEAN DEFAULT true,
     created_at TIMESTAMPTZ DEFAULT NOW(),
     updated_at TIMESTAMPTZ DEFAULT NOW(),
-    created_by UUID REFERENCES auth.users(id)
+    created_by UUID REFERENCES auth.users(id),
+    updated_by UUID REFERENCES auth.users(id)
 );
 
 -- Sales Table (for future use)
@@ -138,6 +142,27 @@ CREATE POLICY "Enable all access for authenticated users" ON sales FOR ALL USING
 
 CREATE POLICY "Enable read access for authenticated users" ON sale_items FOR SELECT USING (auth.role() = 'authenticated');
 CREATE POLICY "Enable all access for authenticated users" ON sale_items FOR ALL USING (auth.role() = 'authenticated');
+
+-- User Roles Table
+CREATE TABLE user_roles (
+    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    user_id UUID REFERENCES auth.users(id) ON DELETE CASCADE,
+    role VARCHAR(20) NOT NULL CHECK (role IN ('admin', 'warehouse', 'reception')),
+    created_at TIMESTAMPTZ DEFAULT NOW(),
+    updated_at TIMESTAMPTZ DEFAULT NOW(),
+    created_by UUID REFERENCES auth.users(id)
+);
+
+-- User Roles Index
+CREATE INDEX idx_user_roles_user_id ON user_roles(user_id);
+CREATE INDEX idx_user_roles_role ON user_roles(role);
+
+-- User Roles RLS
+ALTER TABLE user_roles ENABLE ROW LEVEL SECURITY;
+
+-- User Roles Policies
+CREATE POLICY "Enable read access for authenticated users" ON user_roles FOR SELECT USING (auth.role() = 'authenticated');
+CREATE POLICY "Enable all access for authenticated users" ON user_roles FOR ALL USING (auth.role() = 'authenticated');
 
 -- Insert some sample data
 INSERT INTO categories (name, description, color, order_index) VALUES

@@ -2,8 +2,10 @@ import React, { useState, useEffect } from 'react';
 import { Plus, Edit2, Trash2, Folder } from 'lucide-react';
 
 import { categoriesAPI } from '../utils/api';
+import { useAuth } from '../contexts/AuthContext';
 
 const Categories = () => {
+  const { user } = useAuth();
   const [categories, setCategories] = useState([]);
   const [loading, setLoading] = useState(true);
   const [showAddModal, setShowAddModal] = useState(false);
@@ -96,9 +98,9 @@ const Categories = () => {
     try {
       console.log('Form data being submitted:', formData);
       if (showEditModal) {
-        await categoriesAPI.update(selectedCategory._id || selectedCategory.id, formData);
+        await categoriesAPI.update(selectedCategory._id || selectedCategory.id, formData, user?.id);
       } else {
-        await categoriesAPI.create(formData);
+        await categoriesAPI.create(formData, user?.id);
       }
       
       await fetchCategories();

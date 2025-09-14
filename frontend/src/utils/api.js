@@ -138,10 +138,15 @@ export const productsAPI = {
     return { data };
   },
 
-  createProduct: async (productData) => {
+  createProduct: async (productData, userId = null) => {
+    const dataWithUser = {
+      ...productData,
+      created_by: userId
+    };
+    
     const { data, error } = await supabase
       .from('products')
-      .insert([productData])
+      .insert([dataWithUser])
       .select()
       .single();
 
@@ -149,10 +154,15 @@ export const productsAPI = {
     return { data };
   },
 
-  updateProduct: async (id, productData) => {
+  updateProduct: async (id, productData, userId = null) => {
+    const dataWithUser = {
+      ...productData,
+      updated_by: userId
+    };
+    
     const { data, error } = await supabase
       .from('products')
-      .update(productData)
+      .update(dataWithUser)
       .eq('id', id)
       .select()
       .single();
@@ -296,7 +306,7 @@ export const customersAPI = {
     return { data: { customer } };
   },
 
-  createCustomer: async (customerData) => {
+  createCustomer: async (customerData, userId = null) => {
     // Convert camelCase to snake_case for Supabase
     const supabaseData = {
       first_name: customerData.firstName,
@@ -308,7 +318,8 @@ export const customersAPI = {
       district: customerData.district,
       tc_number: customerData.tcNumber,
       balance: 0,
-      is_active: true
+      is_active: true,
+      created_by: userId
     };
 
     // Generate customer code
@@ -337,7 +348,7 @@ export const customersAPI = {
     return { data };
   },
 
-  updateCustomer: async (id, customerData) => {
+  updateCustomer: async (id, customerData, userId = null) => {
     // Convert camelCase to snake_case for Supabase
     const supabaseData = {
       first_name: customerData.firstName,
@@ -347,7 +358,8 @@ export const customersAPI = {
       address: customerData.address,
       city: customerData.city,
       district: customerData.district,
-      tc_number: customerData.tcNumber
+      tc_number: customerData.tcNumber,
+      updated_by: userId
     };
 
     const { data, error } = await supabase
@@ -428,6 +440,120 @@ export const customersAPI = {
     Promise.reject(new Error('Balance transaction feature is not yet implemented')),
 };
 
+// User Roles API
+export const userRolesAPI = {
+  getUserRole: async (userId) => {
+    const { data, error } = await supabase
+      .from('user_roles')
+      .select('role')
+      .eq('user_id', userId)
+      .single();
+
+    if (error && error.code !== 'PGRST116') { // PGRST116 is "no rows found"
+      throw error;
+    }
+    
+    return { data: { role: data?.role || 'reception' } }; // Default to reception if no role found
+  },
+
+  setUserRole: async (userId, role, createdBy) => {
+    // First, delete existing role
+    await supabase
+      .from('user_roles')
+      .delete()
+      .eq('user_id', userId);
+
+    // Insert new role
+    const { data, error } = await supabase
+      .from('user_roles')
+      .insert([{
+        user_id: userId,
+        role: role,
+        created_by: createdBy
+      }])
+      .select()
+      .single();
+
+    if (error) throw error;
+    return { data };
+  },
+
+  getAllUsersWithRoles: async () => {
+    const { data, error } = await supabase
+      .from('user_roles')
+      .select(`
+        *,
+        auth.users!user_roles_user_id_fkey(id, email, created_at)
+      `);
+
+    if (error) throw error;
+    return { data };
+  },
+
+  createUser: async (userData) => {
+    // Create user in Supabase Auth using signUp (normal user registration)
+    const { data: authData, error: authError } = await supabase.auth.signUp({
+      email: userData.email,
+      password: userData.password,
+      options: {
+        email_confirm: true
+      }
+    });
+
+    if (authError) throw authError;
+
+    if (!authData.user) {
+      throw new Error('Kullanıcı oluşturulamadı');
+    }
+
+    // Set user role
+    const { data: roleData, error: roleError } = await supabase
+      .from('user_roles')
+      .insert([{
+        user_id: authData.user.id,
+        role: userData.role,
+        created_by: userData.createdBy
+      }])
+      .select()
+      .single();
+
+    if (roleError) throw roleError;
+
+    return { data: { user: authData.user, role: roleData } };
+  },
+
+  deleteUser: async (userId) => {
+    // Delete user role first
+    const { error: roleError } = await supabase
+      .from('user_roles')
+      .delete()
+      .eq('user_id', userId);
+
+    if (roleError) throw roleError;
+
+    // Note: User deletion from auth requires admin privileges
+    // For now, we only delete the role, user remains in auth but without access
+    console.warn('Kullanıcı rolü silindi, ancak auth kullanıcısı hala mevcut. Admin panelinden tam silme yapılabilir.');
+
+    return { data: { success: true } };
+  },
+
+  // Get all users from auth (for debugging)
+  getAllAuthUsers: async () => {
+    // This is a workaround - we can't directly query auth.users from frontend
+    // Instead, we'll get users through the user_roles table
+    const { data, error } = await supabase
+      .from('user_roles')
+      .select(`
+        *,
+        auth.users!user_roles_user_id_fkey(id, email, created_at, email_confirmed_at)
+      `);
+
+    if (error) throw error;
+    return { data };
+  }
+};
+
 // Categories API - Using Supabase directly
 export const categoriesAPI = {
   getAll: async () => {
@@ -462,7 +588,7 @@ export const categoriesAPI = {
     return { data };
   },
 
-  create: async (categoryData) => {
+  create: async (categoryData, userId = null) => {
     // Transform frontend data to backend format
     const payload = {
       name: categoryData.name,
@@ -474,6 +600,7 @@ export const categoriesAPI = {
       barcode_prefix_length: typeof categoryData.barcodePrefixLength === 'number' ? categoryData.barcodePrefixLength : 3,
       barcode_enabled: categoryData.barcodeEnabled !== false,
       category_code: typeof categoryData.categoryCode === 'number' ? categoryData.categoryCode : 0,
+      created_by: userId
     };
 
     const { data, error } = await supabase
@@ -493,7 +620,7 @@ export const categoriesAPI = {
     return { data: { category: categoryResponse } };
   },
 
-  update: async (id, categoryData) => {
+  update: async (id, categoryData, userId = null) => {
     // Transform frontend data to backend format
     const payload = {
       name: categoryData.name,
@@ -505,6 +632,7 @@ export const categoriesAPI = {
       barcode_prefix_length: categoryData.barcodePrefixLength,
       barcode_enabled: categoryData.barcodeEnabled,
       category_code: categoryData.categoryCode,
+      updated_by: userId
     };
 
     // Remove undefined values

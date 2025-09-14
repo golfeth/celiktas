@@ -13,8 +13,11 @@ import {
   RefreshCw
 } from 'lucide-react';
 import { customersAPI } from '../utils/api';
+import { useAuth } from '../contexts/AuthContext';
 
 const Customers = () => {
+  const { user } = useAuth();
+  
   // Helper functions for number formatting
   const formatNumberForDisplay = (value) => {
     if (value === null || value === undefined || isNaN(value)) return '0,00';
@@ -302,11 +305,11 @@ const Customers = () => {
       
       if (selectedCustomer) {
         // Update existing customer
-        await customersAPI.updateCustomer(selectedCustomer.id, formData);
+        await customersAPI.updateCustomer(selectedCustomer.id, formData, user?.id);
         console.log('Customer updated successfully');
       } else {
         // Create new customer
-        const result = await customersAPI.createCustomer(formData);
+        const result = await customersAPI.createCustomer(formData, user?.id);
         console.log('Customer created successfully:', result);
       }
       

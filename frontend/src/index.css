@@ -4,7 +4,6 @@
 @tailwind utilities;
 
 /* Mobile POS specific styles */
-@import './styles/mobile.css';
 
 @layer base {
   html {

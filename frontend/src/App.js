@@ -28,6 +28,42 @@ const ProtectedRoute = ({ children }) => {
   return children;
 };
 
+// Permission Route component
+const PermissionRoute = ({ children, permission }) => {
+  const { isAuthenticated, loading, hasPermission } = useAuth();
+
+  if (loading) {
+    return (
+      <div className="min-h-screen flex items-center justify-center">
+        <div className="animate-spin rounded-full h-32 w-32 border-b-2 border-blue-600"></div>
+      </div>
+    );
+  }
+
+  if (!isAuthenticated) {
+    return <Navigate to="/login" replace />;
+  }
+
+  if (!hasPermission(permission)) {
+    return (
+      <div className="min-h-screen flex items-center justify-center">
+        <div className="text-center">
+          <h1 className="text-2xl font-bold text-gray-900 mb-4">Erişim Reddedildi</h1>
+          <p className="text-gray-600 mb-4">Bu sayfaya erişim yetkiniz bulunmamaktadır.</p>
+          <button 
+            onClick={() => window.history.back()}
+            className="px-4 py-2 bg-blue-600 text-white rounded hover:bg-blue-700"
+          >
+            Geri Dön
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  return children;
+};
+
 // Public Route component (redirect if already authenticated)
 const PublicRoute = ({ children }) => {
   const { isAuthenticated, loading } = useAuth();
@@ -64,55 +100,55 @@ const AppRoutes = () => {
       <Route
         path="/"
         element={
-          <ProtectedRoute>
+          <PermissionRoute permission="dashboard">
             <Layout pageTitle="Ana Sayfa">
               <Dashboard />
             </Layout>
-          </ProtectedRoute>
+          </PermissionRoute>
         }
       />
 
       <Route
         path="/products"
         element={
-          <ProtectedRoute>
+          <PermissionRoute permission="products">
             <Layout pageTitle="Ürün Yönetimi">
               <Products />
             </Layout>
-          </ProtectedRoute>
+          </PermissionRoute>
         }
       />
 
       <Route
         path="/customers"
         element={
-          <ProtectedRoute>
+          <PermissionRoute permission="customers">
             <Layout pageTitle="Müşteri Yönetimi">
               <Customers />
             </Layout>
-          </ProtectedRoute>
+          </PermissionRoute>
         }
       />
 
       <Route
         path="/categories"
         element={
-          <ProtectedRoute>
+          <PermissionRoute permission="categories">
             <Layout pageTitle="Kategori Yönetimi">
               <Categories />
             </Layout>
-          </ProtectedRoute>
+          </PermissionRoute>
         }
       />
 
       <Route
         path="/settings"
         element={
-          <ProtectedRoute>
+          <PermissionRoute permission="settings">
             <Layout pageTitle="Ayarlar">
               <Settings />
             </Layout>
-          </ProtectedRoute>
+          </PermissionRoute>
         }
       />
 
@@ -121,7 +157,6 @@ const AppRoutes = () => {
     </Routes>
   );
 };
-
 
 const App = () => {
   return (

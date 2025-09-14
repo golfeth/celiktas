@@ -15,7 +15,7 @@ import { useAuth } from '../contexts/AuthContext';
 
 
 const Products = () => {
-  const { isAuthenticated } = useAuth();
+  const { isAuthenticated, user } = useAuth();
   const [products, setProducts] = useState([]);
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState('');
@@ -184,10 +184,10 @@ const Products = () => {
     e.preventDefault();
     try {
       if (showEditModal && selectedProduct) {
-        await productsAPI.updateProduct(selectedProduct.id, formData);
+        await productsAPI.updateProduct(selectedProduct.id, formData, user?.id);
         console.log('Ürün bilgileri başarıyla güncellendi!', { duration: 3000 });
       } else {
-        await productsAPI.createProduct(formData);
+        await productsAPI.createProduct(formData, user?.id);
         console.log('Yeni ürün başarıyla eklendi!', { duration: 3000 });
       }
       

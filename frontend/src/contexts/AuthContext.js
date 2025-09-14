@@ -1,5 +1,6 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import { supabase } from '../config/supabase';
+import { userRolesAPI } from '../utils/api';
 
 const AuthContext = createContext();
 
@@ -13,25 +14,68 @@ export const useAuth = () => {
 
 export const AuthProvider = ({ children }) => {
   const [user, setUser] = useState(null);
+  const [userRole, setUserRole] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [session, setSession] = useState(null);
 
+  console.log('AuthProvider rendering - loading:', loading, 'user:', user?.email, 'error:', error);
+
+  // Load user role
+  const loadUserRole = async (userId) => {
+    if (!userId) {
+      setUserRole(null);
+      return;
+    }
+    
+    try {
+      const { data } = await userRolesAPI.getUserRole(userId);
+      setUserRole(data.role);
+    } catch (error) {
+      console.error('Error loading user role:', error);
+      setUserRole('reception'); // Default role
+    }
+  };
+
   // Check if user is logged in on app start
   useEffect(() => {
-    // Get initial session
-    supabase.auth.getSession().then(({ data: { session } }) => {
-      setSession(session);
-      setUser(session?.user ?? null);
-      setLoading(false);
-    });
+    const initializeAuth = async () => {
+      try {
+        // Get initial session
+        const { data: { session }, error } = await supabase.auth.getSession();
+        
+        if (error) {
+          console.error('Auth session error:', error);
+          setError('Authentication error: ' + error.message);
+        } else {
+          setSession(session);
+          setUser(session?.user ?? null);
+          if (session?.user) {
+            await loadUserRole(session.user.id);
+          }
+        }
+      } catch (err) {
+        console.error('Auth initialization error:', err);
+        setError('Failed to initialize authentication');
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    initializeAuth();
 
     // Listen for auth changes
     const {
       data: { subscription },
-    } = supabase.auth.onAuthStateChange((_event, session) => {
+    } = supabase.auth.onAuthStateChange(async (event, session) => {
+      console.log('Auth state changed:', event, session?.user?.email);
       setSession(session);
       setUser(session?.user ?? null);
+      if (session?.user) {
+        await loadUserRole(session.user.id);
+      } else {
+        setUserRole(null);
+      }
       setLoading(false);
     });
 
@@ -107,8 +151,26 @@ export const AuthProvider = ({ children }) => {
 
   const isAuthenticated = !!user;
 
+  // Permission check functions
+  const hasPermission = (permission) => {
+    if (!userRole) return false;
+    
+    const permissions = {
+      admin: ['dashboard', 'customers', 'products', 'categories', 'settings', 'users'],
+      warehouse: ['dashboard', 'products', 'categories'],
+      reception: ['dashboard', 'customers']
+    };
+    
+    return permissions[userRole]?.includes(permission) || false;
+  };
+
+  const isAdmin = () => userRole === 'admin';
+  const isWarehouse = () => userRole === 'warehouse';
+  const isReception = () => userRole === 'reception';
+
   const value = {
     user,
+    userRole,
     session,
     loading,
     error,
@@ -116,6 +178,10 @@ export const AuthProvider = ({ children }) => {
     logout,
     signUp,
     isAuthenticated,
+    hasPermission,
+    isAdmin,
+    isWarehouse,
+    isReception,
     setError
   };
 
