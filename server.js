@@ -48,6 +48,13 @@ const setupDatabase = async () => {
   }
 };
 
+// Supabase Admin SDK setup
+const { createClient } = require('@supabase/supabase-js');
+const supabaseAdmin = createClient(
+  process.env.SUPABASE_URL,
+  process.env.SUPABASE_SERVICE_ROLE_KEY // Service role key for admin operations
+);
+
 // API endpoints
 app.get('/', (req, res) => {
   res.json({
@@ -75,6 +82,169 @@ app.get('/api/health', async (req, res) => {
       status: 'ERROR',
       message: 'Health check failed',
       error: process.env.NODE_ENV === 'development' ? error.message : 'Internal server error'
+    });
+  }
+});
+
+// User Management API endpoints
+app.post('/api/users', async (req, res) => {
+  try {
+    const { email, password, role } = req.body;
+    
+    if (!email || !password || !role) {
+      return res.status(400).json({
+        error: 'Missing required fields',
+        message: 'Email, password, and role are required'
+      });
+    }
+
+    // Create user with admin SDK (bypasses signup restrictions)
+    const { data, error } = await supabaseAdmin.auth.admin.createUser({
+      email,
+      password,
+      email_confirm: true, // Auto-confirm email
+      user_metadata: {
+        role: role
+      }
+    });
+
+    if (error) {
+      console.error('User creation error:', error);
+      return res.status(400).json({
+        error: 'User creation failed',
+        message: error.message
+      });
+    }
+
+    res.json({
+      success: true,
+      message: 'User created successfully',
+      user: {
+        id: data.user.id,
+        email: data.user.email,
+        role: role,
+        created_at: data.user.created_at
+      }
+    });
+
+  } catch (error) {
+    console.error('Server error:', error);
+    res.status(500).json({
+      error: 'Server error',
+      message: process.env.NODE_ENV === 'development' ? error.message : 'Internal server error'
+    });
+  }
+});
+
+app.get('/api/users', async (req, res) => {
+  try {
+    // Get all users with admin SDK
+    const { data, error } = await supabaseAdmin.auth.admin.listUsers();
+
+    if (error) {
+      console.error('Users fetch error:', error);
+      return res.status(400).json({
+        error: 'Failed to fetch users',
+        message: error.message
+      });
+    }
+
+    // Format users data
+    const users = data.users.map(user => ({
+      id: user.id,
+      user_id: user.id,
+      email: user.email,
+      role: user.user_metadata?.role || 'reception',
+      created_at: user.created_at,
+      auth: {
+        users: {
+          email: user.email
+        }
+      }
+    }));
+
+    res.json(users);
+
+  } catch (error) {
+    console.error('Server error:', error);
+    res.status(500).json({
+      error: 'Server error',
+      message: process.env.NODE_ENV === 'development' ? error.message : 'Internal server error'
+    });
+  }
+});
+
+app.put('/api/users/:userId/role', async (req, res) => {
+  try {
+    const { userId } = req.params;
+    const { role } = req.body;
+
+    if (!role) {
+      return res.status(400).json({
+        error: 'Missing role',
+        message: 'Role is required'
+      });
+    }
+
+    // Update user role with admin SDK
+    const { data, error } = await supabaseAdmin.auth.admin.updateUserById(userId, {
+      user_metadata: {
+        role: role
+      }
+    });
+
+    if (error) {
+      console.error('Role update error:', error);
+      return res.status(400).json({
+        error: 'Role update failed',
+        message: error.message
+      });
+    }
+
+    res.json({
+      success: true,
+      message: 'Role updated successfully',
+      user: {
+        id: data.user.id,
+        email: data.user.email,
+        role: role
+      }
+    });
+
+  } catch (error) {
+    console.error('Server error:', error);
+    res.status(500).json({
+      error: 'Server error',
+      message: process.env.NODE_ENV === 'development' ? error.message : 'Internal server error'
+    });
+  }
+});
+
+app.delete('/api/users/:userId', async (req, res) => {
+  try {
+    const { userId } = req.params;
+
+    // Delete user with admin SDK
+    const { error } = await supabaseAdmin.auth.admin.deleteUser(userId);
+
+    if (error) {
+      console.error('User deletion error:', error);
+      return res.status(400).json({
+        error: 'User deletion failed',
+        message: error.message
+      });
+    }
+
+    res.json({
+      success: true,
+      message: 'User deleted successfully'
+    });
+
+  } catch (error) {
+    console.error('Server error:', error);
+    res.status(500).json({
+      error: 'Server error',
+      message: process.env.NODE_ENV === 'development' ? error.message : 'Internal server error'
     });
   }
 });

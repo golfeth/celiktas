@@ -21,19 +21,38 @@ export const AuthProvider = ({ children }) => {
 
   console.log('AuthProvider rendering - loading:', loading, 'user:', user?.email, 'error:', error);
 
-  // Load user role
-  const loadUserRole = async (userId) => {
-    if (!userId) {
+  // Load user role from Supabase Auth metadata
+  const loadUserRole = async (user) => {
+    if (!user) {
       setUserRole(null);
       return;
     }
     
     try {
-      const { data } = await userRolesAPI.getUserRole(userId);
-      setUserRole(data.role);
+      // Rol bilgisini user metadata'dan al
+      let role = user.user_metadata?.role;
+      
+      // Eğer rol yoksa, default rol ata ve güncelle
+      if (!role) {
+        console.log('No role found in user metadata, setting default role to admin');
+        role = 'admin'; // İlk kullanıcı için admin rolü
+        
+        // Rol bilgisini user metadata'ya kaydet
+        const { error: updateError } = await supabase.auth.updateUser({
+          data: { role: role }
+        });
+        
+        if (updateError) {
+          console.error('Error updating user role:', updateError);
+        } else {
+          console.log('User role updated to admin');
+        }
+      }
+      
+      setUserRole(role);
     } catch (error) {
       console.error('Error loading user role:', error);
-      setUserRole('reception'); // Default role
+      setUserRole('admin'); // Default role
     }
   };
 
@@ -51,7 +70,7 @@ export const AuthProvider = ({ children }) => {
           setSession(session);
           setUser(session?.user ?? null);
           if (session?.user) {
-            await loadUserRole(session.user.id);
+            await loadUserRole(session.user);
           }
         }
       } catch (err) {
@@ -72,7 +91,7 @@ export const AuthProvider = ({ children }) => {
       setSession(session);
       setUser(session?.user ?? null);
       if (session?.user) {
-        await loadUserRole(session.user.id);
+        await loadUserRole(session.user);
       } else {
         setUserRole(null);
       }
@@ -156,9 +175,9 @@ export const AuthProvider = ({ children }) => {
     if (!userRole) return false;
     
     const permissions = {
-      admin: ['dashboard', 'customers', 'products', 'categories', 'settings', 'users'],
-      warehouse: ['dashboard', 'products', 'categories'],
-      reception: ['dashboard', 'customers']
+      admin: ['dashboard', 'customers', 'products', 'categories', 'settings', 'users', 'reports'],
+      warehouse: ['dashboard', 'products', 'categories'], // Dashboard + depo işlemleri
+      reception: ['dashboard', 'customers'] // Dashboard + müşteri işlemleri
     };
     
     return permissions[userRole]?.includes(permission) || false;

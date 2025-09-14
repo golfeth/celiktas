@@ -23,12 +23,21 @@ const Settings = () => {
   const loadUsers = async () => {
     try {
       setLoading(true);
-      const { data } = await userRolesAPI.getAllUsersWithRoles();
-      console.log('Loaded users:', data); // Debug log
-      setUsers(data || []);
+      
+      // Backend API'den kullanıcıları yükle
+      const response = await fetch('http://localhost:5050/api/users');
+      if (!response.ok) {
+        throw new Error('Failed to fetch users');
+      }
+      
+      const users = await response.json();
+      console.log('Users loaded from backend:', users);
+      setUsers(users);
+      
     } catch (err) {
-      console.error('Error loading users:', err); // Debug log
+      console.error('Error loading users:', err);
       setError('Kullanıcılar yüklenirken hata oluştu: ' + err.message);
+      setUsers([]);
     } finally {
       setLoading(false);
     }
@@ -36,12 +45,37 @@ const Settings = () => {
 
   const handleRoleChange = async (userId, newRole) => {
     try {
-      console.log('Changing role for user:', userId, 'to:', newRole); // Debug log
-      await userRolesAPI.setUserRole(userId, newRole, user.id);
-      console.log('Role changed successfully'); // Debug log
-      await loadUsers(); // Refresh the list
+      console.log('Changing role for user:', userId, 'to:', newRole);
+      
+      // Backend API'ye rol değiştirme isteği gönder
+      const response = await fetch(`http://localhost:5050/api/users/${userId}/role`, {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          role: newRole
+        })
+      });
+      
+      if (!response.ok) {
+        const errorData = await response.json();
+        throw new Error(errorData.message || 'Failed to update role');
+      }
+      
+      const result = await response.json();
+      console.log('Role changed successfully:', result);
+      
+      // Kendi rolünü değiştiriyorsa sayfa yenile
+      if (userId === user.id) {
+        window.location.reload();
+      } else {
+        // Diğer kullanıcıların rollerini güncelle
+        await loadUsers();
+      }
+      
     } catch (err) {
-      console.error('Error changing role:', err); // Debug log
+      console.error('Error changing role:', err);
       setError('Rol değiştirilirken hata oluştu: ' + err.message);
     }
   };
@@ -50,19 +84,43 @@ const Settings = () => {
     e.preventDefault();
     try {
       setError(null);
-      await userRolesAPI.createUser({
-        email: newUser.email,
-        password: newUser.password,
-        role: newUser.role,
-        createdBy: user.id
+      setLoading(true);
+      
+      console.log('Creating user with data:', newUser);
+      
+      // Backend API'ye kullanıcı oluşturma isteği gönder
+      const response = await fetch('http://localhost:5050/api/users', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          email: newUser.email,
+          password: newUser.password,
+          role: newUser.role
+        })
       });
+      
+      if (!response.ok) {
+        const errorData = await response.json();
+        throw new Error(errorData.message || 'Failed to create user');
+      }
+      
+      const result = await response.json();
+      console.log('User created successfully:', result);
       
       // Reset form and close modal
       setNewUser({ email: '', password: '', role: 'reception' });
       setShowAddUserModal(false);
-      await loadUsers(); // Refresh the list
+      
+      // Kullanıcı listesini yenile
+      await loadUsers();
+      
     } catch (err) {
+      console.error('Error creating user:', err);
       setError('Kullanıcı eklenirken hata oluştu: ' + err.message);
+    } finally {
+      setLoading(false);
     }
   };
 
@@ -70,10 +128,29 @@ const Settings = () => {
     if (window.confirm(`${userEmail} kullanıcısını silmek istediğinizden emin misiniz? Bu işlem geri alınamaz.`)) {
       try {
         setError(null);
-        await userRolesAPI.deleteUser(userId);
-        await loadUsers(); // Refresh the list
+        setLoading(true);
+        
+        // Backend API'ye kullanıcı silme isteği gönder
+        const response = await fetch(`http://localhost:5050/api/users/${userId}`, {
+          method: 'DELETE'
+        });
+        
+        if (!response.ok) {
+          const errorData = await response.json();
+          throw new Error(errorData.message || 'Failed to delete user');
+        }
+        
+        const result = await response.json();
+        console.log('User deleted successfully:', result);
+        
+        // Kullanıcı listesini yenile
+        await loadUsers();
+        
       } catch (err) {
+        console.error('Error deleting user:', err);
         setError('Kullanıcı silinirken hata oluştu: ' + err.message);
+      } finally {
+        setLoading(false);
       }
     }
   };
