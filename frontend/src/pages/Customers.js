@@ -298,14 +298,16 @@ const Customers = () => {
     try {
       setLoading(true);
       
+      console.log('Form data being submitted:', formData);
+      
       if (selectedCustomer) {
         // Update existing customer
         await customersAPI.updateCustomer(selectedCustomer.id, formData);
         console.log('Customer updated successfully');
       } else {
         // Create new customer
-        await customersAPI.createCustomer(formData);
-        console.log('Customer created successfully');
+        const result = await customersAPI.createCustomer(formData);
+        console.log('Customer created successfully:', result);
       }
       
       setShowAddModal(false);
@@ -331,17 +333,24 @@ const Customers = () => {
       
     } catch (error) {
       console.error('Submit error:', error);
+      console.error('Error details:', error.response?.data);
+      
+      let errorMessage = 'Müşteri kaydedilemedi';
+      
       if (error.response?.data?.details) {
         // Validation hatalarını detaylı göster
         const validationErrors = error.response.data.details;
         validationErrors.forEach(err => {
           console.error(`${err.field}: ${err.message}`);
         });
+        errorMessage = 'Form verilerinde hata var. Lütfen kontrol edin.';
       } else if (error.response?.data?.message) {
-        console.error(`${error.response.data.message}`);
-      } else {
-        console.error('Customer could not be saved');
+        errorMessage = error.response.data.message;
+      } else if (error.message) {
+        errorMessage = error.message;
       }
+      
+      alert(errorMessage);
     } finally {
       setLoading(false);
     }

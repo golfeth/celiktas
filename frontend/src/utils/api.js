@@ -222,7 +222,7 @@ export const customersAPI = {
   getCustomers: async (params = {}) => {
     let query = supabase
       .from('customers')
-      .select('*')
+      .select('*', { count: 'exact' })
       .eq('is_active', true);
 
     if (params.search) {
@@ -242,7 +242,26 @@ export const customersAPI = {
     
     if (error) throw error;
     
-    return { data: { customers: data, pagination: { totalCustomers: count } } };
+    // Convert snake_case to camelCase for frontend
+    const customers = data.map(customer => ({
+      id: customer.id,
+      customerCode: customer.customer_code,
+      firstName: customer.first_name,
+      lastName: customer.last_name,
+      fullName: `${customer.first_name} ${customer.last_name}`.trim(),
+      phone: customer.phone || '',
+      email: customer.email || '',
+      address: customer.address || '',
+      city: customer.city || '',
+      district: customer.district || '',
+      tcNumber: customer.tc_number || '',
+      balance: customer.balance || 0,
+      isActive: customer.is_active !== false,
+      createdAt: customer.created_at,
+      updatedAt: customer.updated_at
+    }));
+    
+    return { data: { customers, pagination: { totalCustomers: count } } };
   },
 
   getCustomer: async (id) => {
@@ -254,13 +273,63 @@ export const customersAPI = {
       .single();
 
     if (error) throw error;
-    return { data: { customer: data } };
+    
+    // Convert snake_case to camelCase for frontend
+    const customer = {
+      id: data.id,
+      customerCode: data.customer_code,
+      firstName: data.first_name,
+      lastName: data.last_name,
+      fullName: `${data.first_name} ${data.last_name}`.trim(),
+      phone: data.phone || '',
+      email: data.email || '',
+      address: data.address || '',
+      city: data.city || '',
+      district: data.district || '',
+      tcNumber: data.tc_number || '',
+      balance: data.balance || 0,
+      isActive: data.is_active !== false,
+      createdAt: data.created_at,
+      updatedAt: data.updated_at
+    };
+    
+    return { data: { customer } };
   },
 
   createCustomer: async (customerData) => {
+    // Convert camelCase to snake_case for Supabase
+    const supabaseData = {
+      first_name: customerData.firstName,
+      last_name: customerData.lastName,
+      phone: customerData.phone,
+      email: customerData.email,
+      address: customerData.address,
+      city: customerData.city,
+      district: customerData.district,
+      tc_number: customerData.tcNumber,
+      balance: 0,
+      is_active: true
+    };
+
+    // Generate customer code
+    const { data: lastCustomer } = await supabase
+      .from('customers')
+      .select('customer_code')
+      .order('created_at', { ascending: false })
+      .limit(1)
+      .single();
+
+    let nextCode = 1;
+    if (lastCustomer?.customer_code) {
+      const lastCodeNumber = parseInt(lastCustomer.customer_code.replace('C', ''));
+      nextCode = lastCodeNumber + 1;
+    }
+    
+    supabaseData.customer_code = `C${nextCode.toString().padStart(6, '0')}`;
+
     const { data, error } = await supabase
       .from('customers')
-      .insert([customerData])
+      .insert([supabaseData])
       .select()
       .single();
 
@@ -269,9 +338,21 @@ export const customersAPI = {
   },
 
   updateCustomer: async (id, customerData) => {
+    // Convert camelCase to snake_case for Supabase
+    const supabaseData = {
+      first_name: customerData.firstName,
+      last_name: customerData.lastName,
+      phone: customerData.phone,
+      email: customerData.email,
+      address: customerData.address,
+      city: customerData.city,
+      district: customerData.district,
+      tc_number: customerData.tcNumber
+    };
+
     const { data, error } = await supabase
       .from('customers')
-      .update(customerData)
+      .update(supabaseData)
       .eq('id', id)
       .select()
       .single();

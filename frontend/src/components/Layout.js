@@ -32,8 +32,8 @@ const Layout = ({ children, pageTitle }) => {
 
   const mainNavigation = [
     { name: 'Özet', href: '/', icon: Home },
-    { name: 'Stok', href: '/products', icon: Package },
     { name: 'Müşteriler', href: '/customers', icon: UsersIcon },
+    { name: 'Stok', href: '/products', icon: Package },
   ];
 
   const secondaryNavigation = [

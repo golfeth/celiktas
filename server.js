@@ -1,5 +1,4 @@
 const express = require('express');
-const path = require('path');
 const { connectDB, checkDatabaseHealth } = require('./config/database');
 const cors = require('cors');
 const helmet = require('helmet');
@@ -8,11 +7,6 @@ require('dotenv').config();
 
 // Set timezone to Istanbul
 process.env.TZ = 'Europe/Istanbul';
-
-const authRoutes = require('./routes/auth');
-const productRoutes = require('./routes/products');
-const customerRoutes = require('./routes/customers');
-const categoryRoutes = require('./routes/categories');
 
 const app = express();
 
@@ -54,19 +48,13 @@ const setupDatabase = async () => {
   }
 };
 
-// Routes
-app.use('/api/auth', authRoutes);
-app.use('/api/products', productRoutes);
-app.use('/api/customers', customerRoutes);
-app.use('/api/categories', categoryRoutes);
-
 // API endpoints
 app.get('/', (req, res) => {
   res.json({
-    name: 'POS API',
+    name: 'POS Health Check Server',
     version: '1.0.0',
     status: 'OK',
-    message: 'API is running',
+    message: 'Frontend uses Supabase directly - this server only provides health checks',
     timestamp: new Date().toISOString()
   });
 });
@@ -77,9 +65,10 @@ app.get('/api/health', async (req, res) => {
 
     res.json({
       status: 'OK',
-      message: 'POS API is running with Supabase',
+      message: 'POS Frontend + Supabase architecture is running',
       timestamp: new Date().toISOString(),
-      database: supabaseHealth
+      database: supabaseHealth,
+      architecture: 'Frontend → Supabase (Direct)'
     });
   } catch (error) {
     res.status(500).json({
@@ -90,7 +79,6 @@ app.get('/api/health', async (req, res) => {
   }
 });
 
-
 // Error handling
 app.use((err, req, res, next) => {
   console.error(err.stack);
@@ -100,9 +88,12 @@ app.use((err, req, res, next) => {
   });
 });
 
-// API 404 handler
-app.use('/api/*', (req, res) => {
-  res.status(404).json({ error: 'Endpoint not found' });
+// 404 handler
+app.use('*', (req, res) => {
+  res.status(404).json({ 
+    error: 'Endpoint not found',
+    message: 'This server only provides health checks. Frontend uses Supabase directly.'
+  });
 });
 
 const PORT = process.env.PORT || 5050;

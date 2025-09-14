@@ -1,30 +1,39 @@
-# POS System with Supabase
+# POS System - Supabase Only Architecture
 
-This project is a simple and user-friendly Point of Sale (POS) system developed for small and medium-sized businesses. The system has been fully migrated to use Supabase as the backend database and authentication provider, replacing the previous MongoDB + JWT setup.
+This project is a modern Point of Sale (POS) system with a **Supabase-only architecture**. The frontend communicates directly with Supabase for all database operations and authentication, eliminating the need for a traditional backend server.
 
-## Features
+## 🏗️ Architecture
+
+**Frontend → Supabase (Direct)**
+- React frontend connects directly to Supabase
+- No backend API server needed for data operations
+- Health check server only for monitoring
+
+## ✨ Features
 
 - **Product Management:** Add, edit products and track inventory
-- **Sales Operations:** Fast and easy sales transactions
-- **Customer Management:** Basic customer information management
+- **Customer Management:** Complete customer information management
 - **Category Management:** Organize products by categories
-- **Basic Reporting:** Sales and product reports
-- **Supabase Authentication:** Secure user authentication and authorization
 - **Real-time Database:** Powered by Supabase PostgreSQL
+- **Direct Supabase Integration:** No backend API layer
+- **Modern UI:** Built with React and Tailwind CSS
 
-## Technology Stack
-
-### Backend
-- **Node.js** - JavaScript runtime
-- **Express.js** - Web framework
-- **Supabase** - Backend-as-a-Service (Database + Auth)
-- **PostgreSQL** - Relational database (via Supabase)
+## 🛠️ Technology Stack
 
 ### Frontend
 - **React.js** - UI framework
 - **Tailwind CSS** - CSS framework
 - **React Router** - Routing
 - **Supabase Client** - Direct database and auth integration
+
+### Database & Auth
+- **Supabase** - Backend-as-a-Service (Database + Auth)
+- **PostgreSQL** - Relational database (via Supabase)
+- **Row Level Security** - Secure data access
+
+### Health Monitoring
+- **Node.js** - Health check server only
+- **Express.js** - Minimal server for monitoring
 
 ## Installation and Setup
 
