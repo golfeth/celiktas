@@ -267,6 +267,18 @@ export const customersAPI = {
   },
 
   createCustomer: async (customerData, userId = null) => {
+    // Get current user from Supabase to ensure we have the correct user ID
+    const { data: { user: currentUser }, error: userError } = await supabase.auth.getUser();
+    
+    if (userError) {
+      console.error('Error getting current user:', userError);
+      throw userError;
+    }
+    
+    // Use the current user ID if no userId is provided
+    const actualUserId = currentUser?.id || userId;
+    console.log('Creating customer with userId:', actualUserId, 'Current user:', currentUser?.email);
+    
     // Convert camelCase to snake_case for Supabase
     const supabaseData = {
       first_name: customerData.firstName,
@@ -279,7 +291,7 @@ export const customersAPI = {
       tc_number: customerData.tcNumber,
       balance: 0,
       is_active: true,
-      created_by: userId
+      created_by: actualUserId
     };
 
     // Generate customer code
@@ -309,6 +321,21 @@ export const customersAPI = {
   },
 
   updateCustomer: async (id, customerData, userId = null) => {
+    console.log('updateCustomer called with userId:', userId);
+    
+    // Get current user from Supabase to ensure we have the correct user ID
+    const { data: { user: currentUser }, error: userError } = await supabase.auth.getUser();
+    
+    if (userError) {
+      console.error('Error getting current user:', userError);
+      throw userError;
+    }
+    
+    // Use the current user ID if no userId is provided or if it's different
+    const actualUserId = currentUser?.id || userId;
+    console.log('Current user from Supabase:', currentUser?.email, 'ID:', currentUser?.id);
+    console.log('Using userId:', actualUserId);
+    
     // Convert camelCase to snake_case for Supabase
     const supabaseData = {
       first_name: customerData.firstName,
@@ -319,8 +346,10 @@ export const customersAPI = {
       city: customerData.city,
       district: customerData.district,
       tc_number: customerData.tcNumber,
-      updated_by: userId
+      updated_by: actualUserId
     };
+
+    console.log('Supabase data being sent:', supabaseData);
 
     const { data, error } = await supabase
       .from('customers')
@@ -329,7 +358,12 @@ export const customersAPI = {
       .select()
       .single();
 
-    if (error) throw error;
+    if (error) {
+      console.error('Supabase update error:', error);
+      throw error;
+    }
+    
+    console.log('Customer updated successfully, returned data:', data);
     return { data };
   },
 

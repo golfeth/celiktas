@@ -18,7 +18,7 @@ export const AuthProvider = ({ children }) => {
   const [error, setError] = useState(null);
   const [session, setSession] = useState(null);
 
-  console.log('AuthProvider rendering - loading:', loading, 'user:', user?.email, 'error:', error);
+  console.log('AuthProvider rendering - loading:', loading, 'user:', user?.email, 'user ID:', user?.id, 'error:', error);
 
   // Load user role from Supabase Auth metadata
   const loadUserRole = async (user) => {
@@ -86,7 +86,7 @@ export const AuthProvider = ({ children }) => {
     const {
       data: { subscription },
     } = supabase.auth.onAuthStateChange(async (event, session) => {
-      console.log('Auth state changed:', event, session?.user?.email);
+      console.log('Auth state changed:', event, 'User email:', session?.user?.email, 'User ID:', session?.user?.id);
       setSession(session);
       setUser(session?.user ?? null);
       if (session?.user) {
@@ -169,18 +169,48 @@ export const AuthProvider = ({ children }) => {
 
   const isAuthenticated = !!user;
 
-  // Permission check functions
+  // Enhanced permission check functions
   const hasPermission = (permission) => {
     if (!userRole) return false;
     
     const permissions = {
-      admin: ['dashboard', 'customers', 'products', 'settings', 'users', 'reports'],
-      warehouse: ['dashboard', 'products'], // Dashboard + depo işlemleri
-      reception: ['dashboard', 'customers'] // Dashboard + müşteri işlemleri
+      admin: [
+        'dashboard', 'customers', 'products', 'settings', 'users', 'reports',
+        'customers:create', 'customers:read', 'customers:update', 'customers:delete',
+        'products:create', 'products:read', 'products:update', 'products:delete',
+        'products:view_prices', 'products:edit_prices',
+        'users:create', 'users:read', 'users:update', 'users:delete',
+        'reports:view', 'reports:export'
+      ],
+      warehouse: [
+        'dashboard', 'products',
+        'products:create', 'products:read', 'products:update', 'products:delete',
+        'products:view_prices' // Depo sadece fiyatları görebilir, düzenleyemez
+      ],
+      reception: [
+        'dashboard', 'customers',
+        'customers:create', 'customers:read', 'customers:update', 'customers:delete'
+      ]
     };
     
     return permissions[userRole]?.includes(permission) || false;
   };
+
+  // Specific permission checks
+  const canCreateCustomer = () => hasPermission('customers:create');
+  const canReadCustomer = () => hasPermission('customers:read');
+  const canUpdateCustomer = () => hasPermission('customers:update');
+  const canDeleteCustomer = () => hasPermission('customers:delete');
+
+  const canCreateProduct = () => hasPermission('products:create');
+  const canReadProduct = () => hasPermission('products:read');
+  const canUpdateProduct = () => hasPermission('products:update');
+  const canDeleteProduct = () => hasPermission('products:delete');
+  const canViewProductPrices = () => hasPermission('products:view_prices');
+  const canEditProductPrices = () => hasPermission('products:edit_prices');
+
+  const canManageUsers = () => hasPermission('users:create') || hasPermission('users:update') || hasPermission('users:delete');
+  const canViewReports = () => hasPermission('reports:view');
 
   const isAdmin = () => userRole === 'admin';
   const isWarehouse = () => userRole === 'warehouse';
@@ -200,6 +230,21 @@ export const AuthProvider = ({ children }) => {
     isAdmin,
     isWarehouse,
     isReception,
+    // Customer permissions
+    canCreateCustomer,
+    canReadCustomer,
+    canUpdateCustomer,
+    canDeleteCustomer,
+    // Product permissions
+    canCreateProduct,
+    canReadProduct,
+    canUpdateProduct,
+    canDeleteProduct,
+    canViewProductPrices,
+    canEditProductPrices,
+    // User management permissions
+    canManageUsers,
+    canViewReports,
     setError
   };
 

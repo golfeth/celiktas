@@ -15,7 +15,14 @@ import { useAuth } from '../contexts/AuthContext';
 
 
 const Products = () => {
-  const { user, isWarehouse } = useAuth();
+  const { 
+    user, 
+    isWarehouse, 
+    canCreateProduct, 
+    canUpdateProduct, 
+    canDeleteProduct,
+    canEditProductPrices
+  } = useAuth();
   const [products, setProducts] = useState([]);
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState('');
@@ -36,7 +43,7 @@ const Products = () => {
     name: '',
     product_code: '',
     brand: '',
-    ...(isWarehouse() ? {} : { cost: '', price: '' }),
+    ...(canEditProductPrices() ? { cost: '', price: '' } : {}),
     stock: ''
   });
 
@@ -46,13 +53,13 @@ const Products = () => {
       name: '',
       product_code: '',
       brand: '',
-      ...(isWarehouse() ? {} : { cost: '', price: '' }),
+      ...(canEditProductPrices() ? { cost: '', price: '' } : {}),
       stock: ''
     });
     setShowAddModal(false);
     setShowEditModal(false);
     setSelectedProduct(null);
-  }, [isWarehouse]);
+  }, [canEditProductPrices]);
 
   // Debounced search
   const searchTimeoutRef = useRef(null);
@@ -192,10 +199,10 @@ const Products = () => {
       name: product.name || '',
       product_code: product.product_code || '',
       brand: product.brand || '',
-      ...(isWarehouse() ? {} : { 
+      ...(canEditProductPrices() ? { 
         cost: product.cost || '',
         price: product.price || ''
-      }),
+      } : {}),
       stock: product.stock || ''
     });
 
@@ -256,13 +263,15 @@ const Products = () => {
       <div className="px-4 sm:px-6 py-3 border-b border-gray-200 bg-white">
         <div className="flex flex-col sm:flex-row sm:justify-end sm:items-center gap-3">
           <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 sm:gap-3 w-full sm:w-auto">
-            <button
-              onClick={() => setShowAddModal(true)}
-              className="inline-flex items-center px-4 py-2 border border-transparent text-sm font-medium rounded-lg shadow-sm text-white bg-blue-600 hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 transition-colors"
-            >
-              <Plus className="w-4 h-4 mr-2" />
-              Yeni Ürün
-            </button>
+            {canCreateProduct() && (
+              <button
+                onClick={() => setShowAddModal(true)}
+                className="inline-flex items-center px-4 py-2 border border-transparent text-sm font-medium rounded-lg shadow-sm text-white bg-blue-600 hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 transition-colors"
+              >
+                <Plus className="w-4 h-4 mr-2" />
+                Yeni Ürün
+              </button>
+            )}
           </div>
         </div>
       </div>
@@ -477,26 +486,30 @@ const Products = () => {
                       {/* İşlemler */}
                       <td className="px-3 py-2 whitespace-nowrap text-center">
                         <div className="flex items-center justify-center space-x-1">
-                          <button
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              handleEdit(product);
-                            }}
-                            className="inline-flex items-center p-1 border border-transparent text-xs font-medium rounded text-amber-700 bg-amber-100 hover:bg-amber-200 focus:outline-none focus:ring-1 focus:ring-amber-500 transition-colors"
-                            title="Düzenle"
-                          >
-                            <Edit className="w-3 h-3" />
-                          </button>
-                          <button
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              handleDelete(product.id);
-                            }}
-                            className="inline-flex items-center p-1 border border-transparent text-xs font-medium rounded text-red-700 bg-red-100 hover:bg-red-200 focus:outline-none focus:ring-1 focus:ring-red-500 transition-colors"
-                            title="Sil"
-                          >
-                            <Trash2 className="w-3 h-3" />
-                          </button>
+                          {canUpdateProduct() && (
+                            <button
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                handleEdit(product);
+                              }}
+                              className="inline-flex items-center p-1 border border-transparent text-xs font-medium rounded text-amber-700 bg-amber-100 hover:bg-amber-200 focus:outline-none focus:ring-1 focus:ring-amber-500 transition-colors"
+                              title="Düzenle"
+                            >
+                              <Edit className="w-3 h-3" />
+                            </button>
+                          )}
+                          {canDeleteProduct() && (
+                            <button
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                handleDelete(product.id);
+                              }}
+                              className="inline-flex items-center p-1 border border-transparent text-xs font-medium rounded text-red-700 bg-red-100 hover:bg-red-200 focus:outline-none focus:ring-1 focus:ring-red-500 transition-colors"
+                              title="Sil"
+                            >
+                              <Trash2 className="w-3 h-3" />
+                            </button>
+                          )}
                         </div>
                       </td>
                     </tr>

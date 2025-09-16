@@ -13,6 +13,12 @@ ALTER TABLE products DROP COLUMN IF EXISTS barcode;
 -- Drop old barcode index if it exists
 DROP INDEX IF EXISTS idx_products_barcode;
 
+-- Ensure updated_by column exists in customers table (for existing installations)
+ALTER TABLE customers ADD COLUMN IF NOT EXISTS updated_by UUID REFERENCES auth.users(id);
+
+-- Ensure updated_by column exists in products table (for existing installations)
+ALTER TABLE products ADD COLUMN IF NOT EXISTS updated_by UUID REFERENCES auth.users(id);
+
 -- Products Table (for new installations)
 CREATE TABLE IF NOT EXISTS products (
     id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),

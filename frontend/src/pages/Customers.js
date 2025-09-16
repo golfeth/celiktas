@@ -16,7 +16,12 @@ import { customersAPI } from '../utils/api';
 import { useAuth } from '../contexts/AuthContext';
 
 const Customers = () => {
-  const { user } = useAuth();
+  const { 
+    user, 
+    canCreateCustomer, 
+    canUpdateCustomer, 
+    canDeleteCustomer
+  } = useAuth();
   
   // Helper functions for number formatting
   const formatNumberForDisplay = (value) => {
@@ -305,31 +310,18 @@ const Customers = () => {
       
       if (selectedCustomer) {
         // Update existing customer
+        console.log('Updating customer with user ID:', user?.id, 'User email:', user?.email);
         await customersAPI.updateCustomer(selectedCustomer.id, formData, user?.id);
         console.log('Customer updated successfully');
       } else {
         // Create new customer
+        console.log('Creating customer with user ID:', user?.id, 'User email:', user?.email);
         const result = await customersAPI.createCustomer(formData, user?.id);
         console.log('Customer created successfully:', result);
       }
       
-      setShowAddModal(false);
-      setSelectedCustomer(null);
-      setFormData({
-        firstName: '',
-        lastName: '',
-        phone: '',
-        tcNumber: '',
-        address: '',
-        city: '',
-        district: '',
-        postalCode: '',
-        preferredColors: [],
-        preferredBrands: [],
-        smsPermission: true,
-        emailPermission: true,
-        notes: ''
-      });
+      // Close modals and reset state
+      resetForm();
       
       // Refresh data
       fetchCustomers();
@@ -371,6 +363,35 @@ const Customers = () => {
         console.error('Delete error:', error);
       }
     }
+  };
+
+  // Reset form and modals
+  const resetForm = () => {
+    setSelectedCustomer(null);
+    setShowAddModal(false);
+    setShowEditModal(false);
+    setFormData({
+      firstName: '',
+      lastName: '',
+      phone: '',
+      tcNumber: '',
+      address: '',
+      city: '',
+      district: '',
+      postalCode: '',
+      preferredColors: [],
+      preferredBrands: [],
+      smsPermission: true,
+      emailPermission: true,
+      notes: ''
+    });
+    setBalanceFormData({
+      type: 'payment',
+      amount: '',
+      description: '',
+      date: getTodayDateOnly(),
+      notes: ''
+    });
   };
 
   // Handle edit
@@ -485,31 +506,6 @@ const Customers = () => {
     }
   };
 
-  // Reset form
-  const resetForm = () => {
-    setFormData({
-      firstName: '',
-      lastName: '',
-      phone: '',
-      tcNumber: '',
-      address: '',
-      city: '',
-      district: '',
-      preferredColors: [],
-      preferredBrands: [],
-      smsPermission: true,
-      emailPermission: true,
-      notes: ''
-    });
-    setBalanceFormData({
-      type: 'payment',
-      amount: '',
-      description: '',
-      date: getTodayDateOnly(),
-      notes: ''
-    });
-    setSelectedCustomer(null);
-  };
 
   // Handle input change
   const handleInputChange = (e) => {
@@ -615,30 +611,32 @@ const Customers = () => {
             >
               {showDeletedCustomers ? 'Aktif Müşteriler' : 'Silinen Müşteriler'}
             </button>
-            <button
-              onClick={() => {
-                setShowAddModal(true);
-                setFormData({
-                  firstName: '',
-                  lastName: '',
-                  phone: '',
-                  tcNumber: '',
-                  address: '',
-                  city: '',
-                  district: '',
-                  postalCode: '',
-                  preferredColors: [],
-                  preferredBrands: [],
-                  smsPermission: true,
-                  emailPermission: true,
-                  notes: ''
-                });
-              }}
-              className="inline-flex items-center px-4 py-2 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-blue-600 hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 transition-colors"
-            >
-              <Plus className="w-4 h-4 mr-2" />
-              Yeni Müşteri
-            </button>
+            {canCreateCustomer() && (
+              <button
+                onClick={() => {
+                  setShowAddModal(true);
+                  setFormData({
+                    firstName: '',
+                    lastName: '',
+                    phone: '',
+                    tcNumber: '',
+                    address: '',
+                    city: '',
+                    district: '',
+                    postalCode: '',
+                    preferredColors: [],
+                    preferredBrands: [],
+                    smsPermission: true,
+                    emailPermission: true,
+                    notes: ''
+                  });
+                }}
+                className="inline-flex items-center px-4 py-2 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-blue-600 hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 transition-colors"
+              >
+                <Plus className="w-4 h-4 mr-2" />
+                Yeni Müşteri
+              </button>
+            )}
           </div>
         </div>
       </div>
@@ -940,26 +938,30 @@ const Customers = () => {
                         {/* İşlemler */}
                         <td className="px-3 py-2 whitespace-nowrap text-center">
                           <div className="flex items-center justify-center space-x-1">
-                            <button
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                handleEdit(customer);
-                              }}
-                              className="inline-flex items-center p-1 border border-transparent text-xs font-medium rounded text-amber-700 bg-amber-100 hover:bg-amber-200 focus:outline-none focus:ring-1 focus:ring-amber-500 transition-colors"
-                              title="Düzenle"
-                            >
-                              <Edit className="w-3 h-3" />
-                            </button>
-                            <button
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                handleDelete(customer.id);
-                              }}
-                              className="inline-flex items-center p-1 border border-transparent text-xs font-medium rounded text-red-700 bg-red-100 hover:bg-red-200 focus:outline-none focus:ring-1 focus:ring-red-500 transition-colors"
-                              title="Sil"
-                            >
-                              <Trash2 className="w-3 h-3" />
-                            </button>
+                            {canUpdateCustomer() && (
+                              <button
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  handleEdit(customer);
+                                }}
+                                className="inline-flex items-center p-1 border border-transparent text-xs font-medium rounded text-amber-700 bg-amber-100 hover:bg-amber-200 focus:outline-none focus:ring-1 focus:ring-amber-500 transition-colors"
+                                title="Düzenle"
+                              >
+                                <Edit className="w-3 h-3" />
+                              </button>
+                            )}
+                            {canDeleteCustomer() && (
+                              <button
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  handleDelete(customer.id);
+                                }}
+                                className="inline-flex items-center p-1 border border-transparent text-xs font-medium rounded text-red-700 bg-red-100 hover:bg-red-200 focus:outline-none focus:ring-1 focus:ring-red-500 transition-colors"
+                                title="Sil"
+                              >
+                                <Trash2 className="w-3 h-3" />
+                              </button>
+                            )}
                           </div>
                         </td>
                       </tr>
@@ -1024,9 +1026,17 @@ const Customers = () => {
         <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
           <div className="bg-white rounded-lg shadow-xl w-full max-w-5xl max-h-[90vh] overflow-y-auto">
             <div className="px-6 py-4 border-b border-gray-200">
-              <h2 className="text-xl font-semibold text-gray-900">
-                {showEditModal ? 'Müşteri Düzenle' : 'Yeni Müşteri Ekle'}
-              </h2>
+              <div className="flex justify-between items-center">
+                <h2 className="text-xl font-semibold text-gray-900">
+                  {showEditModal ? 'Müşteri Düzenle' : 'Yeni Müşteri Ekle'}
+                </h2>
+                <button
+                  onClick={resetForm}
+                  className="text-gray-400 hover:text-gray-600 transition-colors"
+                >
+                  <X className="w-6 h-6" />
+                </button>
+              </div>
             </div>
             <form onSubmit={handleSubmit} className="p-6">
               <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
@@ -1245,11 +1255,7 @@ const Customers = () => {
               <div className="flex justify-end gap-4 pt-8 mt-8 border-t border-gray-200">
                 <button
                   type="button"
-                  onClick={() => {
-                    setShowAddModal(false);
-                    setShowEditModal(false);
-                    resetForm();
-                  }}
+                  onClick={resetForm}
                   className="px-8 py-3 text-gray-700 bg-gray-100 rounded-lg hover:bg-gray-200 font-medium transition-colors"
                 >
                   İptal

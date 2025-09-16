@@ -170,18 +170,6 @@ const Dashboard = () => {
               </div>
             </div>
             
-            <div className="bg-gray-50 border border-gray-200 rounded-lg p-6">
-              <h3 className="text-lg font-semibold text-gray-900 mb-2">Hızlı İşlemler</h3>
-              <p className="text-gray-600 mb-4">Müşteri yönetimi için gerekli tüm işlemleri buradan yapabilirsiniz.</p>
-              <div className="flex space-x-4">
-                <a href="/customers" className="bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700 transition-colors">
-                  Müşteri Listesi
-                </a>
-                <a href="/customers" className="bg-green-600 text-white px-4 py-2 rounded-lg hover:bg-green-700 transition-colors">
-                  Yeni Müşteri Ekle
-                </a>
-              </div>
-            </div>
           </div>
         );
       
@@ -213,15 +201,6 @@ const Dashboard = () => {
               </div>
             </div>
             
-            <div className="bg-gray-50 border border-gray-200 rounded-lg p-6">
-              <h3 className="text-lg font-semibold text-gray-900 mb-2">Hızlı İşlemler</h3>
-              <p className="text-gray-600 mb-4">Stok yönetimi için gerekli tüm işlemleri buradan yapabilirsiniz.</p>
-              <div className="flex space-x-4">
-                <a href="/products" className="bg-green-600 text-white px-4 py-2 rounded-lg hover:bg-green-700 transition-colors">
-                  Ürün Listesi
-                </a>
-              </div>
-            </div>
           </div>
         );
       
