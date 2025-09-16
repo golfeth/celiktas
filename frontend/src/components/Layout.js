@@ -7,7 +7,6 @@ import {
   LogOut,
   User,
   Users as UsersIcon,
-  Tag,
 } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
 
@@ -20,7 +19,6 @@ const Layout = ({ children, pageTitle }) => {
     { name: 'Özet', href: '/', icon: Home, permission: 'dashboard' },
     { name: 'Müşteriler', href: '/customers', icon: UsersIcon, permission: 'customers' },
     { name: 'Stok', href: '/products', icon: Package, permission: 'products' },
-    { name: 'Kategoriler', href: '/categories', icon: Tag, permission: 'categories' },
   ].filter(item => hasPermission(item.permission));
 
   const secondaryNavigation = [

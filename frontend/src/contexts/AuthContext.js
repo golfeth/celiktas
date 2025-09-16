@@ -1,6 +1,5 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import { supabase } from '../config/supabase';
-import { userRolesAPI } from '../utils/api';
 
 const AuthContext = createContext();
 
@@ -175,8 +174,8 @@ export const AuthProvider = ({ children }) => {
     if (!userRole) return false;
     
     const permissions = {
-      admin: ['dashboard', 'customers', 'products', 'categories', 'settings', 'users', 'reports'],
-      warehouse: ['dashboard', 'products', 'categories'], // Dashboard + depo işlemleri
+      admin: ['dashboard', 'customers', 'products', 'settings', 'users', 'reports'],
+      warehouse: ['dashboard', 'products'], // Dashboard + depo işlemleri
       reception: ['dashboard', 'customers'] // Dashboard + müşteri işlemleri
     };
     

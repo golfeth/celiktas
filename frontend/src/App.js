@@ -6,7 +6,6 @@ import Login from './pages/Login';
 import Dashboard from './pages/Dashboard';
 import Products from './pages/Products';
 import Customers from './pages/Customers';
-import Categories from './pages/Categories';
 import Settings from './pages/Settings';
 
 // Protected Route component (currently unused but kept for future use)
@@ -130,16 +129,6 @@ const AppRoutes = () => {
         }
       />
 
-      <Route
-        path="/categories"
-        element={
-          <PermissionRoute permission="categories">
-            <Layout pageTitle="Kategori Yönetimi">
-              <Categories />
-            </Layout>
-          </PermissionRoute>
-        }
-      />
 
       <Route
         path="/settings"

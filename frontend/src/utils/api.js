@@ -1,46 +1,6 @@
 import { supabase } from '../config/supabase';
 
-// Helper function to get current session token
-const getCurrentSession = async () => {
-  const { data: { session } } = await supabase.auth.getSession();
-  return session;
-};
 
-// Helper function to make authenticated requests to our backend API
-const makeAuthenticatedRequest = async (url, options = {}) => {
-  const session = await getCurrentSession();
-  
-  if (!session) {
-    throw new Error('No active session');
-  }
-
-  const API_BASE_URL = process.env.NODE_ENV === 'development'
-    ? 'http://127.0.0.1:5050/api'
-    : '/api';
-
-  const response = await fetch(`${API_BASE_URL}${url}`, {
-    ...options,
-    headers: {
-      'Content-Type': 'application/json',
-      'Authorization': `Bearer ${session.access_token}`,
-      ...options.headers,
-    },
-  });
-
-  if (response.status === 401) {
-    // Token expired or invalid, sign out
-    await supabase.auth.signOut();
-    window.location.href = '/login';
-    throw new Error('Session expired');
-  }
-
-  if (!response.ok) {
-    const errorData = await response.json().catch(() => ({}));
-    throw new Error(errorData.message || `HTTP error! status: ${response.status}`);
-  }
-
-  return response.json();
-};
 
 // Auth API - Now using Supabase directly
 export const authAPI = {
@@ -85,18 +45,11 @@ export const productsAPI = {
   getProducts: async (params = {}) => {
     let query = supabase
       .from('products')
-      .select(`
-        *,
-        categories(id, name, color)
-      `)
+      .select('*')
       .eq('is_active', true);
 
     if (params.search) {
-      query = query.or(`name.ilike.%${params.search}%, barcode.ilike.%${params.search}%`);
-    }
-
-    if (params.category) {
-      query = query.eq('category_id', params.category);
+      query = query.or(`name.ilike.%${params.search}%, product_code.ilike.%${params.search}%`);
     }
 
     if (params.season) {
@@ -116,6 +69,13 @@ export const productsAPI = {
       query = query.range(offset, offset + params.limit - 1);
     }
 
+    // Apply sorting
+    if (params.sortField) {
+      query = query.order(params.sortField, { ascending: params.sortDirection !== 'desc' });
+    } else {
+      query = query.order('created_at', { ascending: false });
+    }
+
     const { data, error, count } = await query;
     
     if (error) throw error;
@@ -126,10 +86,7 @@ export const productsAPI = {
   getProduct: async (id) => {
     const { data, error } = await supabase
       .from('products')
-      .select(`
-        *,
-        categories(id, name, color)
-      `)
+      .select('*')
       .eq('id', id)
       .eq('is_active', true)
       .single();
@@ -144,13 +101,18 @@ export const productsAPI = {
       created_by: userId
     };
     
+    console.log('Creating product with data:', dataWithUser);
+    
     const { data, error } = await supabase
       .from('products')
       .insert([dataWithUser])
       .select()
       .single();
 
-    if (error) throw error;
+    if (error) {
+      console.error('Create product error:', error);
+      throw error;
+    }
     return { data };
   },
 
@@ -186,14 +148,11 @@ export const productsAPI = {
   searchProductsForPOS: async (params = {}) => {
     let query = supabase
       .from('products')
-      .select(`
-        *,
-        categories(id, name, color)
-      `)
+      .select('*')
       .eq('is_active', true);
 
     if (params.search) {
-      query = query.or(`name.ilike.%${params.search}%, barcode.ilike.%${params.search}%`);
+      query = query.or(`name.ilike.%${params.search}%, product_code.ilike.%${params.search}%`);
     }
 
     const { data, error } = await query.limit(20);
@@ -203,22 +162,23 @@ export const productsAPI = {
   },
 
   getFilterOptions: async () => {
+    // Get unique brands from products
     const { data, error } = await supabase
-      .from('categories')
-      .select('id, name')
-      .eq('is_active', true);
+      .from('products')
+      .select('brand')
+      .eq('is_active', true)
+      .not('brand', 'is', null);
 
     if (error) throw error;
-    return { data: { categories: data.map(cat => cat.name), brands: [] } };
+    
+    const uniqueBrands = [...new Set(data.map(p => p.brand).filter(Boolean))];
+    return { data: { brands: uniqueBrands } };
   },
 
   getLowStockProducts: async () => {
     const { data, error } = await supabase
       .from('products')
-      .select(`
-        *,
-        categories(id, name, color)
-      `)
+      .select('*')
       .eq('is_active', true)
       .lte('stock', 5);
 
@@ -553,127 +513,13 @@ export const userRolesAPI = {
   }
 };
 
-// Categories API - Using Supabase directly
-export const categoriesAPI = {
-  getAll: async () => {
-    const { data, error } = await supabase
-      .from('categories')
-      .select('*')
-      .eq('is_active', true)
-      .order('order_index', { ascending: true })
-      .order('name', { ascending: true });
-
-    if (error) throw error;
-    
-    // Transform for frontend compatibility
-    const transformedCategories = data.map(cat => ({
-      ...cat,
-      sortOrder: cat.order_index || 0,
-      id: cat.id
-    }));
-    
-    return { data: { categories: transformedCategories } };
-  },
-
-  getById: async (id) => {
-    const { data, error } = await supabase
-      .from('categories')
-      .select('*')
-      .eq('id', id)
-      .eq('is_active', true)
-      .single();
-
-    if (error) throw error;
-    return { data };
-  },
-
-  create: async (categoryData, userId = null) => {
-    // Transform frontend data to backend format
-    const payload = {
-      name: categoryData.name,
-      description: categoryData.description,
-      color: categoryData.color || '#6B7280',
-      order_index: typeof categoryData.orderIndex === 'number' ? categoryData.orderIndex : 
-                  (typeof categoryData.sortOrder !== 'undefined' ? parseInt(categoryData.sortOrder) || 0 : 0),
-      barcode_sequence: typeof categoryData.barcodeSequence === 'number' ? categoryData.barcodeSequence : 0,
-      barcode_prefix_length: typeof categoryData.barcodePrefixLength === 'number' ? categoryData.barcodePrefixLength : 3,
-      barcode_enabled: categoryData.barcodeEnabled !== false,
-      category_code: typeof categoryData.categoryCode === 'number' ? categoryData.categoryCode : 0,
-      created_by: userId
-    };
-
-    const { data, error } = await supabase
-      .from('categories')
-      .insert([payload])
-      .select()
-      .single();
-
-    if (error) throw error;
-    
-    const categoryResponse = {
-      ...data,
-      sortOrder: data.order_index || 0,
-      id: data.id
-    };
-    
-    return { data: { category: categoryResponse } };
-  },
-
-  update: async (id, categoryData, userId = null) => {
-    // Transform frontend data to backend format
-    const payload = {
-      name: categoryData.name,
-      description: categoryData.description,
-      color: categoryData.color,
-      order_index: typeof categoryData.orderIndex === 'number' ? categoryData.orderIndex : 
-                  (typeof categoryData.sortOrder !== 'undefined' ? parseInt(categoryData.sortOrder) || 0 : undefined),
-      barcode_sequence: categoryData.barcodeSequence,
-      barcode_prefix_length: categoryData.barcodePrefixLength,
-      barcode_enabled: categoryData.barcodeEnabled,
-      category_code: categoryData.categoryCode,
-      updated_by: userId
-    };
-
-    // Remove undefined values
-    Object.keys(payload).forEach(key => payload[key] === undefined && delete payload[key]);
-
-    const { data, error } = await supabase
-      .from('categories')
-      .update(payload)
-      .eq('id', id)
-      .select()
-      .single();
-
-    if (error) throw error;
-    
-    const categoryResponse = {
-      ...data,
-      sortOrder: data.order_index || 0,
-      id: data.id
-    };
-    
-    return { data: { category: categoryResponse } };
-  },
-
-  delete: async (id) => {
-    const { data, error } = await supabase
-      .from('categories')
-      .update({ is_active: false })
-      .eq('id', id)
-      .select()
-      .single();
-
-    if (error) throw error;
-    return { data };
-  },
-};
 
 // Health check - Using Supabase connection test
 export const healthAPI = {
   check: async () => {
     try {
-      const { data, error } = await supabase
-        .from('categories')
+      const { error } = await supabase
+        .from('products')
         .select('count')
         .limit(1);
       
@@ -694,4 +540,5 @@ export const healthAPI = {
   },
 };
 
-export default { supabase };
+const apiUtils = { supabase };
+export default apiUtils;

@@ -220,9 +220,6 @@ const Dashboard = () => {
                 <a href="/products" className="bg-green-600 text-white px-4 py-2 rounded-lg hover:bg-green-700 transition-colors">
                   Ürün Listesi
                 </a>
-                <a href="/categories" className="bg-purple-600 text-white px-4 py-2 rounded-lg hover:bg-purple-700 transition-colors">
-                  Kategori Yönetimi
-                </a>
               </div>
             </div>
           </div>

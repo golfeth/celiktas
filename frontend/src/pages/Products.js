@@ -7,7 +7,7 @@ import {
   Trash2, 
   AlertTriangle
 } from 'lucide-react';
-import { productsAPI, categoriesAPI } from '../utils/api';
+import { productsAPI } from '../utils/api';
 import { useAuth } from '../contexts/AuthContext';
 
 // Not: Kategori kodları artık backend'de yönetiliyor
@@ -15,13 +15,11 @@ import { useAuth } from '../contexts/AuthContext';
 
 
 const Products = () => {
-  const { isAuthenticated, user } = useAuth();
+  const { user, isWarehouse } = useAuth();
   const [products, setProducts] = useState([]);
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState('');
-  const [selectedCategory, setSelectedCategory] = useState('');
   const [filters, setFilters] = useState({
-    categories: [],
     brands: []
   });
   const [showLowStock, setShowLowStock] = useState(false);
@@ -30,33 +28,31 @@ const Products = () => {
   const [showAddModal, setShowAddModal] = useState(false);
   const [showEditModal, setShowEditModal] = useState(false);
   const [selectedProduct, setSelectedProduct] = useState(null);
-  const [categories, setCategories] = useState([]);
-  const [loadingCategories, setLoadingCategories] = useState(false);
+  const [sortField, setSortField] = useState('name');
+  const [sortDirection, setSortDirection] = useState('asc');
 
   // Form state for textile products
   const [formData, setFormData] = useState({
     name: '',
-    category: '',
+    product_code: '',
     brand: '',
-    costPrice: '',
-    salesPrice: '',
-    currentStock: ''
+    ...(isWarehouse() ? {} : { cost: '', price: '' }),
+    stock: ''
   });
 
   // Reset form - tanımlamayı erken yapalım
   const resetForm = useCallback(() => {
     setFormData({
       name: '',
-      category: '',
+      product_code: '',
       brand: '',
-      costPrice: '',
-      salesPrice: '',
-      currentStock: ''
+      ...(isWarehouse() ? {} : { cost: '', price: '' }),
+      stock: ''
     });
     setShowAddModal(false);
     setShowEditModal(false);
     setSelectedProduct(null);
-  }, []);
+  }, [isWarehouse]);
 
   // Debounced search
   const searchTimeoutRef = useRef(null);
@@ -87,8 +83,9 @@ const Products = () => {
         page: currentPage,
         limit: 10,
         search: debouncedSearchTerm,
-        category: selectedCategory,
-        lowStock: showLowStock
+        lowStock: showLowStock,
+        sortField: sortField,
+        sortDirection: sortDirection
       };
 
       const response = await productsAPI.getProducts(params);
@@ -103,7 +100,7 @@ const Products = () => {
     } finally {
       setLoading(false);
     }
-  }, [currentPage, debouncedSearchTerm, selectedCategory, showLowStock]);
+  }, [currentPage, debouncedSearchTerm, showLowStock, sortField, sortDirection]);
 
   // Fetch filter options
   const fetchFilters = async () => {
@@ -114,7 +111,6 @@ const Products = () => {
       console.error('Fetch filters error:', error);
       // Hata durumunda varsayılan değerler
       setFilters({
-        categories: [],
         brands: []
       });
     }
@@ -134,34 +130,6 @@ const Products = () => {
     return () => document.removeEventListener('keydown', handleEscape);
   }, [showAddModal, showEditModal, resetForm]);
 
-  // Fetch categories
-  const fetchCategories = async () => {
-    try {
-      setLoadingCategories(true);
-      console.log('Kategoriler yükleniyor...');
-      const response = await categoriesAPI.getAll();
-      console.log('Kategoriler API response:', response);
-      
-      // API response yapısını kontrol et
-      const categoriesData = response.data.categories || response.data || [];
-      console.log('Kategoriler data:', categoriesData);
-      setCategories(categoriesData);
-    } catch (error) {
-      console.error('Kategoriler yüklenirken hata:', error);
-      console.error('Error response:', error.response?.data);
-      
-      // Handle authentication errors
-      if (error.response?.status === 401) {
-        console.log('Authentication error - user might need to login again');
-        // The API interceptor should handle this automatically
-        return;
-      }
-      
-      setCategories([]); // Hata durumunda boş array
-    } finally {
-      setLoadingCategories(false);
-    }
-  };
 
   useEffect(() => {
     fetchProducts();
@@ -169,15 +137,7 @@ const Products = () => {
 
   useEffect(() => {
     fetchFilters();
-    fetchCategories();
   }, []);
-
-  // Refetch categories when user becomes authenticated
-  useEffect(() => {
-    if (isAuthenticated) {
-      fetchCategories();
-    }
-  }, [isAuthenticated]);
 
   // Handle form submission
   const handleSubmit = async (e) => {
@@ -185,10 +145,10 @@ const Products = () => {
     try {
       if (showEditModal && selectedProduct) {
         await productsAPI.updateProduct(selectedProduct.id, formData, user?.id);
-        console.log('Ürün bilgileri başarıyla güncellendi!', { duration: 3000 });
+        alert('Ürün bilgileri başarıyla güncellendi!');
       } else {
         await productsAPI.createProduct(formData, user?.id);
-        console.log('Yeni ürün başarıyla eklendi!', { duration: 3000 });
+        alert('Yeni ürün başarıyla eklendi!');
       }
       
       resetForm();
@@ -207,7 +167,7 @@ const Products = () => {
         message = error.message;
       }
       
-      console.error(`${message}`, { duration: 4000 });
+      alert(`Hata: ${message}`);
     }
   };
 
@@ -216,10 +176,10 @@ const Products = () => {
     if (window.confirm('Bu ürünü silmek istediğinizden emin misiniz?')) {
       try {
         await productsAPI.deleteProduct(productId);
-        console.log('Ürün başarıyla silindi', { duration: 3000 });
+        alert('Ürün başarıyla silindi');
         fetchProducts();
       } catch (error) {
-        console.error('Ürün silinemedi. Lütfen tekrar deneyin.', { duration: 4000 });
+        alert('Ürün silinemedi. Lütfen tekrar deneyin.');
       }
     }
   };
@@ -230,17 +190,29 @@ const Products = () => {
       setSelectedProduct(product);
     setFormData({
       name: product.name || '',
-      category: product.category?.name || product.category || '',
+      product_code: product.product_code || '',
       brand: product.brand || '',
-      costPrice: product.costPrice || '',
-      salesPrice: product.salesPrice || product.cashPrice || product.creditPrice || '',
-      currentStock: product.currentStock || ''
+      ...(isWarehouse() ? {} : { 
+        cost: product.cost || '',
+        price: product.price || ''
+      }),
+      stock: product.stock || ''
     });
 
       setShowEditModal(true);
     } catch (error) {
       console.error('Ürün düzenleme hatası:', error);
-      console.error('Ürün düzenleme sırasında bir hata oluştu. Lütfen tekrar deneyin.', { duration: 4000 });
+      alert('Ürün düzenleme sırasında bir hata oluştu. Lütfen tekrar deneyin.');
+    }
+  };
+
+  // Handle sorting
+  const handleSort = (field) => {
+    if (sortField === field) {
+      setSortDirection(sortDirection === 'asc' ? 'desc' : 'asc');
+    } else {
+      setSortField(field);
+      setSortDirection('asc');
     }
   };
 
@@ -266,8 +238,8 @@ const Products = () => {
   // Calculate stats
   const calculateStats = () => {
     const totalProducts = products.length;
-    const lowStockProducts = products.filter(p => p.currentStock <= 0).length;
-    const totalValue = products.reduce((sum, p) => sum + (p.currentStock * (parseFloat(p.costPrice) || 0)), 0);
+    const lowStockProducts = products.filter(p => p.stock <= 0).length;
+    const totalValue = isWarehouse() ? 0 : products.reduce((sum, p) => sum + (p.stock * (parseFloat(p.cost) || 0)), 0);
     
     return {
       totalProducts,
@@ -299,7 +271,7 @@ const Products = () => {
       <div className="flex-1 flex flex-col min-h-0">
         {/* Stats Cards */}
         <div className="px-4 sm:px-6 py-3 bg-white border-b border-gray-200">
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <div className={`grid grid-cols-1 gap-4 ${isWarehouse() ? 'md:grid-cols-2' : 'md:grid-cols-3'}`}>
             <div className="flex items-center space-x-3">
               <div className="flex-shrink-0">
                 <Package className="h-6 w-6 text-blue-600" />
@@ -320,43 +292,32 @@ const Products = () => {
               </div>
             </div>
 
-            <div className="flex items-center space-x-3">
-              <div className="flex-shrink-0 h-6 w-6 flex items-center justify-center rounded-full bg-green-100 text-green-600">
-                <span className="font-bold text-sm">₺</span>
+            {!isWarehouse() && (
+              <div className="flex items-center space-x-3">
+                <div className="flex-shrink-0 h-6 w-6 flex items-center justify-center rounded-full bg-green-100 text-green-600">
+                  <span className="font-bold text-sm">₺</span>
+                </div>
+                <div>
+                  <dt className="text-xs font-medium text-gray-500 uppercase">Toplam Değer</dt>
+                  <dd className="text-lg font-bold text-gray-900">{stats.totalValue.toFixed(2)} ₺</dd>
+                </div>
               </div>
-              <div>
-                <dt className="text-xs font-medium text-gray-500 uppercase">Toplam Değer</dt>
-                <dd className="text-lg font-bold text-gray-900">{stats.totalValue.toFixed(2)} ₺</dd>
-              </div>
-            </div>
+            )}
           </div>
         </div>
 
         {/* Search and Filters */}
         <div className="px-4 sm:px-6 py-3 bg-white border-b border-gray-200">
-          <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
             <div className="md:col-span-2 relative">
               <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 w-4 h-4" />
               <input
                 type="text"
-                placeholder="Ürün ara (isim, barkod...)"
+                placeholder="Ürün ara (isim, ürün kodu...)"
                 className="w-full pl-9 pr-3 py-2 text-sm border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
               />
-            </div>
-
-            <div>
-              <select
-                className="w-full px-3 py-2 text-sm border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-                value={selectedCategory}
-                onChange={(e) => setSelectedCategory(e.target.value)}
-              >
-                <option value="">Tüm Kategoriler</option>
-                {filters.categories && filters.categories.map(category => (
-                  <option key={category} value={category}>{category}</option>
-                ))}
-              </select>
             </div>
 
             <div className="flex items-center space-x-3">
@@ -385,26 +346,67 @@ const Products = () => {
               <table className="min-w-full divide-y divide-gray-200 text-sm">
                 <thead className="bg-gray-50">
                   <tr className="border-b border-gray-200">
-                    <th className="px-3 py-2 text-left text-xs font-semibold text-gray-700 uppercase tracking-wider">
-                      Ürün Adı
+                    <th 
+                      className="px-3 py-2 text-left text-xs font-semibold text-gray-700 uppercase tracking-wider cursor-pointer hover:bg-gray-100 select-none"
+                      onClick={() => handleSort('name')}
+                    >
+                      <div className="flex items-center">
+                        Ürün Adı
+                        {sortField === 'name' && (
+                          <span className="ml-1">
+                            {sortDirection === 'asc' ? '↑' : '↓'}
+                          </span>
+                        )}
+                      </div>
                     </th>
-                    <th className="px-3 py-2 text-left text-xs font-semibold text-gray-700 uppercase tracking-wider">
-                      Barkod
+                    <th 
+                      className="px-3 py-2 text-left text-xs font-semibold text-gray-700 uppercase tracking-wider cursor-pointer hover:bg-gray-100 select-none"
+                      onClick={() => handleSort('product_code')}
+                    >
+                      <div className="flex items-center">
+                        Ürün Kodu
+                        {sortField === 'product_code' && (
+                          <span className="ml-1">
+                            {sortDirection === 'asc' ? '↑' : '↓'}
+                          </span>
+                        )}
+                      </div>
                     </th>
-                    <th className="px-3 py-2 text-left text-xs font-semibold text-gray-700 uppercase tracking-wider">
-                      Kategori
+                    <th 
+                      className="px-3 py-2 text-left text-xs font-semibold text-gray-700 uppercase tracking-wider cursor-pointer hover:bg-gray-100 select-none"
+                      onClick={() => handleSort('brand')}
+                    >
+                      <div className="flex items-center">
+                        Marka
+                        {sortField === 'brand' && (
+                          <span className="ml-1">
+                            {sortDirection === 'asc' ? '↑' : '↓'}
+                          </span>
+                        )}
+                      </div>
                     </th>
-                    <th className="px-3 py-2 text-left text-xs font-semibold text-gray-700 uppercase tracking-wider">
-                      Marka
-                    </th>
-                    <th className="px-3 py-2 text-right text-xs font-semibold text-gray-700 uppercase tracking-wider">
-                      Alış Fiyatı
-                    </th>
-                    <th className="px-3 py-2 text-right text-xs font-semibold text-gray-700 uppercase tracking-wider">
-                      Satış Fiyatı
-                    </th>
-                    <th className="px-3 py-2 text-center text-xs font-semibold text-gray-700 uppercase tracking-wider">
-                      Stok
+                    {!isWarehouse() && (
+                      <>
+                        <th className="px-3 py-2 text-right text-xs font-semibold text-gray-700 uppercase tracking-wider">
+                          Alış Fiyatı
+                        </th>
+                        <th className="px-3 py-2 text-right text-xs font-semibold text-gray-700 uppercase tracking-wider">
+                          Satış Fiyatı
+                        </th>
+                      </>
+                    )}
+                    <th 
+                      className="px-3 py-2 text-center text-xs font-semibold text-gray-700 uppercase tracking-wider cursor-pointer hover:bg-gray-100 select-none"
+                      onClick={() => handleSort('stock')}
+                    >
+                      <div className="flex items-center justify-center">
+                        Stok
+                        {sortField === 'stock' && (
+                          <span className="ml-1">
+                            {sortDirection === 'asc' ? '↑' : '↓'}
+                          </span>
+                        )}
+                      </div>
                     </th>
                     <th className="px-3 py-2 text-center text-xs font-semibold text-gray-700 uppercase tracking-wider w-24">
                       İşlemler
@@ -424,11 +426,10 @@ const Products = () => {
                         </div>
                       </td>
 
-
-                      {/* Kategori */}
+                      {/* Ürün Kodu */}
                       <td className="px-3 py-2 whitespace-nowrap">
                         <div className="text-sm text-gray-900">
-                          {product.category?.name || product.category || '-'}
+                          {product.product_code || '-'}
                         </div>
                       </td>
 
@@ -439,33 +440,37 @@ const Products = () => {
                         </div>
                       </td>
 
-                      {/* Alış Fiyatı */}
-                      <td className="px-3 py-2 whitespace-nowrap text-right">
-                        <div className="text-sm font-semibold text-gray-900">
-                          {(parseFloat(product.costPrice) || 0).toFixed(2)} ₺
-                        </div>
-                      </td>
+                      {!isWarehouse() && (
+                        <>
+                          {/* Alış Fiyatı */}
+                          <td className="px-3 py-2 whitespace-nowrap text-right">
+                            <div className="text-sm font-semibold text-gray-900">
+                              {(parseFloat(product.cost) || 0).toFixed(2)} ₺
+                            </div>
+                          </td>
 
-                      {/* Satış Fiyatı */}
-                      <td className="px-3 py-2 whitespace-nowrap text-right">
-                        <div className="text-sm font-semibold text-gray-900">
-                          {(parseFloat(product.salesPrice || product.cashPrice || product.creditPrice) || 0).toFixed(2)} ₺
-                        </div>
-                        {product.costPrice && (product.salesPrice || product.cashPrice || product.creditPrice) && parseFloat(product.costPrice) > 0 && (
-                          <div className="text-xs text-green-600">
-                            +{((parseFloat(product.salesPrice || product.cashPrice || product.creditPrice) - parseFloat(product.costPrice)) / parseFloat(product.costPrice) * 100).toFixed(1)}%
-                          </div>
-                        )}
-                      </td>
+                          {/* Satış Fiyatı */}
+                          <td className="px-3 py-2 whitespace-nowrap text-right">
+                            <div className="text-sm font-semibold text-gray-900">
+                              {(parseFloat(product.price) || 0).toFixed(2)} ₺
+                            </div>
+                            {product.cost && product.price && parseFloat(product.cost) > 0 && (
+                              <div className="text-xs text-green-600">
+                                +{((parseFloat(product.price) - parseFloat(product.cost)) / parseFloat(product.cost) * 100).toFixed(1)}%
+                              </div>
+                            )}
+                          </td>
+                        </>
+                      )}
 
                       {/* Stok */}
                       <td className="px-3 py-2 whitespace-nowrap text-center">
                         <div className={`text-sm font-bold ${
-                          product.currentStock > 0 ? 'text-green-600' : 'text-red-600'
+                          product.stock > 0 ? 'text-green-600' : 'text-red-600'
                         }`}>
-                          {product.currentStock || 0}
+                          {product.stock || 0}
                         </div>
-                        {product.currentStock <= 0 && (
+                        {product.stock <= 0 && (
                           <div className="text-xs text-red-500">Stok Dışı</div>
                         )}
                       </td>
@@ -601,36 +606,17 @@ const Products = () => {
 
                         <div>
                           <label className="block text-sm font-medium text-gray-700 mb-2">
-                            Kategori <span className="text-red-500">*</span>
+                            Ürün Kodu
                           </label>
-                          <div className="relative">
-                            <select
-                              name="category"
-                              value={formData.category}
-                              onChange={handleInputChange}
-                              required
-                              className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent appearance-none bg-white"
-                            >
-                              <option value="">Kategori Seçin</option>
-                              {Array.isArray(categories) && categories.length > 0 ? (
-                                categories.map(category => (
-                                  <option key={category.id || category.name} value={category.name}>
-                                    {category.name}
-                                  </option>
-                                ))
-                              ) : (
-                                <option disabled>
-                                  {loadingCategories ? 'Kategoriler yükleniyor...' : 'Henüz kategori yok'}
-                                </option>
-                              )}
-                            </select>
-                            <div className="absolute inset-y-0 right-0 flex items-center px-2 pointer-events-none">
-                              <svg className="w-4 h-4 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M19 9l-7 7-7-7" />
-                              </svg>
-                            </div>
-                          </div>
+                          <input
+                            type="text"
+                            name="product_code"
+                            value={formData.product_code}
+                            onChange={handleInputChange}
+                            className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                          />
                         </div>
+
 
                         <div>
                           <label className="block text-sm font-medium text-gray-700 mb-2">Marka</label>
@@ -657,41 +643,43 @@ const Products = () => {
                     <div className="bg-green-50 rounded-lg p-6">
                       <h3 className="text-lg font-medium text-gray-900 mb-6 flex items-center">
                         <div className="w-2 h-2 bg-green-600 rounded-full mr-3"></div>
-                        Fiyat ve Stok Bilgileri
+                        {isWarehouse() ? 'Stok Bilgileri' : 'Fiyat ve Stok Bilgileri'}
                       </h3>
                       <div className="space-y-6">
-                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                          <div>
-                            <label className="block text-sm font-medium text-gray-700 mb-2">Alış Fiyatı (₺)</label>
-                            <input
-                              type="number"
-                              step="0.01"
-                              name="costPrice"
-                              value={formData.costPrice}
-                              onChange={handleInputChange}
-                              className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-                            />
-                          </div>
+                        {!isWarehouse() && (
+                          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                            <div>
+                              <label className="block text-sm font-medium text-gray-700 mb-2">Alış Fiyatı (₺)</label>
+                              <input
+                                type="number"
+                                step="0.01"
+                                name="cost"
+                                value={formData.cost}
+                                onChange={handleInputChange}
+                                className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                              />
+                            </div>
 
-                          <div>
-                            <label className="block text-sm font-medium text-gray-700 mb-2">Satış Fiyatı (₺)</label>
-                            <input
-                              type="number"
-                              step="0.01"
-                              name="salesPrice"
-                              value={formData.salesPrice}
-                              onChange={handleInputChange}
-                              className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-                            />
+                            <div>
+                              <label className="block text-sm font-medium text-gray-700 mb-2">Satış Fiyatı (₺)</label>
+                              <input
+                                type="number"
+                                step="0.01"
+                                name="price"
+                                value={formData.price}
+                                onChange={handleInputChange}
+                                className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                              />
+                            </div>
                           </div>
-                        </div>
+                        )}
 
                         <div>
                           <label className="block text-sm font-medium text-gray-700 mb-2">Mevcut Stok</label>
                           <input
                             type="number"
-                            name="currentStock"
-                            value={formData.currentStock}
+                            name="stock"
+                            value={formData.stock}
                             onChange={handleInputChange}
                             min="0"
                             className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
