@@ -430,8 +430,107 @@ export const customersAPI = {
     return { data };
   },
 
-  addBalanceTransaction: (customerId, transactionData) => 
-    Promise.reject(new Error('Balance transaction feature is not yet implemented')),
+  addBalanceTransaction: async (customerId, transactionData) => {
+    // Get current user from Supabase
+    const { data: { user: currentUser }, error: userError } = await supabase.auth.getUser();
+    
+    if (userError) {
+      console.error('Error getting current user:', userError);
+      throw userError;
+    }
+
+    // Create balance transaction record
+    const { data, error } = await supabase
+      .from('balance_transactions')
+      .insert([{
+        customer_id: customerId,
+        type: transactionData.type,
+        amount: transactionData.amount,
+        description: transactionData.description,
+        transaction_date: transactionData.date,
+        notes: transactionData.notes,
+        created_by: currentUser?.id
+      }])
+      .select()
+      .single();
+
+    if (error) throw error;
+
+    // Update customer balance
+    const balanceChange = transactionData.type === 'payment' 
+      ? transactionData.amount 
+      : -transactionData.amount;
+
+    const { error: updateError } = await supabase.rpc('update_customer_balance', {
+      customer_id: customerId,
+      balance_change: balanceChange
+    });
+
+    if (updateError) throw updateError;
+
+    return { data };
+  },
+
+  getBalanceTransactions: async (customerId, params = {}) => {
+    let query = supabase
+      .from('balance_transactions')
+      .select('*')
+      .eq('customer_id', customerId)
+      .order('created_at', { ascending: false });
+
+    if (params.limit) {
+      query = query.limit(params.limit);
+    }
+
+    const { data, error } = await query;
+    
+    if (error) throw error;
+    return { data: { transactions: data } };
+  },
+
+  addProductOperation: async (customerId, operationData) => {
+    // Get current user from Supabase
+    const { data: { user: currentUser }, error: userError } = await supabase.auth.getUser();
+    
+    if (userError) {
+      console.error('Error getting current user:', userError);
+      throw userError;
+    }
+
+    // Create product operation record
+    const { data, error } = await supabase
+      .from('product_operations')
+      .insert([{
+        customer_id: customerId,
+        type: operationData.type,
+        products: operationData.products,
+        notes: operationData.notes,
+        created_by: currentUser?.id
+      }])
+      .select()
+      .single();
+
+    if (error) throw error;
+
+    return { data };
+  },
+
+  getProductOperations: async (customerId, params = {}) => {
+    let query = supabase
+      .from('product_operations')
+      .select('*')
+      .eq('customer_id', customerId)
+      .order('created_at', { ascending: false });
+
+    if (params.limit) {
+      query = query.limit(params.limit);
+    }
+
+    const { data, error } = await query;
+    
+    if (error) throw error;
+    return { data: { operations: data } };
+  },
 };
 
 // User Roles API - Using Supabase Auth User Metadata
