@@ -155,7 +155,6 @@ const Products = () => {
         alert('Ürün bilgileri başarıyla güncellendi!');
       } else {
         await productsAPI.createProduct(formData, user?.id);
-        alert('Yeni ürün başarıyla eklendi!');
       }
       
       resetForm();

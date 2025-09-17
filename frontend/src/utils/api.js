@@ -475,7 +475,7 @@ export const customersAPI = {
     
     try {
       // Get current user from Supabase
-      const { data: { user: currentUser }, error: userError } = await supabase.auth.getUser();
+      const { error: userError } = await supabase.auth.getUser();
       
       if (userError) {
         console.error('Error getting current user:', userError);
@@ -535,7 +535,7 @@ export const customersAPI = {
     
     try {
       // First, test if the table exists by trying to select from it
-      const { data: testData, error: testError } = await supabase
+      const { error: testError } = await supabase
         .from('product_operations')
         .select('id')
         .limit(1);

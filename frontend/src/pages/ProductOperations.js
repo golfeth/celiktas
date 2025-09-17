@@ -9,8 +9,7 @@ import {
   Wrench,
   Clock,
   CheckCircle,
-  AlertCircle,
-  Banknote
+  AlertCircle
 } from 'lucide-react';
 import { customersAPI } from '../utils/api';
 
@@ -197,10 +196,10 @@ const ProductOperations = () => {
           <h2 className="text-xl font-semibold text-gray-900 mb-2">Hata</h2>
           <p className="text-gray-600 mb-4">{error || 'İşlem bulunamadı'}</p>
           <button
-            onClick={() => navigate(`/customers/${customerId}`)}
+            onClick={() => navigate(`/customers/${customerId}?tab=products`)}
             className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700"
           >
-            Müşteri Detaylarına Dön
+            Ürün İşlemlerine Dön
           </button>
         </div>
       </div>
@@ -214,7 +213,7 @@ const ProductOperations = () => {
         <div className="flex items-center justify-between">
           <div className="flex items-center space-x-4">
             <button
-              onClick={() => navigate(`/customers/${customerId}`)}
+              onClick={() => navigate(`/customers/${customerId}?tab=products`)}
               className="p-2 hover:bg-gray-100 rounded-lg transition-colors"
             >
               <ArrowLeft className="h-5 w-5 text-gray-600" />

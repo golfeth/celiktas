@@ -11,7 +11,6 @@ import {
   Minus,
   Trash2,
   X,
-  ShoppingCart,
   AlertCircle,
   Edit
 } from 'lucide-react';
