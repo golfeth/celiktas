@@ -9,9 +9,11 @@ import {
 } from 'lucide-react';
 import { customersAPI, productsAPI } from '../utils/api';
 import { useAuth } from '../contexts/AuthContext';
+import { useNotification } from '../contexts/NotificationContext';
 
 const Dashboard = () => {
   const { userRole } = useAuth();
+  const { showSuccess, showError, showWarning, showInfo } = useNotification();
   
   const [stats, setStats] = useState({
     customers: {
@@ -246,6 +248,39 @@ const Dashboard = () => {
           <pre className="text-xs text-gray-600 overflow-auto">
             {JSON.stringify(stats, null, 2)}
           </pre>
+        </div>
+      )}
+
+      {/* Test Notifications - Sadece admin için */}
+      {userRole === 'admin' && (
+        <div className="bg-white rounded-lg shadow p-6">
+          <h3 className="text-lg font-medium text-gray-900 mb-4">Bildirim Testi</h3>
+          <div className="flex flex-wrap gap-2">
+            <button
+              onClick={() => showSuccess('Başarılı işlem!')}
+              className="px-4 py-2 bg-green-600 text-white rounded hover:bg-green-700"
+            >
+              Başarı Bildirimi
+            </button>
+            <button
+              onClick={() => showError('Hata oluştu!')}
+              className="px-4 py-2 bg-red-600 text-white rounded hover:bg-red-700"
+            >
+              Hata Bildirimi
+            </button>
+            <button
+              onClick={() => showWarning('Uyarı mesajı!')}
+              className="px-4 py-2 bg-yellow-600 text-white rounded hover:bg-yellow-700"
+            >
+              Uyarı Bildirimi
+            </button>
+            <button
+              onClick={() => showInfo('Bilgi mesajı!')}
+              className="px-4 py-2 bg-blue-600 text-white rounded hover:bg-blue-700"
+            >
+              Bilgi Bildirimi
+            </button>
+          </div>
         </div>
       )}
     </div>

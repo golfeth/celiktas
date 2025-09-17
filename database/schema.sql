@@ -22,6 +22,9 @@ ALTER TABLE products ADD COLUMN IF NOT EXISTS updated_by UUID REFERENCES auth.us
 -- Ensure is_active column exists in product_operation_details table (for existing installations)
 ALTER TABLE product_operation_details ADD COLUMN IF NOT EXISTS is_active BOOLEAN DEFAULT true;
 
+-- Make operation_description nullable in product_operation_details table
+ALTER TABLE product_operation_details ALTER COLUMN operation_description DROP NOT NULL;
+
 
 -- Products Table (for new installations)
 CREATE TABLE IF NOT EXISTS products (
@@ -216,7 +219,7 @@ CREATE TABLE IF NOT EXISTS product_operation_details (
     id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
     product_operation_id UUID REFERENCES product_operations(id) ON DELETE CASCADE,
     operation_type VARCHAR(100) NOT NULL, -- repair, maintenance, replacement, cleaning, etc.
-    operation_description TEXT NOT NULL,
+    operation_description TEXT, -- Made nullable
     technician_name VARCHAR(255),
     operation_date TIMESTAMPTZ DEFAULT NOW(),
     estimated_completion_date TIMESTAMPTZ,

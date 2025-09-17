@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import { customersAPI } from '../utils/api';
 import { useAuth } from '../contexts/AuthContext';
+import { useNotification } from '../contexts/NotificationContext';
 
 const Customers = () => {
   const { 
@@ -22,6 +23,7 @@ const Customers = () => {
     canUpdateCustomer, 
     canDeleteCustomer
   } = useAuth();
+  const { showSuccess, showError, showWarning } = useNotification();
   
   // Helper functions for number formatting
   const formatNumberForDisplay = (value) => {
@@ -345,7 +347,7 @@ const Customers = () => {
         errorMessage = error.message;
       }
       
-      alert(errorMessage);
+      showError(errorMessage);
     } finally {
       setLoading(false);
     }

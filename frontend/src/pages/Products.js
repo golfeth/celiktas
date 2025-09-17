@@ -9,6 +9,7 @@ import {
 } from 'lucide-react';
 import { productsAPI } from '../utils/api';
 import { useAuth } from '../contexts/AuthContext';
+import { useNotification } from '../contexts/NotificationContext';
 
 // Not: Kategori kodları artık backend'de yönetiliyor
 
@@ -23,6 +24,7 @@ const Products = () => {
     canDeleteProduct,
     canEditProductPrices
   } = useAuth();
+  const { showSuccess, showError, showWarning } = useNotification();
   const [products, setProducts] = useState([]);
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState('');
@@ -152,7 +154,7 @@ const Products = () => {
     try {
       if (showEditModal && selectedProduct) {
         await productsAPI.updateProduct(selectedProduct.id, formData, user?.id);
-        alert('Ürün bilgileri başarıyla güncellendi!');
+        showSuccess('Ürün bilgileri başarıyla güncellendi!');
       } else {
         await productsAPI.createProduct(formData, user?.id);
       }
@@ -173,7 +175,7 @@ const Products = () => {
         message = error.message;
       }
       
-      alert(`Hata: ${message}`);
+      showError(`Hata: ${message}`);
     }
   };
 
@@ -182,10 +184,10 @@ const Products = () => {
     if (window.confirm('Bu ürünü silmek istediğinizden emin misiniz?')) {
       try {
         await productsAPI.deleteProduct(productId);
-        alert('Ürün başarıyla silindi');
+        showSuccess('Ürün başarıyla silindi');
         fetchProducts();
       } catch (error) {
-        alert('Ürün silinemedi. Lütfen tekrar deneyin.');
+        showError('Ürün silinemedi. Lütfen tekrar deneyin.');
       }
     }
   };
@@ -208,7 +210,7 @@ const Products = () => {
       setShowEditModal(true);
     } catch (error) {
       console.error('Ürün düzenleme hatası:', error);
-      alert('Ürün düzenleme sırasında bir hata oluştu. Lütfen tekrar deneyin.');
+      showError('Ürün düzenleme sırasında bir hata oluştu. Lütfen tekrar deneyin.');
     }
   };
 

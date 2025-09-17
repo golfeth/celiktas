@@ -15,11 +15,13 @@ import {
   Edit
 } from 'lucide-react';
 import { customersAPI } from '../utils/api';
+import { useNotification } from '../contexts/NotificationContext';
 
 const CustomerDetails = () => {
   const { id } = useParams();
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
+  const { showSuccess, showError, showWarning } = useNotification();
   
   // State management
   const [customer, setCustomer] = useState(null);
@@ -128,13 +130,13 @@ const CustomerDetails = () => {
     if (window.confirm(confirmMessage)) {
       try {
         await customersAPI.deleteBalanceTransaction(transactionId);
-        alert('Bakiye işlemi başarıyla silindi');
+        showSuccess('Bakiye işlemi başarıyla silindi');
         // Refresh both balance transactions and customer data
         fetchBalanceTransactions();
         fetchCustomer();
       } catch (err) {
         console.error('Error deleting balance transaction:', err);
-        alert('Bakiye işlemi silinemedi: ' + (err.message || 'Bilinmeyen hata'));
+        showError('Bakiye işlemi silinemedi: ' + (err.message || 'Bilinmeyen hata'));
       }
     }
   };
@@ -159,13 +161,13 @@ const CustomerDetails = () => {
     e.preventDefault();
     
     if (!balanceFormData.amount || !balanceFormData.description) {
-      alert('Tutar ve açıklama alanları zorunludur');
+      showWarning('Tutar ve açıklama alanları zorunludur');
       return;
     }
 
     try {
       await customersAPI.addBalanceTransaction(id, balanceFormData);
-      alert('Bakiye işlemi başarıyla eklendi');
+      showSuccess('Bakiye işlemi başarıyla eklendi');
       
       // Reset form and close modal
       setBalanceFormData({
@@ -183,7 +185,7 @@ const CustomerDetails = () => {
       fetchBalanceTransactions();
     } catch (err) {
       console.error('Balance transaction error:', err);
-      alert('Bakiye işlemi eklenemedi: ' + (err.message || 'Bilinmeyen hata'));
+      showError('Bakiye işlemi eklenemedi: ' + (err.message || 'Bilinmeyen hata'));
     }
   };
 
@@ -195,7 +197,7 @@ const CustomerDetails = () => {
     console.log('Customer ID:', id);
     
     if (!productFormData.brand || !productFormData.productName) {
-      alert('Marka ve ürün adı alanları zorunludur');
+      showWarning('Marka ve ürün adı alanları zorunludur');
       return;
     }
 
@@ -204,13 +206,13 @@ const CustomerDetails = () => {
         // Güncelleme
         console.log('Updating operation:', editingOperation.id);
         await customersAPI.updateProductOperation(editingOperation.id, productFormData);
-        alert('Ürün işlemi başarıyla güncellendi');
+        showSuccess('Ürün işlemi başarıyla güncellendi');
         setShowEditModal(false);
       } else {
         // Yeni ekleme
         console.log('Adding new operation for customer:', id);
         await customersAPI.addProductOperation(id, productFormData);
-        alert('Ürün işlemi başarıyla eklendi');
+        showSuccess('Ürün işlemi başarıyla eklendi');
         setShowProductModal(false);
       }
       
@@ -229,7 +231,7 @@ const CustomerDetails = () => {
       fetchCustomer();
     } catch (err) {
       console.error('Product operation error:', err);
-      alert('Ürün işlemi işlenemedi: ' + (err.message || 'Bilinmeyen hata'));
+      showError('Ürün işlemi işlenemedi: ' + (err.message || 'Bilinmeyen hata'));
     }
   };
 
@@ -281,11 +283,11 @@ const CustomerDetails = () => {
     if (window.confirm('Bu işlemi silmek istediğinizden emin misiniz? Bu işlem geri alınamaz.')) {
       try {
         await customersAPI.deleteProductOperation(operationId);
-        alert('İşlem başarıyla silindi');
+        showSuccess('İşlem başarıyla silindi');
         fetchProductOperations();
       } catch (err) {
         console.error('Delete operation error:', err);
-        alert('İşlem silinemedi: ' + (err.message || 'Bilinmeyen hata'));
+        showError('İşlem silinemedi: ' + (err.message || 'Bilinmeyen hata'));
       }
     }
   };

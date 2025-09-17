@@ -699,10 +699,10 @@ export const customersAPI = {
       const insertData = {
         product_operation_id: productOperationId,
         operation_type: detailData.operationType,
-        operation_description: detailData.operationDescription,
-        operation_date: detailData.operationDate,
+        operation_description: detailData.operationDescription || null,
+        operation_date: new Date().toISOString(),
         is_active: detailData.isActive !== undefined ? detailData.isActive : true,
-        notes: detailData.notes,
+        notes: detailData.notes || null,
         created_by: currentUser?.id
       };
 
@@ -756,6 +756,7 @@ export const customersAPI = {
       cost: detail.cost,
       partsUsed: detail.parts_used ? JSON.parse(detail.parts_used) : null,
       status: detail.status,
+      isActive: detail.is_active !== undefined ? detail.is_active : true,
       notes: detail.notes,
       createdAt: detail.created_at,
       updatedAt: detail.updated_at,
@@ -779,10 +780,9 @@ export const customersAPI = {
 
       const updateData = {
         operation_type: detailData.operationType,
-        operation_description: detailData.operationDescription,
-        operation_date: detailData.operationDate,
+        operation_description: detailData.operationDescription || null,
         is_active: detailData.isActive !== undefined ? detailData.isActive : true,
-        notes: detailData.notes,
+        notes: detailData.notes || null,
         updated_by: currentUser?.id
       };
 
