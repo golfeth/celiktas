@@ -786,9 +786,6 @@ const Customers = () => {
                       </div>
                     </th>
                     <th className="px-3 py-2 text-left text-xs font-semibold text-gray-700 uppercase tracking-wider">
-                      Müşteri Kodu
-                    </th>
-                    <th className="px-3 py-2 text-left text-xs font-semibold text-gray-700 uppercase tracking-wider">
                       Telefon
                     </th>
                     <th className="px-3 py-2 text-left text-xs font-semibold text-gray-700 uppercase tracking-wider">
@@ -878,12 +875,6 @@ const Customers = () => {
                           )}
                         </td>
 
-                        {/* Müşteri Kodu */}
-                        <td className="px-3 py-2 whitespace-nowrap">
-                          <div className="text-xs font-mono text-gray-600 bg-gray-100 px-2 py-1 rounded">
-                            {customer.customerCode || '#' + customer.id.slice(-6).toUpperCase()}
-                          </div>
-                        </td>
 
                         {/* Telefon */}
                         <td className="px-3 py-2 whitespace-nowrap">

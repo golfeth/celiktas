@@ -7,6 +7,7 @@ import Dashboard from './pages/Dashboard';
 import Products from './pages/Products';
 import Customers from './pages/Customers';
 import CustomerDetails from './pages/CustomerDetails';
+import ProductOperations from './pages/ProductOperations';
 import Settings from './pages/Settings';
 
 // Protected Route component (currently unused but kept for future use)
@@ -135,6 +136,15 @@ const AppRoutes = () => {
         element={
           <PermissionRoute permission="customers">
             <CustomerDetails />
+          </PermissionRoute>
+        }
+      />
+
+      <Route
+        path="/customers/:customerId/products/:operationId"
+        element={
+          <PermissionRoute permission="customers">
+            <ProductOperations />
           </PermissionRoute>
         }
       />

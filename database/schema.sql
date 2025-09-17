@@ -19,6 +19,10 @@ ALTER TABLE customers ADD COLUMN IF NOT EXISTS updated_by UUID REFERENCES auth.u
 -- Ensure updated_by column exists in products table (for existing installations)
 ALTER TABLE products ADD COLUMN IF NOT EXISTS updated_by UUID REFERENCES auth.users(id);
 
+-- Ensure is_active column exists in product_operation_details table (for existing installations)
+ALTER TABLE product_operation_details ADD COLUMN IF NOT EXISTS is_active BOOLEAN DEFAULT true;
+
+
 -- Products Table (for new installations)
 CREATE TABLE IF NOT EXISTS products (
     id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
@@ -43,9 +47,8 @@ CREATE TABLE IF NOT EXISTS products (
 );
 
 -- Customers Table
-CREATE TABLE customers (
+CREATE TABLE IF NOT EXISTS customers (
     id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
-    customer_code VARCHAR(20) UNIQUE NOT NULL,
     first_name VARCHAR(100) NOT NULL,
     last_name VARCHAR(100) NOT NULL,
     phone VARCHAR(20),
@@ -63,7 +66,7 @@ CREATE TABLE customers (
 );
 
 -- Sales Table (for future use)
-CREATE TABLE sales (
+CREATE TABLE IF NOT EXISTS sales (
     id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
     sale_number VARCHAR(50) UNIQUE NOT NULL,
     customer_id UUID REFERENCES customers(id),
@@ -78,7 +81,7 @@ CREATE TABLE sales (
 );
 
 -- Sale Items Table (for future use)
-CREATE TABLE sale_items (
+CREATE TABLE IF NOT EXISTS sale_items (
     id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
     sale_id UUID REFERENCES sales(id) ON DELETE CASCADE,
     product_id UUID REFERENCES products(id),
@@ -94,9 +97,8 @@ CREATE INDEX IF NOT EXISTS idx_products_code ON products(product_code);
 CREATE INDEX IF NOT EXISTS idx_products_name ON products(name);
 CREATE INDEX IF NOT EXISTS idx_products_is_active ON products(is_active);
 
-CREATE INDEX idx_customers_code ON customers(customer_code);
-CREATE INDEX idx_customers_name ON customers(first_name, last_name);
-CREATE INDEX idx_customers_is_active ON customers(is_active);
+CREATE INDEX IF NOT EXISTS idx_customers_name ON customers(first_name, last_name);
+CREATE INDEX IF NOT EXISTS idx_customers_is_active ON customers(is_active);
 
 -- Create updated_at trigger function
 CREATE OR REPLACE FUNCTION update_updated_at_column()
@@ -107,10 +109,6 @@ BEGIN
 END;
 $$ language 'plpgsql';
 
--- Create triggers for updated_at
-CREATE TRIGGER update_products_updated_at BEFORE UPDATE ON products FOR EACH ROW EXECUTE FUNCTION update_updated_at_column();
-CREATE TRIGGER update_customers_updated_at BEFORE UPDATE ON customers FOR EACH ROW EXECUTE FUNCTION update_updated_at_column();
-
 -- Row Level Security (RLS) policies
 ALTER TABLE products ENABLE ROW LEVEL SECURITY;
 ALTER TABLE customers ENABLE ROW LEVEL SECURITY;
@@ -118,20 +116,43 @@ ALTER TABLE sales ENABLE ROW LEVEL SECURITY;
 ALTER TABLE sale_items ENABLE ROW LEVEL SECURITY;
 
 -- Policies for authenticated users
-CREATE POLICY "Enable read access for authenticated users" ON products FOR SELECT USING (auth.role() = 'authenticated');
-CREATE POLICY "Enable all access for authenticated users" ON products FOR ALL USING (auth.role() = 'authenticated');
-
-CREATE POLICY "Enable read access for authenticated users" ON customers FOR SELECT USING (auth.role() = 'authenticated');
-CREATE POLICY "Enable all access for authenticated users" ON customers FOR ALL USING (auth.role() = 'authenticated');
-
-CREATE POLICY "Enable read access for authenticated users" ON sales FOR SELECT USING (auth.role() = 'authenticated');
-CREATE POLICY "Enable all access for authenticated users" ON sales FOR ALL USING (auth.role() = 'authenticated');
-
-CREATE POLICY "Enable read access for authenticated users" ON sale_items FOR SELECT USING (auth.role() = 'authenticated');
-CREATE POLICY "Enable all access for authenticated users" ON sale_items FOR ALL USING (auth.role() = 'authenticated');
+DO $$ 
+BEGIN
+    IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE tablename = 'products' AND policyname = 'Enable read access for authenticated users') THEN
+        CREATE POLICY "Enable read access for authenticated users" ON products FOR SELECT USING (auth.role() = 'authenticated');
+    END IF;
+    
+    IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE tablename = 'products' AND policyname = 'Enable all access for authenticated users') THEN
+        CREATE POLICY "Enable all access for authenticated users" ON products FOR ALL USING (auth.role() = 'authenticated');
+    END IF;
+    
+    IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE tablename = 'customers' AND policyname = 'Enable read access for authenticated users') THEN
+        CREATE POLICY "Enable read access for authenticated users" ON customers FOR SELECT USING (auth.role() = 'authenticated');
+    END IF;
+    
+    IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE tablename = 'customers' AND policyname = 'Enable all access for authenticated users') THEN
+        CREATE POLICY "Enable all access for authenticated users" ON customers FOR ALL USING (auth.role() = 'authenticated');
+    END IF;
+    
+    IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE tablename = 'sales' AND policyname = 'Enable read access for authenticated users') THEN
+        CREATE POLICY "Enable read access for authenticated users" ON sales FOR SELECT USING (auth.role() = 'authenticated');
+    END IF;
+    
+    IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE tablename = 'sales' AND policyname = 'Enable all access for authenticated users') THEN
+        CREATE POLICY "Enable all access for authenticated users" ON sales FOR ALL USING (auth.role() = 'authenticated');
+    END IF;
+    
+    IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE tablename = 'sale_items' AND policyname = 'Enable read access for authenticated users') THEN
+        CREATE POLICY "Enable read access for authenticated users" ON sale_items FOR SELECT USING (auth.role() = 'authenticated');
+    END IF;
+    
+    IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE tablename = 'sale_items' AND policyname = 'Enable all access for authenticated users') THEN
+        CREATE POLICY "Enable all access for authenticated users" ON sale_items FOR ALL USING (auth.role() = 'authenticated');
+    END IF;
+END $$;
 
 -- User Roles Table
-CREATE TABLE user_roles (
+CREATE TABLE IF NOT EXISTS user_roles (
     id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
     user_id UUID REFERENCES auth.users(id) ON DELETE CASCADE,
     role VARCHAR(20) NOT NULL CHECK (role IN ('admin', 'warehouse', 'reception')),
@@ -141,15 +162,152 @@ CREATE TABLE user_roles (
 );
 
 -- User Roles Index
-CREATE INDEX idx_user_roles_user_id ON user_roles(user_id);
-CREATE INDEX idx_user_roles_role ON user_roles(role);
+CREATE INDEX IF NOT EXISTS idx_user_roles_user_id ON user_roles(user_id);
+CREATE INDEX IF NOT EXISTS idx_user_roles_role ON user_roles(role);
 
 -- User Roles RLS
 ALTER TABLE user_roles ENABLE ROW LEVEL SECURITY;
 
 -- User Roles Policies
-CREATE POLICY "Enable read access for authenticated users" ON user_roles FOR SELECT USING (auth.role() = 'authenticated');
-CREATE POLICY "Enable all access for authenticated users" ON user_roles FOR ALL USING (auth.role() = 'authenticated');
+DO $$ 
+BEGIN
+    IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE tablename = 'user_roles' AND policyname = 'Enable read access for authenticated users') THEN
+        CREATE POLICY "Enable read access for authenticated users" ON user_roles FOR SELECT USING (auth.role() = 'authenticated');
+    END IF;
+    
+    IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE tablename = 'user_roles' AND policyname = 'Enable all access for authenticated users') THEN
+        CREATE POLICY "Enable all access for authenticated users" ON user_roles FOR ALL USING (auth.role() = 'authenticated');
+    END IF;
+END $$;
+
+-- Balance Transactions Table
+CREATE TABLE IF NOT EXISTS balance_transactions (
+    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    customer_id UUID REFERENCES customers(id) ON DELETE CASCADE,
+    type VARCHAR(20) NOT NULL CHECK (type IN ('payment', 'debt')),
+    amount DECIMAL(10,2) NOT NULL,
+    description TEXT NOT NULL,
+    transaction_date DATE NOT NULL,
+    notes TEXT,
+    created_at TIMESTAMPTZ DEFAULT NOW(),
+    created_by UUID REFERENCES auth.users(id)
+);
+
+-- Product Operations Table (Products brought by customers)
+CREATE TABLE IF NOT EXISTS product_operations (
+    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    customer_id UUID REFERENCES customers(id) ON DELETE CASCADE,
+    brand VARCHAR(100) NOT NULL,
+    product_name VARCHAR(255) NOT NULL,
+    model VARCHAR(100),
+    serial_number VARCHAR(100),
+    operation_description TEXT,
+    notes TEXT,
+    status VARCHAR(50) DEFAULT 'pending', -- pending, in_progress, completed, returned
+    created_at TIMESTAMPTZ DEFAULT NOW(),
+    updated_at TIMESTAMPTZ DEFAULT NOW(),
+    created_by UUID REFERENCES auth.users(id),
+    updated_by UUID REFERENCES auth.users(id)
+);
+
+
+-- Product Operation Details Table (Operations performed on products)
+CREATE TABLE IF NOT EXISTS product_operation_details (
+    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    product_operation_id UUID REFERENCES product_operations(id) ON DELETE CASCADE,
+    operation_type VARCHAR(100) NOT NULL, -- repair, maintenance, replacement, cleaning, etc.
+    operation_description TEXT NOT NULL,
+    technician_name VARCHAR(255),
+    operation_date TIMESTAMPTZ DEFAULT NOW(),
+    estimated_completion_date TIMESTAMPTZ,
+    actual_completion_date TIMESTAMPTZ,
+    cost DECIMAL(10,2) DEFAULT 0,
+    parts_used TEXT, -- JSON string of parts used
+    status VARCHAR(50) DEFAULT 'pending', -- pending, in_progress, completed, cancelled
+    is_active BOOLEAN DEFAULT true,
+    notes TEXT,
+    created_at TIMESTAMPTZ DEFAULT NOW(),
+    updated_at TIMESTAMPTZ DEFAULT NOW(),
+    created_by UUID REFERENCES auth.users(id),
+    updated_by UUID REFERENCES auth.users(id)
+);
+
+
+-- RLS for new tables
+ALTER TABLE balance_transactions ENABLE ROW LEVEL SECURITY;
+ALTER TABLE product_operations ENABLE ROW LEVEL SECURITY;
+ALTER TABLE product_operation_details ENABLE ROW LEVEL SECURITY;
+
+-- Policies for new tables
+DO $$ 
+BEGIN
+    IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE tablename = 'balance_transactions' AND policyname = 'Enable read access for authenticated users') THEN
+        CREATE POLICY "Enable read access for authenticated users" ON balance_transactions FOR SELECT USING (auth.role() = 'authenticated');
+    END IF;
+    
+    IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE tablename = 'balance_transactions' AND policyname = 'Enable all access for authenticated users') THEN
+        CREATE POLICY "Enable all access for authenticated users" ON balance_transactions FOR ALL USING (auth.role() = 'authenticated');
+    END IF;
+    
+    IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE tablename = 'product_operations' AND policyname = 'Enable read access for authenticated users') THEN
+        CREATE POLICY "Enable read access for authenticated users" ON product_operations FOR SELECT USING (auth.role() = 'authenticated');
+    END IF;
+    
+    IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE tablename = 'product_operations' AND policyname = 'Enable all access for authenticated users') THEN
+        CREATE POLICY "Enable all access for authenticated users" ON product_operations FOR ALL USING (auth.role() = 'authenticated');
+    END IF;
+    
+    IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE tablename = 'product_operation_details' AND policyname = 'Enable read access for authenticated users') THEN
+        CREATE POLICY "Enable read access for authenticated users" ON product_operation_details FOR SELECT USING (auth.role() = 'authenticated');
+    END IF;
+    
+    IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE tablename = 'product_operation_details' AND policyname = 'Enable all access for authenticated users') THEN
+        CREATE POLICY "Enable all access for authenticated users" ON product_operation_details FOR ALL USING (auth.role() = 'authenticated');
+    END IF;
+END $$;
+
+-- Create indexes for new tables (after all tables and policies are set up)
+CREATE INDEX IF NOT EXISTS idx_balance_transactions_customer_id ON balance_transactions(customer_id);
+CREATE INDEX IF NOT EXISTS idx_balance_transactions_created_at ON balance_transactions(created_at);
+CREATE INDEX IF NOT EXISTS idx_product_operations_customer_id ON product_operations(customer_id);
+CREATE INDEX IF NOT EXISTS idx_product_operations_created_at ON product_operations(created_at);
+-- Temporarily commented out status indexes to isolate the issue
+-- CREATE INDEX IF NOT EXISTS idx_product_operations_status ON product_operations(status);
+CREATE INDEX IF NOT EXISTS idx_product_operation_details_operation_id ON product_operation_details(product_operation_id);
+CREATE INDEX IF NOT EXISTS idx_product_operation_details_created_at ON product_operation_details(created_at);
+CREATE INDEX IF NOT EXISTS idx_product_operation_details_is_active ON product_operation_details(is_active);
+-- CREATE INDEX IF NOT EXISTS idx_product_operation_details_status ON product_operation_details(status);
+
+-- Function to update customer balance
+CREATE OR REPLACE FUNCTION update_customer_balance(customer_id UUID, balance_change DECIMAL)
+RETURNS VOID AS $$
+BEGIN
+    UPDATE customers 
+    SET balance = balance + balance_change,
+        updated_at = NOW()
+    WHERE id = customer_id;
+END;
+$$ LANGUAGE plpgsql;
+
+-- Create triggers for updated_at (after all tables are created)
+DO $$ 
+BEGIN
+    IF NOT EXISTS (SELECT 1 FROM pg_trigger WHERE tgname = 'update_products_updated_at') THEN
+        CREATE TRIGGER update_products_updated_at BEFORE UPDATE ON products FOR EACH ROW EXECUTE FUNCTION update_updated_at_column();
+    END IF;
+    
+    IF NOT EXISTS (SELECT 1 FROM pg_trigger WHERE tgname = 'update_customers_updated_at') THEN
+        CREATE TRIGGER update_customers_updated_at BEFORE UPDATE ON customers FOR EACH ROW EXECUTE FUNCTION update_updated_at_column();
+    END IF;
+    
+    IF NOT EXISTS (SELECT 1 FROM pg_trigger WHERE tgname = 'update_product_operations_updated_at') THEN
+        CREATE TRIGGER update_product_operations_updated_at BEFORE UPDATE ON product_operations FOR EACH ROW EXECUTE FUNCTION update_updated_at_column();
+    END IF;
+    
+    IF NOT EXISTS (SELECT 1 FROM pg_trigger WHERE tgname = 'update_product_operation_details_updated_at') THEN
+        CREATE TRIGGER update_product_operation_details_updated_at BEFORE UPDATE ON product_operation_details FOR EACH ROW EXECUTE FUNCTION update_updated_at_column();
+    END IF;
+END $$;
 
 -- Note: You'll need to create a user first through Supabase Auth, then you can insert products and customers
 -- The created_by field should reference actual user IDs from auth.users table

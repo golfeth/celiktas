@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { useParams, useNavigate } from 'react-router-dom';
+import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
 import { 
   ArrowLeft,
   User,
@@ -10,24 +10,26 @@ import {
   Plus,
   Minus,
   Trash2,
-  Search,
   X,
-  Calendar,
   ShoppingCart,
   AlertCircle,
-  CheckCircle
+  Edit
 } from 'lucide-react';
-import { customersAPI, productsAPI } from '../utils/api';
+import { customersAPI } from '../utils/api';
 
 const CustomerDetails = () => {
   const { id } = useParams();
   const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
   
   // State management
   const [customer, setCustomer] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
-  const [activeTab, setActiveTab] = useState('overview');
+  const [activeTab, setActiveTab] = useState(() => {
+    const tabFromUrl = searchParams.get('tab');
+    return ['overview', 'balance', 'products'].includes(tabFromUrl) ? tabFromUrl : 'overview';
+  });
   
   // Balance management
   const [showBalanceModal, setShowBalanceModal] = useState(false);
@@ -42,18 +44,26 @@ const CustomerDetails = () => {
   
   // Product operations
   const [showProductModal, setShowProductModal] = useState(false);
-  const [products, setProducts] = useState([]);
-  const [selectedProducts, setSelectedProducts] = useState([]);
-  const [productSearchTerm, setProductSearchTerm] = useState('');
-  const [productOperationData, setProductOperationData] = useState({
-    type: 'sale',
-    quantity: 1,
+  const [showEditModal, setShowEditModal] = useState(false);
+  const [editingOperation, setEditingOperation] = useState(null);
+  const [productOperations, setProductOperations] = useState([]);
+  const [productFormData, setProductFormData] = useState({
+    brand: '',
+    productName: '',
+    model: '',
+    serialNumber: '',
     notes: ''
   });
   
   // Balance transactions history
   const [balanceTransactions, setBalanceTransactions] = useState([]);
   const [loadingTransactions, setLoadingTransactions] = useState(false);
+
+  // Handle tab change
+  const handleTabChange = (tabId) => {
+    setActiveTab(tabId);
+    setSearchParams({ tab: tabId });
+  };
 
   // Helper functions for number formatting
   const formatNumberForDisplay = (value) => {
@@ -86,20 +96,16 @@ const CustomerDetails = () => {
     }
   }, [id]);
 
-  // Fetch products for selection
-  const fetchProducts = useCallback(async (searchTerm = '') => {
+  // Fetch product operations
+  const fetchProductOperations = useCallback(async () => {
     try {
-      const response = await productsAPI.getProducts({
-        search: searchTerm,
-        limit: 50,
-        sortField: 'name',
-        sortDirection: 'asc'
-      });
-      setProducts(response.data.products);
+      const response = await customersAPI.getProductOperations(id, { limit: 100 });
+      setProductOperations(response.data.operations);
     } catch (err) {
-      console.error('Error fetching products:', err);
+      console.error('Error fetching product operations:', err);
+      setProductOperations([]);
     }
-  }, []);
+  }, [id]);
 
   // Fetch balance transactions
   const fetchBalanceTransactions = useCallback(async () => {
@@ -115,12 +121,39 @@ const CustomerDetails = () => {
     }
   }, [id]);
 
+  // Handle delete balance transaction
+  const handleDeleteBalanceTransaction = async (transactionId, transactionType, amount) => {
+    const transactionTypeText = transactionType === 'payment' ? 'ödeme' : 'borç';
+    const confirmMessage = `Bu ${transactionTypeText} işlemini (${amount} ₺) silmek istediğinizden emin misiniz? Bu işlem müşteri bakiyesini de güncelleyecektir.`;
+    
+    if (window.confirm(confirmMessage)) {
+      try {
+        await customersAPI.deleteBalanceTransaction(transactionId);
+        alert('Bakiye işlemi başarıyla silindi');
+        // Refresh both balance transactions and customer data
+        fetchBalanceTransactions();
+        fetchCustomer();
+      } catch (err) {
+        console.error('Error deleting balance transaction:', err);
+        alert('Bakiye işlemi silinemedi: ' + (err.message || 'Bilinmeyen hata'));
+      }
+    }
+  };
+
+  // Sync active tab with URL changes
+  useEffect(() => {
+    const tabFromUrl = searchParams.get('tab');
+    if (tabFromUrl && ['overview', 'balance', 'products'].includes(tabFromUrl)) {
+      setActiveTab(tabFromUrl);
+    }
+  }, [searchParams]);
+
   // Load data on component mount
   useEffect(() => {
     fetchCustomer();
-    fetchProducts();
+    fetchProductOperations();
     fetchBalanceTransactions();
-  }, [fetchCustomer, fetchProducts, fetchBalanceTransactions]);
+  }, [fetchCustomer, fetchProductOperations, fetchBalanceTransactions]);
 
   // Handle balance form submission
   const handleBalanceSubmit = async (e) => {
@@ -159,32 +192,45 @@ const CustomerDetails = () => {
   const handleProductOperationSubmit = async (e) => {
     e.preventDefault();
     
-    if (selectedProducts.length === 0) {
-      alert('Lütfen en az bir ürün seçin');
+    console.log('Form submitted with data:', productFormData);
+    console.log('Customer ID:', id);
+    
+    if (!productFormData.brand || !productFormData.productName) {
+      alert('Marka ve ürün adı alanları zorunludur');
       return;
     }
 
     try {
-      await customersAPI.addProductOperation(id, {
-        ...productOperationData,
-        products: selectedProducts
-      });
-      alert('Ürün işlemi başarıyla eklendi');
+      if (editingOperation) {
+        // Güncelleme
+        console.log('Updating operation:', editingOperation.id);
+        await customersAPI.updateProductOperation(editingOperation.id, productFormData);
+        alert('Ürün işlemi başarıyla güncellendi');
+        setShowEditModal(false);
+      } else {
+        // Yeni ekleme
+        console.log('Adding new operation for customer:', id);
+        await customersAPI.addProductOperation(id, productFormData);
+        alert('Ürün işlemi başarıyla eklendi');
+        setShowProductModal(false);
+      }
       
-      // Reset form and close modal
-      setSelectedProducts([]);
-      setProductOperationData({
-        type: 'sale',
-        quantity: 1,
+      // Reset form and close modals
+      setProductFormData({
+        brand: '',
+        productName: '',
+        model: '',
+        serialNumber: '',
         notes: ''
       });
-      setShowProductModal(false);
+      setEditingOperation(null);
       
-      // Refresh customer data
+      // Refresh product operations and customer data
+      fetchProductOperations();
       fetchCustomer();
     } catch (err) {
       console.error('Product operation error:', err);
-      alert('Ürün işlemi eklenemedi: ' + (err.message || 'Bilinmeyen hata'));
+      alert('Ürün işlemi işlenemedi: ' + (err.message || 'Bilinmeyen hata'));
     }
   };
 
@@ -209,32 +255,60 @@ const CustomerDetails = () => {
     }
   };
 
-  // Handle product selection
-  const handleProductSelect = (product) => {
-    const isSelected = selectedProducts.find(p => p.id === product.id);
-    if (isSelected) {
-      setSelectedProducts(prev => prev.filter(p => p.id !== product.id));
-    } else {
-      setSelectedProducts(prev => [...prev, { ...product, quantity: 1 }]);
+  // Handle product form input change
+  const handleProductFormChange = (e) => {
+    const { name, value } = e.target;
+    setProductFormData(prev => ({
+      ...prev,
+      [name]: value
+    }));
+  };
+
+  // Handle edit operation
+  const handleEditOperation = (operation) => {
+    setEditingOperation(operation);
+    setProductFormData({
+      brand: operation.brand,
+      productName: operation.productName,
+      model: operation.model || '',
+      serialNumber: operation.serialNumber || '',
+      notes: operation.notes || ''
+    });
+    setShowEditModal(true);
+  };
+
+  // Handle delete operation
+  const handleDeleteOperation = async (operationId) => {
+    if (window.confirm('Bu işlemi silmek istediğinizden emin misiniz? Bu işlem geri alınamaz.')) {
+      try {
+        await customersAPI.deleteProductOperation(operationId);
+        alert('İşlem başarıyla silindi');
+        fetchProductOperations();
+      } catch (err) {
+        console.error('Delete operation error:', err);
+        alert('İşlem silinemedi: ' + (err.message || 'Bilinmeyen hata'));
+      }
     }
   };
 
-  // Handle product quantity change
-  const handleProductQuantityChange = (productId, quantity) => {
-    setSelectedProducts(prev => 
-      prev.map(p => p.id === productId ? { ...p, quantity: parseInt(quantity) || 1 } : p)
-    );
+  // Handle modal close
+  const handleCloseModals = () => {
+    setShowProductModal(false);
+    setShowEditModal(false);
+    setEditingOperation(null);
+    setProductFormData({
+      brand: '',
+      productName: '',
+      model: '',
+      serialNumber: '',
+      notes: ''
+    });
   };
 
-  // Remove selected product
-  const removeSelectedProduct = (productId) => {
-    setSelectedProducts(prev => prev.filter(p => p.id !== productId));
-  };
-
-  // Search products
-  const handleProductSearch = (e) => {
-    setProductSearchTerm(e.target.value);
-    fetchProducts(e.target.value);
+  // Handle product name double click to open operations page
+  const handleProductNameDoubleClick = (operation) => {
+    // Navigate to product operations page
+    navigate(`/customers/${id}/products/${operation.id}`);
   };
 
   if (loading) {
@@ -301,14 +375,13 @@ const CustomerDetails = () => {
       <div className="bg-white border-b border-gray-200 px-6">
         <nav className="flex space-x-8">
           {[
-            { id: 'overview', label: 'Genel Bakış', icon: User },
+            { id: 'overview', label: 'Müşteri Bilgisi', icon: User },
             { id: 'balance', label: 'Bakiye İşlemleri', icon: CreditCard },
-            { id: 'products', label: 'Ürün İşlemleri', icon: Package },
-            { id: 'history', label: 'İşlem Geçmişi', icon: Calendar }
+            { id: 'products', label: 'Ürün İşlemleri', icon: Package }
           ].map(tab => (
             <button
               key={tab.id}
-              onClick={() => setActiveTab(tab.id)}
+              onClick={() => handleTabChange(tab.id)}
               className={`flex items-center space-x-2 py-4 px-1 border-b-2 font-medium text-sm transition-colors ${
                 activeTab === tab.id
                   ? 'border-blue-500 text-blue-600'
@@ -325,118 +398,166 @@ const CustomerDetails = () => {
       {/* Main Content */}
       <div className="flex-1 overflow-y-auto p-6">
         {activeTab === 'overview' && (
-          <div className="max-w-4xl mx-auto space-y-6">
-            {/* Customer Information Cards */}
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-              {/* Basic Info */}
-              <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-6">
-                <div className="flex items-center space-x-3 mb-4">
-                  <div className="p-2 bg-blue-100 rounded-lg">
-                    <User className="h-5 w-5 text-blue-600" />
+          <div className="max-w-6xl mx-auto space-y-8">
+            {/* Customer Header Card */}
+            <div className="bg-white rounded-xl shadow-sm border border-gray-200 p-8">
+              <div className="flex items-start justify-between">
+                <div className="flex items-center space-x-6">
+                  <div className="p-4 bg-gray-50 rounded-full">
+                    <User className="h-12 w-12 text-gray-600" />
                   </div>
-                  <h3 className="text-lg font-semibold text-gray-900">Temel Bilgiler</h3>
-                </div>
-                <div className="space-y-3">
                   <div>
-                    <p className="text-sm text-gray-500">Ad Soyad</p>
-                    <p className="font-medium text-gray-900">{customer.fullName}</p>
+                    <h1 className="text-3xl font-bold text-gray-900 mb-2">{customer.fullName}</h1>
+                    <div className="flex items-center space-x-6 text-gray-600">
+                      {customer.tcNumber && (
+                        <div className="flex items-center space-x-2">
+                          <span className="text-sm font-medium">TC:</span>
+                          <span className="font-mono text-gray-800">{customer.tcNumber}</span>
+                        </div>
+                      )}
+                    </div>
                   </div>
-                  {customer.customerCode && (
-                    <div>
-                      <p className="text-sm text-gray-500">Müşteri Kodu</p>
-                      <p className="font-mono text-sm text-gray-600 bg-gray-100 px-2 py-1 rounded">
-                        {customer.customerCode}
-                      </p>
-                    </div>
-                  )}
-                  {customer.tcNumber && (
-                    <div>
-                      <p className="text-sm text-gray-500">TC Kimlik No</p>
-                      <p className="font-medium text-gray-900">{customer.tcNumber}</p>
-                    </div>
-                  )}
+                </div>
+                <div className="text-right">
+                  <div className="bg-gray-50 rounded-lg p-4">
+                    <p className="text-sm text-gray-600 mb-1">Mevcut Bakiye</p>
+                    <p className={`text-3xl font-bold ${
+                      customer.balance > 0 ? 'text-red-600' : 
+                      customer.balance < 0 ? 'text-green-600' : 'text-gray-900'
+                    }`}>
+                      {formatNumberForDisplay(customer.balance)} ₺
+                    </p>
+                  </div>
                 </div>
               </div>
+            </div>
 
-              {/* Contact Info */}
-              <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-6">
-                <div className="flex items-center space-x-3 mb-4">
-                  <div className="p-2 bg-green-100 rounded-lg">
-                    <Phone className="h-5 w-5 text-green-600" />
+            {/* Information Grid */}
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
+              {/* Contact Information */}
+              <div className="bg-white rounded-xl shadow-sm border border-gray-200">
+                <div className="px-6 py-4 border-b border-gray-200">
+                  <div className="flex items-center space-x-3">
+                    <Phone className="h-5 w-5 text-gray-600" />
+                    <h3 className="text-lg font-semibold text-gray-900">İletişim Bilgileri</h3>
                   </div>
-                  <h3 className="text-lg font-semibold text-gray-900">İletişim</h3>
                 </div>
-                <div className="space-y-3">
+                <div className="p-6 space-y-6">
                   {customer.phone && (
-                    <div>
-                      <p className="text-sm text-gray-500">Telefon</p>
-                      <p className="font-medium text-gray-900">{customer.phone}</p>
+                    <div className="flex items-center space-x-4">
+                      <div className="p-2 bg-gray-100 rounded-lg">
+                        <Phone className="h-5 w-5 text-gray-600" />
+                      </div>
+                      <div>
+                        <p className="text-sm text-gray-500">Telefon</p>
+                        <p className="font-semibold text-gray-900 text-lg">{customer.phone}</p>
+                      </div>
                     </div>
                   )}
                   {customer.email && (
-                    <div>
-                      <p className="text-sm text-gray-500">E-posta</p>
-                      <p className="font-medium text-gray-900">{customer.email}</p>
+                    <div className="flex items-center space-x-4">
+                      <div className="p-2 bg-gray-100 rounded-lg">
+                        <svg className="h-5 w-5 text-gray-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 8l7.89 4.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
+                        </svg>
+                      </div>
+                      <div>
+                        <p className="text-sm text-gray-500">E-posta</p>
+                        <p className="font-semibold text-gray-900 text-lg">{customer.email}</p>
+                      </div>
                     </div>
                   )}
                 </div>
               </div>
 
-              {/* Address Info */}
-              <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-6">
-                <div className="flex items-center space-x-3 mb-4">
-                  <div className="p-2 bg-purple-100 rounded-lg">
-                    <MapPin className="h-5 w-5 text-purple-600" />
+              {/* Address Information */}
+              <div className="bg-white rounded-xl shadow-sm border border-gray-200">
+                <div className="px-6 py-4 border-b border-gray-200">
+                  <div className="flex items-center space-x-3">
+                    <MapPin className="h-5 w-5 text-gray-600" />
+                    <h3 className="text-lg font-semibold text-gray-900">Adres Bilgileri</h3>
                   </div>
-                  <h3 className="text-lg font-semibold text-gray-900">Adres</h3>
                 </div>
-                <div className="space-y-3">
+                <div className="p-6 space-y-6">
                   {customer.address && (
-                    <div>
-                      <p className="text-sm text-gray-500">Adres</p>
-                      <p className="font-medium text-gray-900">{customer.address}</p>
+                    <div className="flex items-start space-x-4">
+                      <div className="p-2 bg-gray-100 rounded-lg mt-1">
+                        <MapPin className="h-5 w-5 text-gray-600" />
+                      </div>
+                      <div className="flex-1">
+                        <p className="text-sm text-gray-500">Adres</p>
+                        <p className="font-semibold text-gray-900 text-lg leading-relaxed">{customer.address}</p>
+                      </div>
                     </div>
                   )}
                   {(customer.city || customer.district) && (
-                    <div>
-                      <p className="text-sm text-gray-500">Konum</p>
-                      <p className="font-medium text-gray-900">
-                        {[customer.district, customer.city].filter(Boolean).join(', ')}
-                      </p>
+                    <div className="flex items-center space-x-4">
+                      <div className="p-2 bg-gray-100 rounded-lg">
+                        <svg className="h-5 w-5 text-gray-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z" />
+                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 11a3 3 0 11-6 0 3 3 0 016 0z" />
+                        </svg>
+                      </div>
+                      <div>
+                        <p className="text-sm text-gray-500">Konum</p>
+                        <p className="font-semibold text-gray-900 text-lg">
+                          {[customer.district, customer.city].filter(Boolean).join(', ')}
+                        </p>
+                      </div>
                     </div>
                   )}
                 </div>
               </div>
             </div>
 
-            {/* Quick Actions */}
-            <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-6">
-              <h3 className="text-lg font-semibold text-gray-900 mb-4">Hızlı İşlemler</h3>
-              <div className="flex flex-wrap gap-3">
-                <button
-                  onClick={() => setShowBalanceModal(true)}
-                  className="flex items-center space-x-2 px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors"
-                >
-                  <Plus className="h-4 w-4" />
-                  <span>Bakiye Ekle</span>
-                </button>
-                <button
-                  onClick={() => {
-                    setBalanceFormData(prev => ({ ...prev, type: 'debt' }));
-                    setShowBalanceModal(true);
-                  }}
-                  className="flex items-center space-x-2 px-4 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700 transition-colors"
-                >
-                  <Minus className="h-4 w-4" />
-                  <span>Bakiye Çıkar</span>
-                </button>
-                <button
-                  onClick={() => setShowProductModal(true)}
-                  className="flex items-center space-x-2 px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 transition-colors"
-                >
-                  <ShoppingCart className="h-4 w-4" />
-                  <span>Ürün İşlemi</span>
-                </button>
+            {/* Quick Stats */}
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+              <div className="bg-white rounded-xl shadow-sm border border-gray-200 p-6">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <p className="text-sm text-gray-500 mb-1">Toplam Alacak</p>
+                    <p className="text-2xl font-bold text-red-600">
+                      {formatNumberForDisplay(Math.max(0, customer.balance))} ₺
+                    </p>
+                  </div>
+                  <div className="p-3 bg-gray-100 rounded-full">
+                    <svg className="h-6 w-6 text-gray-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1" />
+                    </svg>
+                  </div>
+                </div>
+              </div>
+
+              <div className="bg-white rounded-xl shadow-sm border border-gray-200 p-6">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <p className="text-sm text-gray-500 mb-1">Toplam Borç</p>
+                    <p className="text-2xl font-bold text-green-600">
+                      {formatNumberForDisplay(Math.abs(Math.min(0, customer.balance)))} ₺
+                    </p>
+                  </div>
+                  <div className="p-3 bg-gray-100 rounded-full">
+                    <svg className="h-6 w-6 text-gray-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6" />
+                    </svg>
+                  </div>
+                </div>
+              </div>
+
+              <div className="bg-white rounded-xl shadow-sm border border-gray-200 p-6">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <p className="text-sm text-gray-500 mb-1">Kayıt Tarihi</p>
+                    <p className="text-2xl font-bold text-gray-900">
+                      {new Date(customer.createdAt).toLocaleDateString('tr-TR')}
+                    </p>
+                  </div>
+                  <div className="p-3 bg-gray-100 rounded-full">
+                    <svg className="h-6 w-6 text-gray-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
+                    </svg>
+                  </div>
+                </div>
               </div>
             </div>
           </div>
@@ -467,13 +588,13 @@ const CustomerDetails = () => {
                     {formatNumberForDisplay(customer.balance)} ₺
                   </p>
                 </div>
-                <div className="bg-blue-50 rounded-lg p-4">
+                <div className="bg-gray-50 rounded-lg p-4">
                   <p className="text-sm text-gray-500">Toplam Alacak</p>
-                  <p className="text-2xl font-bold text-blue-600">
+                  <p className="text-2xl font-bold text-red-600">
                     {formatNumberForDisplay(Math.max(0, customer.balance))} ₺
                   </p>
                 </div>
-                <div className="bg-green-50 rounded-lg p-4">
+                <div className="bg-gray-50 rounded-lg p-4">
                   <p className="text-sm text-gray-500">Toplam Borç</p>
                   <p className="text-2xl font-bold text-green-600">
                     {formatNumberForDisplay(Math.abs(Math.min(0, customer.balance)))} ₺
@@ -518,12 +639,21 @@ const CustomerDetails = () => {
                             )}
                           </div>
                         </div>
-                        <div className="text-right">
-                          <p className={`font-bold ${
-                            transaction.type === 'payment' ? 'text-green-600' : 'text-red-600'
-                          }`}>
-                            {transaction.type === 'payment' ? '+' : '-'}{formatNumberForDisplay(transaction.amount)} ₺
-                          </p>
+                        <div className="flex items-center space-x-3">
+                          <div className="text-right">
+                            <p className={`font-bold ${
+                              transaction.type === 'payment' ? 'text-green-600' : 'text-red-600'
+                            }`}>
+                              {transaction.type === 'payment' ? '+' : '-'}{formatNumberForDisplay(transaction.amount)} ₺
+                            </p>
+                          </div>
+                          <button
+                            onClick={() => handleDeleteBalanceTransaction(transaction.id, transaction.type, transaction.amount)}
+                            className="p-2 text-red-500 hover:bg-red-50 rounded-lg transition-colors"
+                            title="İşlemi sil"
+                          >
+                            <Trash2 className="h-4 w-4" />
+                          </button>
                         </div>
                       </div>
                     ))}
@@ -535,39 +665,110 @@ const CustomerDetails = () => {
         )}
 
         {activeTab === 'products' && (
-          <div className="max-w-4xl mx-auto space-y-6">
-            <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-6">
-              <div className="flex items-center justify-between mb-6">
-                <h3 className="text-lg font-semibold text-gray-900">Ürün İşlemleri</h3>
-                <button
-                  onClick={() => setShowProductModal(true)}
-                  className="flex items-center space-x-2 px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 transition-colors"
-                >
-                  <ShoppingCart className="h-4 w-4" />
-                  <span>Yeni İşlem</span>
-                </button>
+          <div className="w-full space-y-6">
+            <div className="bg-white rounded-lg shadow-sm border border-gray-200">
+              {/* Header */}
+              <div className="px-6 py-4 border-b border-gray-200">
+                <div className="flex items-center justify-between">
+                  <h3 className="text-lg font-semibold text-gray-900">Ürün İşlemleri</h3>
+                  <button
+                    onClick={() => setShowProductModal(true)}
+                    className="flex items-center space-x-2 px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 transition-colors"
+                  >
+                    <Plus className="h-4 w-4" />
+                    <span>Yeni Ürün</span>
+                  </button>
+                </div>
               </div>
               
-              <div className="text-center py-8 text-gray-500">
-                <Package className="h-12 w-12 mx-auto mb-4 text-gray-300" />
-                <p>Ürün işlem geçmişi burada görüntülenecek</p>
+              {/* Table */}
+              <div className="overflow-x-auto">
+                {productOperations.length === 0 ? (
+                  <div className="text-center py-12 text-gray-500">
+                    <Package className="h-12 w-12 mx-auto mb-4 text-gray-300" />
+                    <p>Henüz ürün işlemi bulunmuyor</p>
+                  </div>
+                ) : (
+                  <table className="min-w-full divide-y divide-gray-200">
+                    <thead className="bg-gray-50">
+                      <tr>
+                        <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                          Tarih
+                        </th>
+                        <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                          Marka
+                        </th>
+                        <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                          Ürün Adı
+                        </th>
+                        <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                          Model
+                        </th>
+                        <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                          Seri No
+                        </th>
+                        <th className="px-6 py-3 text-center text-xs font-medium text-gray-500 uppercase tracking-wider w-24">
+                          İşlemler
+                        </th>
+                      </tr>
+                    </thead>
+                    <tbody className="bg-white divide-y divide-gray-200">
+                      {productOperations.map((operation, index) => (
+                        <tr 
+                          key={operation.id || index} 
+                          className="hover:bg-gray-50 cursor-pointer transition-colors"
+                          onDoubleClick={() => handleProductNameDoubleClick(operation)}
+                          title="Çift tıklayarak işlemler sayfasını açın"
+                        >
+                          <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
+                            {new Date(operation.date).toLocaleDateString('tr-TR')}
+                          </td>
+                          <td className="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900">
+                            {operation.brand}
+                          </td>
+                          <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
+                            {operation.productName}
+                          </td>
+                          <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
+                            {operation.model || '-'}
+                          </td>
+                          <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
+                            {operation.serialNumber || '-'}
+                          </td>
+                          <td className="px-6 py-4 whitespace-nowrap text-center">
+                            <div className="flex items-center justify-center space-x-1">
+                              <button
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  handleEditOperation(operation);
+                                }}
+                                className="inline-flex items-center p-1 border border-transparent text-xs font-medium rounded text-amber-700 bg-amber-100 hover:bg-amber-200 focus:outline-none focus:ring-1 focus:ring-amber-500 transition-colors"
+                                title="Düzenle"
+                              >
+                                <Edit className="w-3 h-3" />
+                              </button>
+                              <button
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  handleDeleteOperation(operation.id);
+                                }}
+                                className="inline-flex items-center p-1 border border-transparent text-xs font-medium rounded text-red-700 bg-red-100 hover:bg-red-200 focus:outline-none focus:ring-1 focus:ring-red-500 transition-colors"
+                                title="Sil"
+                              >
+                                <Trash2 className="w-3 h-3" />
+                              </button>
+                            </div>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                )}
               </div>
             </div>
           </div>
         )}
 
-        {activeTab === 'history' && (
-          <div className="max-w-4xl mx-auto space-y-6">
-            <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-6">
-              <h3 className="text-lg font-semibold text-gray-900 mb-6">İşlem Geçmişi</h3>
-              
-              <div className="text-center py-8 text-gray-500">
-                <Calendar className="h-12 w-12 mx-auto mb-4 text-gray-300" />
-                <p>Tüm işlem geçmişi burada görüntülenecek</p>
-              </div>
-            </div>
-          </div>
-        )}
       </div>
 
       {/* Balance Modal */}
@@ -626,7 +827,7 @@ const CustomerDetails = () => {
                 </div>
               </div>
               
-              <div className="p-3 bg-gray-50 rounded-lg">
+              <div className="p-4 bg-gray-50 rounded-lg border border-gray-200">
                 <p className="text-sm text-gray-600">Güncel Bakiye:</p>
                 <p className={`text-lg font-bold ${
                   customer.balance > 0 ? 'text-red-600' : 
@@ -678,15 +879,17 @@ const CustomerDetails = () => {
         </div>
       )}
 
-      {/* Product Selection Modal */}
-      {showProductModal && (
+      {/* Product Operation Modal */}
+      {(showProductModal || showEditModal) && (
         <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
-          <div className="bg-white rounded-lg shadow-xl w-full max-w-4xl max-h-[90vh] overflow-hidden">
+          <div className="bg-white rounded-lg shadow-xl w-full max-w-2xl max-h-[90vh] overflow-hidden">
             <div className="px-6 py-4 border-b border-gray-200">
               <div className="flex justify-between items-center">
-                <h2 className="text-xl font-semibold text-gray-900">Ürün Seçimi</h2>
+                <h2 className="text-xl font-semibold text-gray-900">
+                  {editingOperation ? 'Ürün Düzenle' : 'Yeni Ürün Ekle'}
+                </h2>
                 <button
-                  onClick={() => setShowProductModal(false)}
+                  onClick={handleCloseModals}
                   className="text-gray-400 hover:text-gray-600 transition-colors"
                 >
                   <X className="w-6 h-6" />
@@ -696,103 +899,75 @@ const CustomerDetails = () => {
             
             <div className="p-6">
               <form onSubmit={handleProductOperationSubmit} className="space-y-6">
-                {/* Product Search */}
-                <div className="relative">
-                  <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 w-4 h-4" />
-                  <input
-                    type="text"
-                    placeholder="Ürün ara (isim, kod...)"
-                    value={productSearchTerm}
-                    onChange={handleProductSearch}
-                    className="w-full pl-10 pr-4 py-2 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-                  />
-                </div>
-
-                {/* Selected Products */}
-                {selectedProducts.length > 0 && (
-                  <div className="bg-gray-50 rounded-lg p-4">
-                    <h3 className="text-sm font-medium text-gray-900 mb-3">Seçilen Ürünler</h3>
-                    <div className="space-y-2">
-                      {selectedProducts.map(product => (
-                        <div key={product.id} className="flex items-center justify-between bg-white rounded-lg p-3">
-                          <div className="flex-1">
-                            <p className="font-medium text-gray-900">{product.name}</p>
-                            <p className="text-sm text-gray-500">{product.product_code}</p>
-                          </div>
-                          <div className="flex items-center space-x-3">
-                            <input
-                              type="number"
-                              min="1"
-                              value={product.quantity}
-                              onChange={(e) => handleProductQuantityChange(product.id, e.target.value)}
-                              className="w-20 px-2 py-1 border border-gray-200 rounded text-center"
-                            />
-                            <button
-                              type="button"
-                              onClick={() => removeSelectedProduct(product.id)}
-                              className="text-red-600 hover:text-red-800"
-                            >
-                              <Trash2 className="h-4 w-4" />
-                            </button>
-                          </div>
-                        </div>
-                      ))}
+                {/* Ürün Bilgileri */}
+                <div className="bg-gray-50 rounded-lg p-4 border border-gray-200">
+                  <h3 className="text-lg font-medium text-gray-900 mb-4">Ürün Bilgileri</h3>
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div>
+                      <label className="block text-sm font-medium text-gray-700 mb-1">
+                        Marka <span className="text-red-500">*</span>
+                      </label>
+                      <input
+                        type="text"
+                        name="brand"
+                        value={productFormData.brand}
+                        onChange={handleProductFormChange}
+                        required
+                        className="w-full px-3 py-2 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                        placeholder="Ürün markası"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-sm font-medium text-gray-700 mb-1">
+                        Ürün Adı <span className="text-red-500">*</span>
+                      </label>
+                      <input
+                        type="text"
+                        name="productName"
+                        value={productFormData.productName}
+                        onChange={handleProductFormChange}
+                        required
+                        className="w-full px-3 py-2 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                        placeholder="Ürün adı"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-sm font-medium text-gray-700 mb-1">Model</label>
+                      <input
+                        type="text"
+                        name="model"
+                        value={productFormData.model}
+                        onChange={handleProductFormChange}
+                        className="w-full px-3 py-2 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                        placeholder="Ürün modeli"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-sm font-medium text-gray-700 mb-1">Seri No</label>
+                      <input
+                        type="text"
+                        name="serialNumber"
+                        value={productFormData.serialNumber}
+                        onChange={handleProductFormChange}
+                        className="w-full px-3 py-2 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                        placeholder="Seri numarası"
+                      />
                     </div>
                   </div>
-                )}
-
-                {/* Product List */}
-                <div className="max-h-64 overflow-y-auto border border-gray-200 rounded-lg">
-                  {products.map(product => {
-                    const isSelected = selectedProducts.find(p => p.id === product.id);
-                    return (
-                      <div
-                        key={product.id}
-                        onClick={() => handleProductSelect(product)}
-                        className={`p-3 border-b border-gray-100 cursor-pointer hover:bg-gray-50 transition-colors ${
-                          isSelected ? 'bg-blue-50 border-blue-200' : ''
-                        }`}
-                      >
-                        <div className="flex items-center justify-between">
-                          <div className="flex-1">
-                            <p className="font-medium text-gray-900">{product.name}</p>
-                            <p className="text-sm text-gray-500">{product.product_code} • {product.brand}</p>
-                            <p className="text-sm text-gray-500">Stok: {product.stock}</p>
-                          </div>
-                          <div className="text-right">
-                            <p className="font-medium text-gray-900">{formatNumberForDisplay(product.price)} ₺</p>
-                            {isSelected && (
-                              <CheckCircle className="h-5 w-5 text-blue-600 mt-1" />
-                            )}
-                          </div>
-                        </div>
-                      </div>
-                    );
-                  })}
                 </div>
 
-                {/* Operation Details */}
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                {/* Notlar */}
+                <div className="bg-gray-50 rounded-lg p-4 border border-gray-200">
+                  <h3 className="text-lg font-medium text-gray-900 mb-4">Notlar</h3>
                   <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-1">İşlem Türü</label>
-                    <select
-                      value={productOperationData.type}
-                      onChange={(e) => setProductOperationData(prev => ({ ...prev, type: e.target.value }))}
-                      className="w-full px-3 py-2 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-                    >
-                      <option value="sale">Satış</option>
-                      <option value="return">İade</option>
-                      <option value="exchange">Değişim</option>
-                    </select>
-                  </div>
-                  <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-1">Notlar</label>
-                    <input
-                      type="text"
-                      value={productOperationData.notes}
-                      onChange={(e) => setProductOperationData(prev => ({ ...prev, notes: e.target.value }))}
-                      placeholder="İşlem notları (opsiyonel)"
-                      className="w-full px-3 py-2 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                    <label className="block text-sm font-medium text-gray-700 mb-1">Ürün Notları</label>
+                    <textarea
+                      name="notes"
+                      value={productFormData.notes}
+                      onChange={handleProductFormChange}
+                      rows="3"
+                      className="w-full px-3 py-2 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent resize-none"
+                      placeholder="Ürün hakkında notlar (opsiyonel)"
                     />
                   </div>
                 </div>
@@ -801,7 +976,7 @@ const CustomerDetails = () => {
                 <div className="flex justify-end gap-3">
                   <button
                     type="button"
-                    onClick={() => setShowProductModal(false)}
+                    onClick={handleCloseModals}
                     className="px-6 py-2.5 text-gray-700 bg-gray-100 rounded-lg hover:bg-gray-200 font-medium transition-colors"
                   >
                     İptal
@@ -810,7 +985,7 @@ const CustomerDetails = () => {
                     type="submit"
                     className="px-6 py-2.5 bg-green-600 text-white rounded-lg hover:bg-green-700 font-medium transition-colors"
                   >
-                    İşlemi Tamamla
+                    {editingOperation ? 'Güncelle' : 'Kaydet'}
                   </button>
                 </div>
               </form>

@@ -184,7 +184,7 @@ export const productsAPI = {
 
     if (error) throw error;
     return { data };
-  },
+  }
 };
 
 // Customers API - Using Supabase directly
@@ -196,7 +196,7 @@ export const customersAPI = {
       .eq('is_active', true);
 
     if (params.search) {
-      query = query.or(`first_name.ilike.%${params.search}%, last_name.ilike.%${params.search}%, customer_code.ilike.%${params.search}%, phone.ilike.%${params.search}%`);
+      query = query.or(`first_name.ilike.%${params.search}%, last_name.ilike.%${params.search}%, phone.ilike.%${params.search}%`);
     }
 
     if (params.limit) {
@@ -215,7 +215,6 @@ export const customersAPI = {
     // Convert snake_case to camelCase for frontend
     const customers = data.map(customer => ({
       id: customer.id,
-      customerCode: customer.customer_code,
       firstName: customer.first_name,
       lastName: customer.last_name,
       fullName: `${customer.first_name} ${customer.last_name}`.trim(),
@@ -247,7 +246,6 @@ export const customersAPI = {
     // Convert snake_case to camelCase for frontend
     const customer = {
       id: data.id,
-      customerCode: data.customer_code,
       firstName: data.first_name,
       lastName: data.last_name,
       fullName: `${data.first_name} ${data.last_name}`.trim(),
@@ -293,22 +291,6 @@ export const customersAPI = {
       is_active: true,
       created_by: actualUserId
     };
-
-    // Generate customer code
-    const { data: lastCustomer } = await supabase
-      .from('customers')
-      .select('customer_code')
-      .order('created_at', { ascending: false })
-      .limit(1)
-      .single();
-
-    let nextCode = 1;
-    if (lastCustomer?.customer_code) {
-      const lastCodeNumber = parseInt(lastCustomer.customer_code.replace('C', ''));
-      nextCode = lastCodeNumber + 1;
-    }
-    
-    supabaseData.customer_code = `C${nextCode.toString().padStart(6, '0')}`;
 
     const { data, error } = await supabase
       .from('customers')
@@ -488,34 +470,141 @@ export const customersAPI = {
     return { data: { transactions: data } };
   },
 
-  addProductOperation: async (customerId, operationData) => {
-    // Get current user from Supabase
-    const { data: { user: currentUser }, error: userError } = await supabase.auth.getUser();
+  deleteBalanceTransaction: async (transactionId) => {
+    console.log('deleteBalanceTransaction called with:', { transactionId });
     
-    if (userError) {
-      console.error('Error getting current user:', userError);
-      throw userError;
-    }
+    try {
+      // Get current user from Supabase
+      const { data: { user: currentUser }, error: userError } = await supabase.auth.getUser();
+      
+      if (userError) {
+        console.error('Error getting current user:', userError);
+        throw userError;
+      }
 
-    // Create product operation record
-    const { data, error } = await supabase
-      .from('product_operations')
-      .insert([{
+      // First, get the transaction to know the customer and amount
+      const { data: transaction, error: fetchError } = await supabase
+        .from('balance_transactions')
+        .select('customer_id, type, amount')
+        .eq('id', transactionId)
+        .single();
+
+      if (fetchError) {
+        console.error('Error fetching transaction:', fetchError);
+        throw fetchError;
+      }
+
+      // Delete the transaction
+      const { data, error } = await supabase
+        .from('balance_transactions')
+        .delete()
+        .eq('id', transactionId)
+        .select()
+        .single();
+
+      if (error) {
+        console.error('Database delete error:', error);
+        throw error;
+      }
+
+      // Update customer balance (reverse the transaction)
+      const balanceChange = transaction.type === 'payment' 
+        ? -transaction.amount 
+        : transaction.amount;
+
+      const { error: balanceError } = await supabase.rpc('update_customer_balance', {
+        customer_id: transaction.customer_id,
+        balance_change: balanceChange
+      });
+
+      if (balanceError) {
+        console.error('Error updating customer balance:', balanceError);
+        throw balanceError;
+      }
+
+      console.log('Successfully deleted balance transaction:', data);
+      return { data };
+    } catch (error) {
+      console.error('deleteBalanceTransaction error:', error);
+      throw error;
+    }
+  },
+
+  addProductOperation: async (customerId, operationData) => {
+    console.log('addProductOperation called with:', { customerId, operationData });
+    
+    try {
+      // First, test if the table exists by trying to select from it
+      const { data: testData, error: testError } = await supabase
+        .from('product_operations')
+        .select('id')
+        .limit(1);
+      
+      if (testError) {
+        console.error('Table test error - product_operations table might not exist:', testError);
+        console.error('Error details:', {
+          message: testError.message,
+          details: testError.details,
+          hint: testError.hint,
+          code: testError.code
+        });
+        throw new Error(`Database table error: ${testError.message}. Please check if the product_operations table exists in your database.`);
+      }
+      
+      console.log('Table test successful, table exists');
+      
+      // Get current user from Supabase
+      const { data: { user: currentUser }, error: userError } = await supabase.auth.getUser();
+      
+      if (userError) {
+        console.error('Error getting current user:', userError);
+        throw userError;
+      }
+
+      console.log('Current user:', currentUser?.id);
+
+      const insertData = {
         customer_id: customerId,
-        type: operationData.type,
-        products: operationData.products,
+        brand: operationData.brand,
+        product_name: operationData.productName,
+        model: operationData.model,
+        serial_number: operationData.serialNumber,
+        operation_description: operationData.notes || '', // Use notes as operation description
         notes: operationData.notes,
         created_by: currentUser?.id
-      }])
-      .select()
-      .single();
+      };
 
-    if (error) throw error;
+      console.log('Inserting data:', insertData);
 
-    return { data };
+      // Create product operation record with new structure
+      const { data, error } = await supabase
+        .from('product_operations')
+        .insert([insertData])
+        .select()
+        .single();
+
+      if (error) {
+        console.error('Database insert error:', error);
+        console.error('Error details:', {
+          message: error.message,
+          details: error.details,
+          hint: error.hint,
+          code: error.code
+        });
+        throw error;
+      }
+
+      console.log('Successfully inserted:', data);
+      return { data };
+    } catch (error) {
+      console.error('addProductOperation error:', error);
+      throw error;
+    }
   },
 
   getProductOperations: async (customerId, params = {}) => {
+    console.log('getProductOperations called for customer:', customerId);
+    
     let query = supabase
       .from('product_operations')
       .select('*')
@@ -528,9 +617,208 @@ export const customersAPI = {
 
     const { data, error } = await query;
     
-    if (error) throw error;
-    return { data: { operations: data } };
+    if (error) {
+      console.error('Error fetching product operations:', error);
+      throw error;
+    }
+    
+    console.log('Fetched product operations:', data);
+    
+    // Convert snake_case to camelCase for frontend
+    const operations = data.map(operation => ({
+      id: operation.id,
+      brand: operation.brand,
+      productName: operation.product_name,
+      model: operation.model,
+      serialNumber: operation.serial_number,
+      operationDescription: operation.operation_description,
+      notes: operation.notes,
+      date: operation.created_at,
+      customerId: operation.customer_id,
+      createdBy: operation.created_by
+    }));
+    
+    return { data: { operations } };
   },
+
+  updateProductOperation: async (operationId, operationData) => {
+    // Get current user from Supabase
+    const { data: { user: currentUser }, error: userError } = await supabase.auth.getUser();
+    
+    if (userError) {
+      console.error('Error getting current user:', userError);
+      throw userError;
+    }
+
+    // Update product operation record
+    const { data, error } = await supabase
+      .from('product_operations')
+      .update({
+        brand: operationData.brand,
+        product_name: operationData.productName,
+        model: operationData.model,
+        serial_number: operationData.serialNumber,
+        operation_description: operationData.notes || '', // Use notes as operation description
+        notes: operationData.notes,
+        updated_by: currentUser?.id
+      })
+      .eq('id', operationId)
+      .select()
+      .single();
+
+    if (error) throw error;
+
+    return { data };
+  },
+
+  deleteProductOperation: async (operationId) => {
+    const { data, error } = await supabase
+      .from('product_operations')
+      .delete()
+      .eq('id', operationId)
+      .select()
+      .single();
+
+    if (error) throw error;
+    return { data };
+  },
+
+  // Product Operation Details API
+  addProductOperationDetail: async (productOperationId, detailData) => {
+    console.log('addProductOperationDetail called with:', { productOperationId, detailData });
+    
+    try {
+      // Get current user from Supabase
+      const { data: { user: currentUser }, error: userError } = await supabase.auth.getUser();
+      
+      if (userError) {
+        console.error('Error getting current user:', userError);
+        throw userError;
+      }
+
+      const insertData = {
+        product_operation_id: productOperationId,
+        operation_type: detailData.operationType,
+        operation_description: detailData.operationDescription,
+        operation_date: detailData.operationDate,
+        is_active: detailData.isActive !== undefined ? detailData.isActive : true,
+        notes: detailData.notes,
+        created_by: currentUser?.id
+      };
+
+      console.log('Inserting operation detail:', insertData);
+
+      const { data, error } = await supabase
+        .from('product_operation_details')
+        .insert([insertData])
+        .select()
+        .single();
+
+      if (error) {
+        console.error('Database insert error:', error);
+        throw error;
+      }
+
+      console.log('Successfully inserted operation detail:', data);
+      return { data };
+    } catch (error) {
+      console.error('addProductOperationDetail error:', error);
+      throw error;
+    }
+  },
+
+  getProductOperationDetails: async (productOperationId) => {
+    console.log('getProductOperationDetails called for operation:', productOperationId);
+    
+    const { data, error } = await supabase
+      .from('product_operation_details')
+      .select('*')
+      .eq('product_operation_id', productOperationId)
+      .order('created_at', { ascending: false });
+
+    if (error) {
+      console.error('Error fetching operation details:', error);
+      throw error;
+    }
+
+    console.log('Fetched operation details:', data);
+    
+    // Convert snake_case to camelCase for frontend
+    const details = data.map(detail => ({
+      id: detail.id,
+      productOperationId: detail.product_operation_id,
+      operationType: detail.operation_type,
+      operationDescription: detail.operation_description,
+      technicianName: detail.technician_name,
+      operationDate: detail.operation_date,
+      estimatedCompletionDate: detail.estimated_completion_date,
+      actualCompletionDate: detail.actual_completion_date,
+      cost: detail.cost,
+      partsUsed: detail.parts_used ? JSON.parse(detail.parts_used) : null,
+      status: detail.status,
+      notes: detail.notes,
+      createdAt: detail.created_at,
+      updatedAt: detail.updated_at,
+      createdBy: detail.created_by
+    }));
+    
+    return { data: { details } };
+  },
+
+  updateProductOperationDetail: async (detailId, detailData) => {
+    console.log('updateProductOperationDetail called with:', { detailId, detailData });
+    
+    try {
+      // Get current user from Supabase
+      const { data: { user: currentUser }, error: userError } = await supabase.auth.getUser();
+      
+      if (userError) {
+        console.error('Error getting current user:', userError);
+        throw userError;
+      }
+
+      const updateData = {
+        operation_type: detailData.operationType,
+        operation_description: detailData.operationDescription,
+        operation_date: detailData.operationDate,
+        is_active: detailData.isActive !== undefined ? detailData.isActive : true,
+        notes: detailData.notes,
+        updated_by: currentUser?.id
+      };
+
+      console.log('Updating operation detail:', updateData);
+
+      const { data, error } = await supabase
+        .from('product_operation_details')
+        .update(updateData)
+        .eq('id', detailId)
+        .select()
+        .single();
+
+      if (error) {
+        console.error('Database update error:', error);
+        throw error;
+      }
+
+      console.log('Successfully updated operation detail:', data);
+      return { data };
+    } catch (error) {
+      console.error('updateProductOperationDetail error:', error);
+      throw error;
+    }
+  },
+
+  deleteProductOperationDetail: async (detailId) => {
+    const { data, error } = await supabase
+      .from('product_operation_details')
+      .delete()
+      .eq('id', detailId)
+      .select()
+      .single();
+
+    if (error) throw error;
+    return { data };
+  }
 };
 
 // User Roles API - Using Supabase Auth User Metadata
