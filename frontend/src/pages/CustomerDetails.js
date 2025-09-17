@@ -12,7 +12,10 @@ import {
   Trash2,
   X,
   AlertCircle,
-  Edit
+  Edit,
+  TrendingUp,
+  Calendar,
+  Banknote
 } from 'lucide-react';
 import { customersAPI } from '../utils/api';
 import { useNotification } from '../contexts/NotificationContext';
@@ -29,7 +32,7 @@ const CustomerDetails = () => {
   const [error, setError] = useState(null);
   const [activeTab, setActiveTab] = useState(() => {
     const tabFromUrl = searchParams.get('tab');
-    return ['overview', 'balance', 'products'].includes(tabFromUrl) ? tabFromUrl : 'overview';
+    return ['overview', 'products', 'balance', 'summary'].includes(tabFromUrl) ? tabFromUrl : 'overview';
   });
   
   // Balance management
@@ -377,8 +380,9 @@ const CustomerDetails = () => {
         <nav className="flex space-x-8">
           {[
             { id: 'overview', label: 'Müşteri Bilgisi', icon: User },
+            { id: 'products', label: 'Ürün İşlemleri', icon: Package },
             { id: 'balance', label: 'Bakiye İşlemleri', icon: CreditCard },
-            { id: 'products', label: 'Ürün İşlemleri', icon: Package }
+            { id: 'summary', label: 'Genel Özet', icon: TrendingUp }
           ].map(tab => (
             <button
               key={tab.id}
@@ -564,106 +568,6 @@ const CustomerDetails = () => {
           </div>
         )}
 
-        {activeTab === 'balance' && (
-          <div className="max-w-4xl mx-auto space-y-6">
-            <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-6">
-              <div className="flex items-center justify-between mb-6">
-                <h3 className="text-lg font-semibold text-gray-900">Bakiye İşlemleri</h3>
-                <button
-                  onClick={() => setShowBalanceModal(true)}
-                  className="flex items-center space-x-2 px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors"
-                >
-                  <Plus className="h-4 w-4" />
-                  <span>Yeni İşlem</span>
-                </button>
-              </div>
-              
-              {/* Balance Summary */}
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
-                <div className="bg-gray-50 rounded-lg p-4">
-                  <p className="text-sm text-gray-500">Mevcut Bakiye</p>
-                  <p className={`text-2xl font-bold ${
-                    customer.balance > 0 ? 'text-red-600' : 
-                    customer.balance < 0 ? 'text-green-600' : 'text-gray-600'
-                  }`}>
-                    {formatNumberForDisplay(customer.balance)} ₺
-                  </p>
-                </div>
-                <div className="bg-gray-50 rounded-lg p-4">
-                  <p className="text-sm text-gray-500">Toplam Alacak</p>
-                  <p className="text-2xl font-bold text-red-600">
-                    {formatNumberForDisplay(Math.max(0, customer.balance))} ₺
-                  </p>
-                </div>
-                <div className="bg-gray-50 rounded-lg p-4">
-                  <p className="text-sm text-gray-500">Toplam Borç</p>
-                  <p className="text-2xl font-bold text-green-600">
-                    {formatNumberForDisplay(Math.abs(Math.min(0, customer.balance)))} ₺
-                  </p>
-                </div>
-              </div>
-
-              {/* Transactions List */}
-              <div>
-                <h4 className="text-md font-medium text-gray-900 mb-4">İşlem Geçmişi</h4>
-                {loadingTransactions ? (
-                  <div className="text-center py-8">
-                    <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600 mx-auto"></div>
-                    <p className="mt-2 text-gray-500">İşlemler yükleniyor...</p>
-                  </div>
-                ) : balanceTransactions.length === 0 ? (
-                  <div className="text-center py-8 text-gray-500">
-                    <CreditCard className="h-12 w-12 mx-auto mb-4 text-gray-300" />
-                    <p>Henüz bakiye işlemi bulunmuyor</p>
-                  </div>
-                ) : (
-                  <div className="space-y-2">
-                    {balanceTransactions.map((transaction, index) => (
-                      <div key={transaction.id || index} className="flex items-center justify-between p-3 bg-gray-50 rounded-lg">
-                        <div className="flex items-center space-x-3">
-                          <div className={`p-2 rounded-full ${
-                            transaction.type === 'payment' ? 'bg-green-100' : 'bg-red-100'
-                          }`}>
-                            {transaction.type === 'payment' ? (
-                              <Plus className="h-4 w-4 text-green-600" />
-                            ) : (
-                              <Minus className="h-4 w-4 text-red-600" />
-                            )}
-                          </div>
-                          <div>
-                            <p className="font-medium text-gray-900">{transaction.description}</p>
-                            <p className="text-sm text-gray-500">
-                              {new Date(transaction.transaction_date || transaction.created_at).toLocaleDateString('tr-TR')}
-                            </p>
-                            {transaction.notes && (
-                              <p className="text-xs text-gray-400">{transaction.notes}</p>
-                            )}
-                          </div>
-                        </div>
-                        <div className="flex items-center space-x-3">
-                          <div className="text-right">
-                            <p className={`font-bold ${
-                              transaction.type === 'payment' ? 'text-green-600' : 'text-red-600'
-                            }`}>
-                              {transaction.type === 'payment' ? '+' : '-'}{formatNumberForDisplay(transaction.amount)} ₺
-                            </p>
-                          </div>
-                          <button
-                            onClick={() => handleDeleteBalanceTransaction(transaction.id, transaction.type, transaction.amount)}
-                            className="p-2 text-red-500 hover:bg-red-50 rounded-lg transition-colors"
-                            title="İşlemi sil"
-                          >
-                            <Trash2 className="h-4 w-4" />
-                          </button>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </div>
-            </div>
-          </div>
-        )}
 
         {activeTab === 'products' && (
           <div className="w-full space-y-6">
@@ -765,6 +669,223 @@ const CustomerDetails = () => {
                     </tbody>
                   </table>
                 )}
+              </div>
+            </div>
+          </div>
+        )}
+
+        {activeTab === 'balance' && (
+          <div className="max-w-4xl mx-auto space-y-6">
+            <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-6">
+              <div className="flex items-center justify-between mb-6">
+                <h3 className="text-lg font-semibold text-gray-900">Bakiye İşlemleri</h3>
+                <button
+                  onClick={() => setShowBalanceModal(true)}
+                  className="flex items-center space-x-2 px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors"
+                >
+                  <Plus className="h-4 w-4" />
+                  <span>Yeni İşlem</span>
+                </button>
+              </div>
+              
+              {/* Balance Summary */}
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
+                <div className="bg-gray-50 rounded-lg p-4">
+                  <p className="text-sm text-gray-500">Mevcut Bakiye</p>
+                  <p className={`text-2xl font-bold ${
+                    customer.balance > 0 ? 'text-red-600' : 
+                    customer.balance < 0 ? 'text-green-600' : 'text-gray-600'
+                  }`}>
+                    {formatNumberForDisplay(customer.balance)} ₺
+                  </p>
+                </div>
+                <div className="bg-gray-50 rounded-lg p-4">
+                  <p className="text-sm text-gray-500">Toplam Alacak</p>
+                  <p className="text-2xl font-bold text-red-600">
+                    {formatNumberForDisplay(Math.max(0, customer.balance))} ₺
+                  </p>
+                </div>
+                <div className="bg-gray-50 rounded-lg p-4">
+                  <p className="text-sm text-gray-500">Toplam Borç</p>
+                  <p className="text-2xl font-bold text-green-600">
+                    {formatNumberForDisplay(Math.abs(Math.min(0, customer.balance)))} ₺
+                  </p>
+                </div>
+              </div>
+
+              {/* Transactions List */}
+              <div>
+                <h4 className="text-md font-medium text-gray-900 mb-4">İşlem Geçmişi</h4>
+                {loadingTransactions ? (
+                  <div className="text-center py-8">
+                    <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600 mx-auto"></div>
+                    <p className="mt-2 text-gray-500">İşlemler yükleniyor...</p>
+                  </div>
+                ) : balanceTransactions.length === 0 ? (
+                  <div className="text-center py-8 text-gray-500">
+                    <CreditCard className="h-12 w-12 mx-auto mb-4 text-gray-300" />
+                    <p>Henüz bakiye işlemi bulunmuyor</p>
+                  </div>
+                ) : (
+                  <div className="space-y-2">
+                    {balanceTransactions.map((transaction, index) => (
+                      <div key={transaction.id || index} className="flex items-center justify-between p-3 bg-gray-50 rounded-lg">
+                        <div className="flex items-center space-x-3">
+                          <div className={`p-2 rounded-full ${
+                            transaction.type === 'payment' ? 'bg-green-100' : 'bg-red-100'
+                          }`}>
+                            {transaction.type === 'payment' ? (
+                              <Plus className="h-4 w-4 text-green-600" />
+                            ) : (
+                              <Minus className="h-4 w-4 text-red-600" />
+                            )}
+                          </div>
+                          <div>
+                            <p className="font-medium text-gray-900">{transaction.description}</p>
+                            <p className="text-sm text-gray-500">
+                              {new Date(transaction.transaction_date || transaction.created_at).toLocaleDateString('tr-TR')}
+                            </p>
+                            {transaction.notes && (
+                              <p className="text-xs text-gray-400">{transaction.notes}</p>
+                            )}
+                          </div>
+                        </div>
+                        <div className="flex items-center space-x-3">
+                          <div className="text-right">
+                            <p className={`font-bold ${
+                              transaction.type === 'payment' ? 'text-green-600' : 'text-red-600'
+                            }`}>
+                              {transaction.type === 'payment' ? '+' : '-'}{formatNumberForDisplay(transaction.amount)} ₺
+                            </p>
+                          </div>
+                          <button
+                            onClick={() => handleDeleteBalanceTransaction(transaction.id, transaction.type, transaction.amount)}
+                            className="p-2 text-red-500 hover:bg-red-50 rounded-lg transition-colors"
+                            title="İşlemi sil"
+                          >
+                            <Trash2 className="h-4 w-4" />
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
+        )}
+
+        {activeTab === 'summary' && (
+          <div className="max-w-6xl mx-auto space-y-6">
+            {/* Genel Özet Kartları */}
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+              <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-6">
+                <div className="flex items-center">
+                  <div className="p-2 bg-blue-100 rounded-lg">
+                    <Package className="h-6 w-6 text-blue-600" />
+                  </div>
+                  <div className="ml-4">
+                    <p className="text-sm font-medium text-gray-500">Toplam Ürün</p>
+                    <p className="text-2xl font-bold text-gray-900">{productOperations.length}</p>
+                  </div>
+                </div>
+              </div>
+
+              <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-6">
+                <div className="flex items-center">
+                  <div className="p-2 bg-green-100 rounded-lg">
+                    <Banknote className="h-6 w-6 text-green-600" />
+                  </div>
+                  <div className="ml-4">
+                    <p className="text-sm font-medium text-gray-500">Mevcut Tutar</p>
+                    <p className={`text-2xl font-bold ${
+                      customer.balance > 0 ? 'text-red-600' : 
+                      customer.balance < 0 ? 'text-green-600' : 'text-gray-600'
+                    }`}>
+                      {formatNumberForDisplay(customer.balance)} ₺
+                    </p>
+                  </div>
+                </div>
+              </div>
+
+              <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-6">
+                <div className="flex items-center">
+                  <div className="p-2 bg-yellow-100 rounded-lg">
+                    <Calendar className="h-6 w-6 text-yellow-600" />
+                  </div>
+                  <div className="ml-4">
+                    <p className="text-sm font-medium text-gray-500">Bu Ay İşlem</p>
+                    <p className="text-2xl font-bold text-gray-900">
+                      {productOperations.filter(op => {
+                        const opDate = new Date(op.date);
+                        const now = new Date();
+                        return opDate.getMonth() === now.getMonth() && opDate.getFullYear() === now.getFullYear();
+                      }).length}
+                    </p>
+                  </div>
+                </div>
+              </div>
+
+              <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-6">
+                <div className="flex items-center">
+                  <div className="p-2 bg-purple-100 rounded-lg">
+                    <TrendingUp className="h-6 w-6 text-purple-600" />
+                  </div>
+                  <div className="ml-4">
+                    <p className="text-sm font-medium text-gray-500">Toplam İşlem</p>
+                    <p className="text-2xl font-bold text-gray-900">{balanceTransactions.length}</p>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {/* Son İşlemler Timeline */}
+            <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-6">
+              <h3 className="text-lg font-semibold text-gray-900 mb-6">Son İşlemler</h3>
+              <div className="space-y-4">
+                {[...productOperations, ...balanceTransactions]
+                  .sort((a, b) => new Date(b.date || b.transaction_date || b.created_at) - new Date(a.date || a.transaction_date || a.created_at))
+                  .slice(0, 10)
+                  .map((item, index) => (
+                    <div key={index} className="flex items-center space-x-4 p-4 bg-gray-50 rounded-lg">
+                      <div className={`p-2 rounded-full ${
+                        item.operationType ? 'bg-blue-100' : 
+                        item.type === 'payment' ? 'bg-green-100' : 'bg-red-100'
+                      }`}>
+                        {item.operationType ? (
+                          <Package className="h-4 w-4 text-blue-600" />
+                        ) : item.type === 'payment' ? (
+                          <Plus className="h-4 w-4 text-green-600" />
+                        ) : (
+                          <Minus className="h-4 w-4 text-red-600" />
+                        )}
+                      </div>
+                      <div className="flex-1">
+                        <p className="font-medium text-gray-900">
+                          {item.operationType ? `${item.brand} - ${item.productName}` : item.description}
+                        </p>
+                        <p className="text-sm text-gray-500">
+                          {new Date(item.date || item.transaction_date || item.created_at).toLocaleDateString('tr-TR')} - 
+                          {new Date(item.date || item.transaction_date || item.created_at).toLocaleTimeString('tr-TR', { 
+                            hour: '2-digit', 
+                            minute: '2-digit' 
+                          })}
+                        </p>
+                      </div>
+                      <div className="text-right">
+                        {item.amount && (
+                          <p className={`font-bold ${
+                            item.type === 'payment' ? 'text-green-600' : 'text-red-600'
+                          }`}>
+                            {item.type === 'payment' ? '+' : '-'}{formatNumberForDisplay(item.amount)} ₺
+                          </p>
+                        )}
+                        {item.operationType && (
+                          <p className="text-sm text-gray-500">Ürün İşlemi</p>
+                        )}
+                      </div>
+                    </div>
+                  ))}
               </div>
             </div>
           </div>

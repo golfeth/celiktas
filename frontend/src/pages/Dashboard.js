@@ -5,7 +5,11 @@ import {
   ShoppingBag,
   RefreshCw,
   Users,
-  Package
+  Package,
+  X,
+  Phone,
+  Mail,
+  Calendar
 } from 'lucide-react';
 import { customersAPI, productsAPI } from '../utils/api';
 import { useAuth } from '../contexts/AuthContext';
@@ -29,19 +33,24 @@ const Dashboard = () => {
   });
   const [loading, setLoading] = useState(true);
   const [debugMode] = useState(false);
+  const [showActiveCustomersModal, setShowActiveCustomersModal] = useState(false);
+  const [activeCustomers, setActiveCustomers] = useState([]);
+  const [loadingActiveCustomers, setLoadingActiveCustomers] = useState(false);
 
   const fetchDashboardData = useCallback(async () => {
     try {
       setLoading(true);
       
       // Fetch customer stats
-      let customerStats = { data: {} };
+      let customerStats = { data: { totalCustomers: 0, newThisMonth: 0, activeCustomers: 0 } };
       let lowStockProducts = { data: { products: [] } };
       
       try {
         customerStats = await customersAPI.getStats({ _t: Date.now() });
+        console.log('Customer stats received:', customerStats);
       } catch (error) {
         console.error('Customer stats error:', error);
+        showError('Müşteri istatistikleri yüklenemedi: ' + (error.message || 'Bilinmeyen hata'));
       }
       
       try {
@@ -80,8 +89,25 @@ const Dashboard = () => {
     fetchDashboardData();
   };
 
-  const StatCard = ({ title, value, icon: Icon, trend, trendValue, color = "blue" }) => (
-    <div className="bg-white rounded-lg shadow p-6">
+  const handleActiveCustomersClick = async () => {
+    try {
+      setLoadingActiveCustomers(true);
+      const response = await customersAPI.getActiveCustomers(30);
+      setActiveCustomers(response.data.customers);
+      setShowActiveCustomersModal(true);
+    } catch (error) {
+      console.error('Error fetching active customers:', error);
+      showError('Aktif müşteriler yüklenemedi');
+    } finally {
+      setLoadingActiveCustomers(false);
+    }
+  };
+
+  const StatCard = ({ title, value, icon: Icon, trend, trendValue, color = "blue", onClick, clickable = false }) => (
+    <div 
+      className={`bg-white rounded-lg shadow p-6 ${clickable ? 'cursor-pointer hover:shadow-lg transition-shadow duration-200' : ''}`}
+      onClick={onClick}
+    >
       <div className="flex items-center justify-between">
         <div>
           <p className="text-sm font-medium text-gray-600">{title}</p>
@@ -91,6 +117,9 @@ const Dashboard = () => {
               {trend === 'up' ? <TrendingUp className="w-4 h-4 mr-1" /> : <TrendingDown className="w-4 h-4 mr-1" />}
               {trendValue}
             </div>
+          )}
+          {clickable && (
+            <p className="text-xs text-gray-500 mt-1">Detayları görmek için tıklayın</p>
           )}
         </div>
         <div className={`p-3 rounded-full bg-${color}-100`}>
@@ -168,6 +197,8 @@ const Dashboard = () => {
                   value={stats.customers.active}
                   icon={Users}
                   color="purple"
+                  onClick={handleActiveCustomersClick}
+                  clickable={true}
                 />
               </div>
             </div>
@@ -280,6 +311,115 @@ const Dashboard = () => {
             >
               Bilgi Bildirimi
             </button>
+          </div>
+        </div>
+      )}
+
+      {/* Debug Stats - Sadece admin için */}
+      {userRole === 'admin' && (
+        <div className="bg-gray-100 rounded-lg p-4">
+          <h3 className="font-medium text-gray-900 mb-2">Debug - Müşteri İstatistikleri</h3>
+          <pre className="text-xs text-gray-600 overflow-auto">
+            {JSON.stringify(stats, null, 2)}
+          </pre>
+          <div className="flex gap-2">
+            <button
+              onClick={fetchDashboardData}
+              className="px-3 py-1 bg-blue-600 text-white text-sm rounded hover:bg-blue-700"
+            >
+              Verileri Yenile
+            </button>
+            <button
+              onClick={async () => {
+                try {
+                  const result = await customersAPI.testConnection();
+                  console.log('Test connection result:', result);
+                  if (result.error) {
+                    showError('Bağlantı hatası: ' + result.error.message);
+                  } else {
+                    showSuccess(`Bağlantı başarılı! ${result.data?.length || 0} müşteri bulundu.`);
+                  }
+                } catch (error) {
+                  showError('Test hatası: ' + error.message);
+                }
+              }}
+              className="px-3 py-1 bg-green-600 text-white text-sm rounded hover:bg-green-700"
+            >
+              Bağlantıyı Test Et
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Active Customers Modal */}
+      {showActiveCustomersModal && (
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
+          <div className="bg-white rounded-lg shadow-xl w-full max-w-4xl max-h-[90vh] overflow-hidden">
+            <div className="px-6 py-4 border-b border-gray-200">
+              <div className="flex justify-between items-center">
+                <h2 className="text-xl font-semibold text-gray-900">
+                  Son 30 Gün İçinde İşlem Yapılan Müşteriler
+                </h2>
+                <button
+                  onClick={() => setShowActiveCustomersModal(false)}
+                  className="text-gray-400 hover:text-gray-600 transition-colors"
+                >
+                  <X className="w-6 h-6" />
+                </button>
+              </div>
+            </div>
+            
+            <div className="p-6 overflow-y-auto max-h-[calc(90vh-120px)]">
+              {loadingActiveCustomers ? (
+                <div className="flex items-center justify-center py-8">
+                  <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600"></div>
+                  <span className="ml-2 text-gray-600">Yükleniyor...</span>
+                </div>
+              ) : activeCustomers.length === 0 ? (
+                <div className="text-center py-8 text-gray-500">
+                  <Users className="h-12 w-12 mx-auto mb-4 text-gray-300" />
+                  <p>Son 30 gün içinde işlem yapılan müşteri bulunmuyor</p>
+                </div>
+              ) : (
+                <div className="space-y-4">
+                  {activeCustomers.map((customer) => (
+                    <div key={customer.id} className="bg-gray-50 rounded-lg p-4 hover:bg-gray-100 transition-colors">
+                      <div className="flex items-center justify-between">
+                        <div className="flex-1">
+                          <h3 className="text-lg font-semibold text-gray-900">{customer.name}</h3>
+                          <div className="flex items-center space-x-4 mt-2 text-sm text-gray-600">
+                            {customer.phone && (
+                              <div className="flex items-center">
+                                <Phone className="h-4 w-4 mr-1" />
+                                <span>{customer.phone}</span>
+                              </div>
+                            )}
+                            {customer.email && (
+                              <div className="flex items-center">
+                                <Mail className="h-4 w-4 mr-1" />
+                                <span>{customer.email}</span>
+                              </div>
+                            )}
+                            <div className="flex items-center">
+                              <Calendar className="h-4 w-4 mr-1" />
+                              <span>
+                                Son işlem: {new Date(customer.lastOperationDate).toLocaleDateString('tr-TR')}
+                              </span>
+                            </div>
+                          </div>
+                        </div>
+                        <div className="text-right">
+                          <div className="text-sm text-gray-500">Bakiye</div>
+                          <div className={`text-lg font-semibold ${customer.balance >= 0 ? 'text-green-600' : 'text-red-600'}`}>
+                            {customer.balance?.toLocaleString('tr-TR', { style: 'currency', currency: 'TRY' }) || '0,00 ₺'}
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
           </div>
         </div>
       )}

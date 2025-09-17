@@ -16,6 +16,9 @@ DROP INDEX IF EXISTS idx_products_barcode;
 -- Ensure updated_by column exists in customers table (for existing installations)
 ALTER TABLE customers ADD COLUMN IF NOT EXISTS updated_by UUID REFERENCES auth.users(id);
 
+-- Remove customer_code column completely (for existing installations)
+ALTER TABLE customers DROP COLUMN IF EXISTS customer_code;
+
 -- Ensure updated_by column exists in products table (for existing installations)
 ALTER TABLE products ADD COLUMN IF NOT EXISTS updated_by UUID REFERENCES auth.users(id);
 

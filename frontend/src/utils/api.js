@@ -362,14 +362,133 @@ export const customersAPI = {
   },
 
   getStats: async (params = {}) => {
-    // This would need to be implemented with appropriate Supabase functions or views
-    const { data, error } = await supabase
-      .from('customers')
-      .select('*', { count: 'exact' })
-      .eq('is_active', true);
+    try {
+      console.log('Fetching customer stats...');
+      
+      // Get total customers - try both methods
+      const { data: allCustomers, count: totalCustomers, error: totalError } = await supabase
+        .from('customers')
+        .select('*', { count: 'exact' });
 
-    if (error) throw error;
-    return { data: { totalCustomers: data.length } };
+      console.log('Total customers query result:', { allCustomers, totalCustomers, totalError });
+
+      if (totalError) {
+        console.error('Error fetching total customers:', totalError);
+        throw totalError;
+      }
+
+      // Get new customers this month
+      const startOfMonth = new Date();
+      startOfMonth.setDate(1);
+      startOfMonth.setHours(0, 0, 0, 0);
+
+      const { data: newCustomers, count: newThisMonth, error: newError } = await supabase
+        .from('customers')
+        .select('*', { count: 'exact' })
+        .gte('created_at', startOfMonth.toISOString());
+
+      console.log('New customers this month query result:', { newCustomers, newThisMonth, newError });
+
+      if (newError) {
+        console.error('Error fetching new customers:', newError);
+        throw newError;
+      }
+
+      // Get active customers (customers with operations in last 30 days)
+      const thirtyDaysAgo = new Date();
+      thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
+
+      const { data: activeCustomers, error: activeError } = await supabase
+        .from('product_operations')
+        .select('customer_id')
+        .gte('created_at', thirtyDaysAgo.toISOString())
+        .not('customer_id', 'is', null);
+
+      console.log('Active customers query result:', { activeCustomers, activeError });
+
+      if (activeError) {
+        console.error('Error fetching active customers:', activeError);
+        throw activeError;
+      }
+
+      // Get unique active customers
+      const uniqueActiveCustomers = [...new Set(activeCustomers.map(op => op.customer_id))];
+
+      const result = {
+        data: {
+          totalCustomers: totalCustomers || allCustomers?.length || 0,
+          newThisMonth: newThisMonth || newCustomers?.length || 0,
+          activeCustomers: uniqueActiveCustomers.length
+        }
+      };
+
+      console.log('Final stats result:', result);
+      return result;
+    } catch (error) {
+      console.error('Error fetching customer stats:', error);
+      throw error;
+    }
+  },
+
+  testConnection: async () => {
+    try {
+      console.log('Testing Supabase connection...');
+      const { data, error } = await supabase
+        .from('customers')
+        .select('id, first_name, last_name')
+        .limit(5);
+      
+      console.log('Test connection result:', { data, error });
+      return { data, error };
+    } catch (error) {
+      console.error('Test connection error:', error);
+      return { data: null, error };
+    }
+  },
+
+  getActiveCustomers: async (days = 30) => {
+    try {
+      const startDate = new Date();
+      startDate.setDate(startDate.getDate() - days);
+
+      // Get customers with operations in the specified period
+      const { data: operations, error: operationsError } = await supabase
+        .from('product_operations')
+        .select(`
+          customer_id,
+          customers!inner(
+            id,
+            name,
+            phone,
+            email,
+            balance,
+            created_at
+          )
+        `)
+        .gte('created_at', startDate.toISOString())
+        .not('customer_id', 'is', null);
+
+      if (operationsError) throw operationsError;
+
+      // Group by customer and get unique customers
+      const customerMap = new Map();
+      operations.forEach(op => {
+        if (op.customers && !customerMap.has(op.customer_id)) {
+          customerMap.set(op.customer_id, {
+            ...op.customers,
+            lastOperationDate: op.created_at
+          });
+        }
+      });
+
+      const activeCustomers = Array.from(customerMap.values())
+        .sort((a, b) => new Date(b.lastOperationDate) - new Date(a.lastOperationDate));
+
+      return { data: { customers: activeCustomers } };
+    } catch (error) {
+      console.error('Error fetching active customers:', error);
+      throw error;
+    }
   },
 
   getDeletedCustomers: async (params = {}) => {

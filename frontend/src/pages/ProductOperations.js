@@ -298,8 +298,8 @@ const ProductOperations = () => {
                     <thead>
                       <tr className="border-b border-gray-200">
                         <th className="text-left py-3 px-4 font-semibold text-gray-900">İşlem Türü</th>
-                        <th className="text-left py-3 px-4 font-semibold text-gray-900">Açıklama</th>
                         <th className="text-left py-3 px-4 font-semibold text-gray-900">Tarih</th>
+                        <th className="text-left py-3 px-4 font-semibold text-gray-900">Açıklama</th>
                         <th className="text-center py-3 px-4 font-semibold text-gray-900">Durum</th>
                         <th className="text-right py-3 px-4 font-semibold text-gray-900">İşlemler</th>
                       </tr>
@@ -310,9 +310,6 @@ const ProductOperations = () => {
                           <td className="py-3 px-4">
                             <span className="font-medium text-gray-900">{detail.operationType}</span>
                           </td>
-                          <td className="py-3 px-4 text-sm text-gray-700">
-                            {detail.operationDescription || '-'}
-                          </td>
                           <td className="py-3 px-4 text-sm text-gray-600">
                             <div>{new Date(detail.created_at || detail.operationDate).toLocaleDateString('tr-TR')}</div>
                             <div className="text-xs text-gray-500 mt-1">
@@ -321,6 +318,9 @@ const ProductOperations = () => {
                                 minute: '2-digit' 
                               })}
                             </div>
+                          </td>
+                          <td className="py-3 px-4 text-sm text-gray-700">
+                            {detail.operationDescription || '-'}
                           </td>
                           <td className="py-3 px-4 text-center">
                             <button
