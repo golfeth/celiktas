@@ -38,11 +38,8 @@ const CustomerDetails = () => {
   // Balance management
   const [showBalanceModal, setShowBalanceModal] = useState(false);
   const [balanceFormData, setBalanceFormData] = useState({
-    type: 'payment',
-    amount: '',
-    description: '',
-    date: new Date().toISOString().split('T')[0],
-    notes: ''
+    type: '',
+    amount: ''
   });
   const [amountInput, setAmountInput] = useState('');
   
@@ -163,22 +160,27 @@ const CustomerDetails = () => {
   const handleBalanceSubmit = async (e) => {
     e.preventDefault();
     
-    if (!balanceFormData.amount || !balanceFormData.description) {
-      showWarning('Tutar ve açıklama alanları zorunludur');
+    if (!balanceFormData.amount || !balanceFormData.type) {
+      showWarning('Tutar ve işlem türü alanları zorunludur');
       return;
     }
 
     try {
-      await customersAPI.addBalanceTransaction(id, balanceFormData);
+      // Auto-generate current date and time
+      const transactionData = {
+        ...balanceFormData,
+        date: new Date().toISOString().split('T')[0],
+        description: balanceFormData.type, // Use operation type as description
+        notes: ''
+      };
+      
+      await customersAPI.addBalanceTransaction(id, transactionData);
       showSuccess('Bakiye işlemi başarıyla eklendi');
       
       // Reset form and close modal
       setBalanceFormData({
-        type: 'payment',
-        amount: '',
-        description: '',
-        date: new Date().toISOString().split('T')[0],
-        notes: ''
+        type: '',
+        amount: ''
       });
       setAmountInput('');
       setShowBalanceModal(false);
@@ -684,34 +686,10 @@ const CustomerDetails = () => {
                   className="flex items-center space-x-2 px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors"
                 >
                   <Plus className="h-4 w-4" />
-                  <span>Yeni İşlem</span>
+                  <span>Ödeme</span>
                 </button>
               </div>
               
-              {/* Balance Summary */}
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
-                <div className="bg-gray-50 rounded-lg p-4">
-                  <p className="text-sm text-gray-500">Mevcut Bakiye</p>
-                  <p className={`text-2xl font-bold ${
-                    customer.balance > 0 ? 'text-red-600' : 
-                    customer.balance < 0 ? 'text-green-600' : 'text-gray-600'
-                  }`}>
-                    {formatNumberForDisplay(customer.balance)} ₺
-                  </p>
-                </div>
-                <div className="bg-gray-50 rounded-lg p-4">
-                  <p className="text-sm text-gray-500">Toplam Alacak</p>
-                  <p className="text-2xl font-bold text-red-600">
-                    {formatNumberForDisplay(Math.max(0, customer.balance))} ₺
-                  </p>
-                </div>
-                <div className="bg-gray-50 rounded-lg p-4">
-                  <p className="text-sm text-gray-500">Toplam Borç</p>
-                  <p className="text-2xl font-bold text-green-600">
-                    {formatNumberForDisplay(Math.abs(Math.min(0, customer.balance)))} ₺
-                  </p>
-                </div>
-              </div>
 
               {/* Transactions List */}
               <div>
@@ -843,30 +821,76 @@ const CustomerDetails = () => {
             <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-6">
               <h3 className="text-lg font-semibold text-gray-900 mb-6">Son İşlemler</h3>
               <div className="space-y-4">
-                {[...productOperations, ...balanceTransactions]
-                  .sort((a, b) => new Date(b.date || b.transaction_date || b.created_at) - new Date(a.date || a.transaction_date || a.created_at))
-                  .slice(0, 10)
-                  .map((item, index) => (
-                    <div key={index} className="flex items-center space-x-4 p-4 bg-gray-50 rounded-lg">
+                {(() => {
+                  // Debug: Check productOperations
+                  console.log('=== PRODUCT OPERATIONS DEBUG ===');
+                  console.log('productOperations:', productOperations);
+                  console.log('productOperations length:', productOperations.length);
+                  
+                  // Get product operation details (only operations, not product additions)
+                  const productOperationDetails = productOperations.flatMap(op => {
+                    console.log('Processing operation:', op);
+                    console.log('Operation details:', op.details);
+                    
+                    return op.details ? op.details.map(detail => ({
+                      ...detail,
+                      productInfo: {
+                        brand: op.brand,
+                        productName: op.productName,
+                        model: op.model
+                      },
+                      type: 'product_operation',
+                      sortDate: detail.created_at || detail.updated_at || op.created_at
+                    })) : [];
+                  });
+                  
+                  console.log('productOperationDetails:', productOperationDetails);
+                  console.log('=== END DEBUG ===');
+
+                  // Get balance transactions
+                  const balanceTransactionsFormatted = balanceTransactions.map(transaction => ({
+                    ...transaction,
+                    type: 'balance_transaction',
+                    sortDate: transaction.created_at || transaction.transaction_date
+                  }));
+
+                  // Combine and sort by creation date (newest first)
+                  const allTransactions = [...productOperationDetails, ...balanceTransactionsFormatted]
+                    .sort((a, b) => {
+                      const dateA = new Date(a.sortDate);
+                      const dateB = new Date(b.sortDate);
+                      return dateB - dateA; // Newest first
+                    })
+                    .slice(0, 10);
+
+                  return allTransactions.map((item, index) => (
+                    <div key={`${item.type}-${item.id || index}`} className="flex items-center space-x-4 p-4 bg-gray-50 rounded-lg">
                       <div className={`p-2 rounded-full ${
-                        item.operationType ? 'bg-blue-100' : 
-                        item.type === 'payment' ? 'bg-green-100' : 'bg-red-100'
+                        item.type === 'product_operation' ? 'bg-blue-100' : 
+                        item.type === 'balance_transaction' ? 'bg-green-100' : 'bg-gray-100'
                       }`}>
-                        {item.operationType ? (
+                        {item.type === 'product_operation' ? (
                           <Package className="h-4 w-4 text-blue-600" />
-                        ) : item.type === 'payment' ? (
-                          <Plus className="h-4 w-4 text-green-600" />
                         ) : (
-                          <Minus className="h-4 w-4 text-red-600" />
+                          <CreditCard className="h-4 w-4 text-green-600" />
                         )}
                       </div>
                       <div className="flex-1">
                         <p className="font-medium text-gray-900">
-                          {item.operationType ? `${item.brand} - ${item.productName}` : item.description}
+                          {item.type === 'product_operation' 
+                            ? `${item.productInfo.brand} ${item.productInfo.productName} ${item.productInfo.model || ''}`.trim()
+                            : item.description || item.operationType
+                          }
                         </p>
                         <p className="text-sm text-gray-500">
-                          {new Date(item.date || item.transaction_date || item.created_at).toLocaleDateString('tr-TR')} - 
-                          {new Date(item.date || item.transaction_date || item.created_at).toLocaleTimeString('tr-TR', { 
+                          {item.type === 'product_operation' 
+                            ? item.operation_description || 'Ürün İşlemi'
+                            : item.operationType || 'Bakiye İşlemi'
+                          }
+                        </p>
+                        <p className="text-xs text-gray-400">
+                          {new Date(item.sortDate).toLocaleDateString('tr-TR')} - 
+                          {new Date(item.sortDate).toLocaleTimeString('tr-TR', { 
                             hour: '2-digit', 
                             minute: '2-digit' 
                           })}
@@ -875,17 +899,18 @@ const CustomerDetails = () => {
                       <div className="text-right">
                         {item.amount && (
                           <p className={`font-bold ${
-                            item.type === 'payment' ? 'text-green-600' : 'text-red-600'
+                            item.type === 'balance_transaction' && item.operationType === 'payment' ? 'text-green-600' : 'text-red-600'
                           }`}>
-                            {item.type === 'payment' ? '+' : '-'}{formatNumberForDisplay(item.amount)} ₺
+                            {item.type === 'balance_transaction' && item.operationType === 'payment' ? '+' : ''}{formatNumberForDisplay(item.amount)} ₺
                           </p>
                         )}
-                        {item.operationType && (
-                          <p className="text-sm text-gray-500">Ürün İşlemi</p>
-                        )}
+                        <p className="text-sm text-gray-500">
+                          {item.type === 'product_operation' ? 'Ürün İşlemi' : 'Bakiye İşlemi'}
+                        </p>
                       </div>
                     </div>
-                  ))}
+                  ));
+                })()}
               </div>
             </div>
           </div>
@@ -900,7 +925,7 @@ const CustomerDetails = () => {
             <div className="px-6 py-4 border-b border-gray-200">
               <div className="flex justify-between items-center">
                 <h2 className="text-xl font-semibold text-gray-900">
-                  {balanceFormData.type === 'payment' ? 'Bakiye Ekle' : 'Bakiye Çıkar'}
+                  Bakiye İşlemi
                 </h2>
                 <button
                   onClick={() => setShowBalanceModal(false)}
@@ -913,23 +938,11 @@ const CustomerDetails = () => {
             <form onSubmit={handleBalanceSubmit} className="p-6 space-y-4">
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1">İşlem Türü</label>
-                <select
+                <input
+                  type="text"
                   value={balanceFormData.type}
                   onChange={(e) => setBalanceFormData(prev => ({ ...prev, type: e.target.value }))}
-                  className="w-full px-3 py-2 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-                >
-                  <option value="payment">Ödeme Al</option>
-                  <option value="debt">Satış</option>
-                </select>
-              </div>
-              
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Tarih</label>
-                <input
-                  type="date"
-                  value={balanceFormData.date}
-                  onChange={(e) => setBalanceFormData(prev => ({ ...prev, date: e.target.value }))}
-                  max={new Date().toISOString().split('T')[0]}
+                  placeholder="İşlem türünü yazın (örn: Ödeme Al, Satış)"
                   className="w-full px-3 py-2 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
                 />
               </div>
@@ -959,28 +972,6 @@ const CustomerDetails = () => {
                 </p>
               </div>
               
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Açıklama</label>
-                <input
-                  type="text"
-                  value={balanceFormData.description}
-                  onChange={(e) => setBalanceFormData(prev => ({ ...prev, description: e.target.value }))}
-                  placeholder={balanceFormData.type === 'payment' ? 'Ödeme açıklaması' : 'Satış açıklaması'}
-                  className="w-full px-3 py-2 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-                />
-              </div>
-              
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Notlar</label>
-                <textarea
-                  value={balanceFormData.notes}
-                  onChange={(e) => setBalanceFormData(prev => ({ ...prev, notes: e.target.value }))}
-                  rows="2"
-                  className="w-full px-3 py-2 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent resize-none"
-                  placeholder="İşlem hakkında notlar (opsiyonel)"
-                />
-              </div>
-              
               <div className="flex justify-end gap-3">
                 <button
                   type="button"
@@ -993,7 +984,7 @@ const CustomerDetails = () => {
                   type="submit"
                   className="px-6 py-2.5 bg-blue-600 text-white rounded-lg hover:bg-blue-700 font-medium transition-colors"
                 >
-                  {balanceFormData.type === 'payment' ? 'Ödeme Al' : 'Satış'}
+                  İşlemi Kaydet
                 </button>
               </div>
             </form>

@@ -722,11 +722,13 @@ export const customersAPI = {
   },
 
   getProductOperations: async (customerId, params = {}) => {
-    console.log('getProductOperations called for customer:', customerId);
     
     let query = supabase
       .from('product_operations')
-      .select('*')
+      .select(`
+        *,
+        details:product_operation_details(*)
+      `)
       .eq('customer_id', customerId)
       .order('created_at', { ascending: false });
 
@@ -741,7 +743,6 @@ export const customersAPI = {
       throw error;
     }
     
-    console.log('Fetched product operations:', data);
     
     // Convert snake_case to camelCase for frontend
     const operations = data.map(operation => ({

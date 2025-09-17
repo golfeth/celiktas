@@ -166,11 +166,8 @@ const Customers = () => {
 
   const getTodayDateOnly = () => new Date().toISOString().split('T')[0];
   const [balanceFormData, setBalanceFormData] = useState({
-    type: 'payment',
-    amount: '',
-    description: '',
-    date: getTodayDateOnly(),
-    notes: ''
+    type: '',
+    amount: ''
   });
   const [amountInput, setAmountInput] = useState('');
 
@@ -422,21 +419,26 @@ const Customers = () => {
   const handleBalanceSubmit = async (e) => {
     e.preventDefault();
     
-    if (!balanceFormData.amount || !balanceFormData.description) {
-      console.error('Amount and description fields are required');
+    if (!balanceFormData.amount || !balanceFormData.type) {
+      console.error('Amount and type fields are required');
       return;
     }
 
     try {
-      await customersAPI.addBalanceTransaction(selectedCustomer.id, balanceFormData);
-      console.log(`Balance ${balanceFormData.type === 'payment' ? 'added' : 'subtracted'}`);
+      // Auto-generate current date and time
+      const transactionData = {
+        ...balanceFormData,
+        date: getTodayDateOnly(),
+        description: balanceFormData.type, // Use operation type as description
+        notes: ''
+      };
+      
+      await customersAPI.addBalanceTransaction(selectedCustomer.id, transactionData);
+      console.log(`Balance transaction added: ${balanceFormData.type}`);
       setShowBalanceModal(false);
       setBalanceFormData({
-        type: 'payment',
-        amount: '',
-        description: '',
-        date: getTodayDateOnly(),
-        notes: ''
+        type: '',
+        amount: ''
       });
       setAmountInput('');
       fetchCustomers();
@@ -1277,24 +1279,12 @@ const Customers = () => {
             <form onSubmit={handleBalanceSubmit} className="p-6 space-y-4">
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1">İşlem Türü</label>
-                <select
+                <input
+                  type="text"
                   name="type"
                   value={balanceFormData.type}
                   onChange={handleBalanceInputChange}
-                  className="w-full px-3 py-2 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-                >
-                  <option value="debt">Satış</option>
-                  <option value="payment">Ödeme Al</option>
-                </select>
-              </div>
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Tarih</label>
-                <input
-                  type="date"
-                  name="date"
-                  value={balanceFormData.date}
-                  onChange={handleBalanceInputChange}
-                  max={getTodayDateOnly()}
+                  placeholder="İşlem türünü yazın (örn: Ödeme Al, Satış)"
                   className="w-full px-3 py-2 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
                 />
               </div>
@@ -1321,39 +1311,14 @@ const Customers = () => {
                   {formatNumberForDisplay(selectedCustomer?.balance) || '0,00'} ₺
                 </p>
               </div>
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Açıklama</label>
-                <input
-                  type="text"
-                  name="description"
-                  value={balanceFormData.description}
-                  onChange={handleBalanceInputChange}
-                  placeholder={balanceFormData.type === 'payment' ? 'Ödeme açıklaması' : 'Satış açıklaması'}
-                  className="w-full px-3 py-2 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-                />
-              </div>
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Notlar</label>
-                <textarea
-                  name="notes"
-                  value={balanceFormData.notes}
-                  onChange={handleBalanceInputChange}
-                  rows="2"
-                  className="w-full px-3 py-2 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent resize-none"
-                  placeholder="İşlem hakkında notlar (opsiyonel)"
-                />
-              </div>
               <div className="flex justify-end gap-3">
                 <button
                   type="button"
                   onClick={() => {
                     setShowBalanceModal(false);
                     setBalanceFormData({
-                      type: 'payment',
-                      amount: '',
-                      description: '',
-                      date: getTodayDateOnly(),
-                      notes: ''
+                      type: '',
+                      amount: ''
                     });
                   }}
                   className="px-6 py-2.5 text-gray-700 bg-gray-100 rounded-lg hover:bg-gray-200 font-medium transition-colors"
@@ -1364,7 +1329,7 @@ const Customers = () => {
                   type="submit"
                   className="px-6 py-2.5 bg-blue-600 text-white rounded-lg hover:bg-blue-700 font-medium transition-colors"
                 >
-                  {balanceFormData.type === 'payment' ? 'Ödeme Al' : 'Satış'}
+                  İşlemi Kaydet
                 </button>
               </div>
             </form>
