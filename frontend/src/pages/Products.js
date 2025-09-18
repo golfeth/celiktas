@@ -26,7 +26,7 @@ const Products = () => {
     canDeleteProduct,
     canEditProductPrices
   } = useAuth();
-  const { showSuccess, showError, showWarning } = useNotification();
+  const { showSuccess, showError } = useNotification();
   const navigate = useNavigate();
   const [products, setProducts] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -95,7 +95,7 @@ const Products = () => {
       setLoading(true);
       const params = {
         page: currentPage,
-        limit: 10,
+        limit: 50,
         search: debouncedSearchTerm,
         lowStock: showLowStock,
         sortField: sortField,
@@ -284,23 +284,6 @@ const Products = () => {
 
   return (
     <div className="h-screen bg-gray-50 flex flex-col overflow-hidden">
-      {/* Action Buttons */}
-      <div className="px-4 sm:px-6 py-3 border-b border-gray-200 bg-white">
-        <div className="flex flex-col sm:flex-row sm:justify-end sm:items-center gap-3">
-          <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 sm:gap-3 w-full sm:w-auto">
-            {canCreateProduct() && (
-              <button
-                onClick={() => setShowAddModal(true)}
-                className="inline-flex items-center px-4 py-2 border border-transparent text-sm font-medium rounded-lg shadow-sm text-white bg-blue-600 hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 transition-colors"
-              >
-                <Plus className="w-4 h-4 mr-2" />
-                Yeni Ürün
-              </button>
-            )}
-          </div>
-        </div>
-      </div>
-
       {/* Main Content Area */}
       <div className="flex-1 flex flex-col min-h-0">
         {/* Stats Cards */}
@@ -354,10 +337,11 @@ const Products = () => {
           </div>
         </div>
 
-        {/* Search and Filters */}
+        {/* Search and Filters with New Product Button */}
         <div className="px-4 sm:px-6 py-3 bg-white border-b border-gray-200">
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-            <div className="md:col-span-2 relative">
+          <div className="flex flex-col sm:flex-row gap-3 items-start sm:items-center">
+            {/* Search Input */}
+            <div className="flex-1 relative">
               <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 w-4 h-4" />
               <input
                 type="text"
@@ -368,7 +352,8 @@ const Products = () => {
               />
             </div>
 
-            <div className="flex items-center space-x-3">
+            {/* Filter and Button Row */}
+            <div className="flex items-center gap-3 w-full sm:w-auto">
               <label className="flex items-center">
                 <input
                   type="checkbox"
@@ -378,6 +363,16 @@ const Products = () => {
                 />
                 <span className="ml-2 text-sm text-gray-700 whitespace-nowrap">Stok Dışı</span>
               </label>
+
+              {canCreateProduct() && (
+                <button
+                  onClick={() => setShowAddModal(true)}
+                  className="inline-flex items-center px-4 py-2 border border-transparent text-sm font-medium rounded-lg shadow-sm text-white bg-blue-600 hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 transition-colors"
+                >
+                  <Plus className="w-4 h-4 mr-2" />
+                  Yeni Ürün
+                </button>
+              )}
             </div>
           </div>
         </div>

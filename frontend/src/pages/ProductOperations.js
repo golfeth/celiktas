@@ -9,8 +9,7 @@ import {
   Wrench,
   Clock,
   CheckCircle,
-  AlertCircle,
-  Package
+  AlertCircle
 } from 'lucide-react';
 import { customersAPI } from '../utils/api';
 import { useNotification } from '../contexts/NotificationContext';

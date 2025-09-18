@@ -8,10 +8,8 @@ import {
   ShoppingCart,
   TrendingUp,
   Calendar,
-  Clock,
   Edit,
-  Trash2,
-  AlertTriangle
+  Trash2
 } from 'lucide-react';
 import { productsAPI, salesAPI } from '../utils/api';
 import { useAuth } from '../contexts/AuthContext';
@@ -69,7 +67,7 @@ const ProductDetail = () => {
   }, [productId]);
 
   // Fetch product details
-  const fetchProduct = async () => {
+  const fetchProduct = useCallback(async () => {
     try {
       setLoading(true);
       const response = await productsAPI.getProduct(productId);
@@ -86,11 +84,11 @@ const ProductDetail = () => {
     } finally {
       setLoading(false);
     }
-  };
+  }, [productId, showError]);
 
 
   // Fetch sales history for this product
-  const fetchSalesHistory = async () => {
+  const fetchSalesHistory = useCallback(async () => {
     try {
       setSalesLoading(true);
       
@@ -123,7 +121,7 @@ const ProductDetail = () => {
     } finally {
       setSalesLoading(false);
     }
-  };
+  }, [startDate, endDate, productId, showError]);
 
   // Handle filter change without page refresh
   const handleFilterChange = (newFilter) => {
@@ -157,6 +155,13 @@ const ProductDetail = () => {
         monthEnd.setMonth(monthEnd.getMonth() + 1, 0);
         monthEnd.setHours(23, 59, 59, 999);
         newEndDate = monthEnd;
+        break;
+      default:
+        // Default to daily
+        newStartDate = new Date(today);
+        newStartDate.setHours(0, 0, 0, 0);
+        newEndDate = new Date(today);
+        newEndDate.setHours(23, 59, 59, 999);
         break;
     }
     
@@ -362,7 +367,7 @@ const ProductDetail = () => {
     if (productId) {
       fetchProduct();
     }
-  }, [productId]);
+  }, [productId, fetchProduct]);
 
   // Initialize state from URL parameters
   useEffect(() => {
@@ -388,7 +393,7 @@ const ProductDetail = () => {
     if (productId) {
       fetchSalesHistory();
     }
-  }, [productId, salesFilter, startDate, endDate]);
+  }, [productId, salesFilter, startDate, endDate, fetchSalesHistory]);
 
   if (loading) {
     return (

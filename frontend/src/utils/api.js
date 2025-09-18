@@ -161,23 +161,6 @@ export const productsAPI = {
     return { data };
   },
 
-  // Get single product
-  getProduct: async (productId) => {
-    try {
-      const { data, error } = await supabase
-        .from('products')
-        .select('*')
-        .eq('id', productId)
-        .eq('is_active', true)
-        .single();
-
-      if (error) throw error;
-      return { data };
-    } catch (error) {
-      console.error('Get product error:', error);
-      throw error;
-    }
-  },
 
   getFilterOptions: async () => {
     // Get unique brands from products

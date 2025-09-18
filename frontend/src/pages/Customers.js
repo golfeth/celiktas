@@ -178,7 +178,7 @@ const Customers = () => {
       setLoading(true);
       const params = {
         page: currentPage,
-        limit: 13,
+        limit: 50,
         search: searchTerm,
         sortBy: sortBy,
         sortOrder: sortOrder
@@ -579,12 +579,13 @@ const Customers = () => {
 
   return (
     <div className="h-screen bg-gray-50 flex flex-col overflow-hidden">
-      {/* Action Buttons */}
-      <div className="px-4 sm:px-6 py-3 border-b border-gray-200 bg-white">
-        <div className="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-3">
-          {/* Search Bar */}
-          <div className="flex justify-center sm:justify-start">
-            <div className="relative w-80">
+      {/* Main Content Area */}
+      <div className="flex-1 flex flex-col min-h-0">
+        {/* Search and Filters with Action Buttons */}
+        <div className="px-4 sm:px-6 py-3 bg-white border-b border-gray-200">
+          <div className="flex flex-col sm:flex-row gap-3 items-start sm:items-center">
+            {/* Search Input */}
+            <div className="flex-1 relative">
               <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 w-4 h-4" />
               <input
                 type="text"
@@ -594,60 +595,56 @@ const Customers = () => {
                 onChange={(e) => setSearchInput(e.target.value)}
               />
             </div>
-          </div>
-          
-          {/* Action Buttons */}
-          <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 sm:gap-3 w-full sm:w-auto">
-            <button
-              onClick={() => { fetchCustomers(); }}
-              className="inline-flex items-center px-3 py-2 border border-gray-300 rounded-md shadow-sm text-sm font-medium text-gray-700 bg-white hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 transition-colors"
-              title="Müşteri Listesini Yenile"
-            >
-              <RefreshCw className="w-4 h-4 mr-2" />
-              Yenile
-            </button>
-            <button
-              onClick={() => setShowDeletedCustomers(!showDeletedCustomers)}
-              className={`inline-flex items-center px-3 py-2 border rounded-md shadow-sm text-sm font-medium transition-colors focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 ${
-                showDeletedCustomers
-                  ? 'border-red-300 text-red-700 bg-red-50 hover:bg-red-100 focus:ring-red-500'
-                  : 'border-gray-300 text-gray-700 bg-white hover:bg-gray-50 focus:ring-blue-500'
-              }`}
-            >
-              {showDeletedCustomers ? 'Aktif Müşteriler' : 'Silinen Müşteriler'}
-            </button>
-            {canCreateCustomer() && (
+
+            {/* Action Buttons Row */}
+            <div className="flex items-center gap-3 w-full sm:w-auto">
               <button
-                onClick={() => {
-                  setShowAddModal(true);
-                  setFormData({
-                    firstName: '',
-                    lastName: '',
-                    phone: '',
-                    tcNumber: '',
-                    address: '',
-                    city: '',
-                    district: '',
-                    postalCode: '',
-                    preferredColors: [],
-                    preferredBrands: [],
-                    smsPermission: true,
-                    emailPermission: true,
-                    notes: ''
-                  });
-                }}
-                className="inline-flex items-center px-4 py-2 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-blue-600 hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 transition-colors"
+                onClick={() => { fetchCustomers(); }}
+                className="inline-flex items-center px-3 py-2 border border-gray-300 rounded-md shadow-sm text-sm font-medium text-gray-700 bg-white hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 transition-colors"
+                title="Müşteri Listesini Yenile"
               >
-                <Plus className="w-4 h-4 mr-2" />
-                Yeni Müşteri
+                <RefreshCw className="w-4 h-4 mr-2" />
+                Yenile
               </button>
-            )}
+              <button
+                onClick={() => setShowDeletedCustomers(!showDeletedCustomers)}
+                className={`inline-flex items-center px-3 py-2 border rounded-md shadow-sm text-sm font-medium transition-colors focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 ${
+                  showDeletedCustomers
+                    ? 'border-red-300 text-red-700 bg-red-50 hover:bg-red-100 focus:ring-red-500'
+                    : 'border-gray-300 text-gray-700 bg-white hover:bg-gray-50 focus:ring-blue-500'
+                }`}
+              >
+                {showDeletedCustomers ? 'Aktif Müşteriler' : 'Silinen Müşteriler'}
+              </button>
+              {canCreateCustomer() && (
+                <button
+                  onClick={() => {
+                    setShowAddModal(true);
+                    setFormData({
+                      firstName: '',
+                      lastName: '',
+                      phone: '',
+                      tcNumber: '',
+                      address: '',
+                      city: '',
+                      district: '',
+                      postalCode: '',
+                      preferredColors: [],
+                      preferredBrands: [],
+                      smsPermission: true,
+                      emailPermission: true,
+                      notes: ''
+                    });
+                  }}
+                  className="inline-flex items-center px-4 py-2 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-blue-600 hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 transition-colors"
+                >
+                  <Plus className="w-4 h-4 mr-2" />
+                  Yeni Müşteri
+                </button>
+              )}
+            </div>
           </div>
         </div>
-      </div>
-
-      {/* Main Content Area */}
-      <div className="flex-1 flex flex-col min-h-0">
         {/* Customers Table */}
         <div className="flex-1 bg-white laptop-optimized-table">
           {loading ? (

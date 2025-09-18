@@ -1,6 +1,5 @@
 import React, { useState, useEffect } from 'react';
 import { useAuth } from '../contexts/AuthContext';
-import { userRolesAPI } from '../utils/api';
 
 const Settings = () => {
   const { user, isAdmin } = useAuth();
@@ -8,7 +7,6 @@ const Settings = () => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [showAddUserModal, setShowAddUserModal] = useState(false);
-  const [editingUser, setEditingUser] = useState(null);
   const [newUser, setNewUser] = useState({
     email: '',
     password: '',
