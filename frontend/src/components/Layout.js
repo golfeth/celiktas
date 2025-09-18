@@ -43,7 +43,7 @@ const Layout = ({ children, pageTitle }) => {
       <div className="fixed inset-y-0 left-0 flex w-64 flex-col">
         <div className="flex flex-col flex-grow bg-white border-r border-gray-200">
           <div className="flex h-16 items-center px-4">
-            <h1 className="text-2xl font-bold text-gray-900 tracking-wider">POS</h1>
+            <h1 className="text-2xl font-bold text-gray-900 tracking-wider">ÇELİKTAŞ</h1>
           </div>
           <nav className="flex-1 flex flex-col justify-between px-3 py-4">
             <div>
