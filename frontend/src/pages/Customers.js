@@ -171,6 +171,7 @@ const Customers = () => {
   });
   const [amountInput, setAmountInput] = useState('');
 
+
   // Fetch customers
   const fetchCustomers = React.useCallback(async () => {
     try {
@@ -906,7 +907,7 @@ const Customers = () => {
                         {/* Oluşturan */}
                         <td className="px-3 py-2 whitespace-nowrap">
                           <div className="text-xs text-gray-600">
-                            {customer.createdByUser ? customer.createdByUser.fullName || customer.createdByUser.username : 'Sistem'}
+                            Sistem
                           </div>
                           <div className="text-xs text-gray-400">
                             {new Date(customer.createdAt).toLocaleDateString('tr-TR')}
