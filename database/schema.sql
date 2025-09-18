@@ -71,30 +71,33 @@ CREATE TABLE IF NOT EXISTS customers (
     updated_by UUID REFERENCES auth.users(id)
 );
 
--- Sales Table (for future use)
+-- Sales Table (updated for single product sales without customer references)
 CREATE TABLE IF NOT EXISTS sales (
     id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
-    sale_number VARCHAR(50) UNIQUE NOT NULL,
-    customer_id UUID REFERENCES customers(id),
-    total_amount DECIMAL(10,2) NOT NULL,
-    discount_amount DECIMAL(10,2) DEFAULT 0,
-    tax_amount DECIMAL(10,2) DEFAULT 0,
-    payment_method VARCHAR(50),
-    status VARCHAR(20) DEFAULT 'completed',
-    notes TEXT,
-    created_at TIMESTAMPTZ DEFAULT NOW(),
-    created_by UUID REFERENCES auth.users(id)
-);
-
--- Sale Items Table (for future use)
-CREATE TABLE IF NOT EXISTS sale_items (
-    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
-    sale_id UUID REFERENCES sales(id) ON DELETE CASCADE,
-    product_id UUID REFERENCES products(id),
+    product_id UUID REFERENCES products(id) NOT NULL,
     quantity INTEGER NOT NULL,
     unit_price DECIMAL(10,2) NOT NULL,
-    discount_amount DECIMAL(10,2) DEFAULT 0,
     total_price DECIMAL(10,2) NOT NULL,
+    user_id UUID REFERENCES auth.users(id) NOT NULL,
+    sale_date TIMESTAMPTZ DEFAULT NOW(),
+    notes TEXT,
+    created_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+-- Drop old sales table if it exists with different structure
+DROP TABLE IF EXISTS sale_items CASCADE;
+DROP TABLE IF EXISTS sales CASCADE;
+
+-- Recreate sales table with new structure (no customer references)
+CREATE TABLE sales (
+    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    product_id UUID REFERENCES products(id) NOT NULL,
+    quantity INTEGER NOT NULL,
+    unit_price DECIMAL(10,2) NOT NULL,
+    total_price DECIMAL(10,2) NOT NULL,
+    user_id UUID REFERENCES auth.users(id) NOT NULL,
+    sale_date TIMESTAMPTZ DEFAULT NOW(),
+    notes TEXT,
     created_at TIMESTAMPTZ DEFAULT NOW()
 );
 
@@ -105,6 +108,12 @@ CREATE INDEX IF NOT EXISTS idx_products_is_active ON products(is_active);
 
 CREATE INDEX IF NOT EXISTS idx_customers_name ON customers(first_name, last_name);
 CREATE INDEX IF NOT EXISTS idx_customers_is_active ON customers(is_active);
+
+-- Sales table indexes
+CREATE INDEX IF NOT EXISTS idx_sales_product_id ON sales(product_id);
+CREATE INDEX IF NOT EXISTS idx_sales_user_id ON sales(user_id);
+CREATE INDEX IF NOT EXISTS idx_sales_sale_date ON sales(sale_date);
+CREATE INDEX IF NOT EXISTS idx_sales_created_at ON sales(created_at);
 
 -- Create updated_at trigger function
 CREATE OR REPLACE FUNCTION update_updated_at_column()
@@ -119,7 +128,6 @@ $$ language 'plpgsql';
 ALTER TABLE products ENABLE ROW LEVEL SECURITY;
 ALTER TABLE customers ENABLE ROW LEVEL SECURITY;
 ALTER TABLE sales ENABLE ROW LEVEL SECURITY;
-ALTER TABLE sale_items ENABLE ROW LEVEL SECURITY;
 
 -- Policies for authenticated users
 DO $$ 
@@ -146,14 +154,6 @@ BEGIN
     
     IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE tablename = 'sales' AND policyname = 'Enable all access for authenticated users') THEN
         CREATE POLICY "Enable all access for authenticated users" ON sales FOR ALL USING (auth.role() = 'authenticated');
-    END IF;
-    
-    IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE tablename = 'sale_items' AND policyname = 'Enable read access for authenticated users') THEN
-        CREATE POLICY "Enable read access for authenticated users" ON sale_items FOR SELECT USING (auth.role() = 'authenticated');
-    END IF;
-    
-    IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE tablename = 'sale_items' AND policyname = 'Enable all access for authenticated users') THEN
-        CREATE POLICY "Enable all access for authenticated users" ON sale_items FOR ALL USING (auth.role() = 'authenticated');
     END IF;
 END $$;
 

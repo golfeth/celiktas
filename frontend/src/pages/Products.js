@@ -5,11 +5,13 @@ import {
   Search, 
   Edit, 
   Trash2, 
-  AlertTriangle
+  AlertTriangle,
+  Eye
 } from 'lucide-react';
 import { productsAPI } from '../utils/api';
 import { useAuth } from '../contexts/AuthContext';
 import { useNotification } from '../contexts/NotificationContext';
+import { useNavigate } from 'react-router-dom';
 
 // Not: Kategori kodları artık backend'de yönetiliyor
 
@@ -25,6 +27,7 @@ const Products = () => {
     canEditProductPrices
   } = useAuth();
   const { showSuccess, showError, showWarning } = useNotification();
+  const navigate = useNavigate();
   const [products, setProducts] = useState([]);
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState('');
@@ -257,6 +260,7 @@ const Products = () => {
 
 
 
+
   // Calculate stats
   const calculateStats = () => {
     const totalProducts = products.length;
@@ -378,6 +382,7 @@ const Products = () => {
           </div>
         </div>
 
+
         {/* Products Table */}
         <div className="flex-1 bg-white laptop-optimized-table">
           {loading ? (
@@ -462,6 +467,7 @@ const Products = () => {
                     <tr
                       key={product.id}
                       className="hover:bg-gray-50 cursor-pointer transition-colors border-b border-gray-100 laptop-table-row"
+                      onDoubleClick={() => navigate(`/products/${product.id}`)}
                     >
                       {/* Ürün Adı */}
                       <td className="px-3 py-2 whitespace-nowrap">
@@ -521,6 +527,16 @@ const Products = () => {
                       {/* İşlemler */}
                       <td className="px-3 py-2 whitespace-nowrap text-center">
                         <div className="flex items-center justify-center space-x-1">
+                          <button
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              navigate(`/products/${product.id}`);
+                            }}
+                            className="inline-flex items-center p-1 border border-transparent text-xs font-medium rounded text-blue-700 bg-blue-100 hover:bg-blue-200 focus:outline-none focus:ring-1 focus:ring-blue-500 transition-colors"
+                            title="Detay"
+                          >
+                            <Eye className="w-3 h-3" />
+                          </button>
                           {canUpdateProduct() && (
                             <button
                               onClick={(e) => {
@@ -783,6 +799,7 @@ const Products = () => {
           </div>
         </div>
       )}
+
 
 
     </div>

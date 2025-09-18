@@ -161,6 +161,24 @@ export const productsAPI = {
     return { data };
   },
 
+  // Get single product
+  getProduct: async (productId) => {
+    try {
+      const { data, error } = await supabase
+        .from('products')
+        .select('*')
+        .eq('id', productId)
+        .eq('is_active', true)
+        .single();
+
+      if (error) throw error;
+      return { data };
+    } catch (error) {
+      console.error('Get product error:', error);
+      throw error;
+    }
+  },
+
   getFilterOptions: async () => {
     // Get unique brands from products
     const { data, error } = await supabase
@@ -1086,6 +1104,186 @@ export const healthAPI = {
       throw new Error(`Health check failed: ${error.message}`);
     }
   },
+};
+
+// Sales API - Using Supabase directly
+export const salesAPI = {
+  // Create a new sale
+  createSale: async (saleData, userId) => {
+    try {
+      const { data, error } = await supabase
+        .from('sales')
+        .insert([{
+          product_id: saleData.productId,
+          quantity: saleData.quantity,
+          unit_price: saleData.unitPrice,
+          total_price: saleData.totalPrice,
+          user_id: userId,
+          sale_date: new Date().toISOString(),
+          notes: saleData.notes || null
+        }])
+        .select()
+        .single();
+
+      if (error) throw error;
+
+      // Update product stock
+      const { error: stockError } = await supabase
+        .from('products')
+        .update({ 
+          stock: saleData.newStock 
+        })
+        .eq('id', saleData.productId);
+
+      if (stockError) throw stockError;
+
+      return { data };
+    } catch (error) {
+      console.error('Create sale error:', error);
+      throw error;
+    }
+  },
+
+  // Get sales history with filters
+  getSalesHistory: async (params = {}) => {
+    try {
+      let query = supabase
+        .from('sales')
+        .select(`
+          *,
+          products (
+            id,
+            name,
+            product_code,
+            brand
+          )
+        `)
+        .order('sale_date', { ascending: false });
+
+      // Apply filters
+      if (params.startDate) {
+        query = query.gte('sale_date', params.startDate);
+      }
+      if (params.endDate) {
+        query = query.lte('sale_date', params.endDate);
+      }
+      if (params.productId) {
+        query = query.eq('product_id', params.productId);
+      }
+      if (params.customerId) {
+        query = query.eq('customer_id', params.customerId);
+      }
+
+      // Pagination
+      if (params.page && params.limit) {
+        const from = (params.page - 1) * params.limit;
+        const to = from + params.limit - 1;
+        query = query.range(from, to);
+      }
+
+      const { data, error, count } = await query;
+
+      if (error) throw error;
+
+      return { 
+        data: { 
+          sales: data || [],
+          pagination: {
+            total: count || 0,
+            page: params.page || 1,
+            limit: params.limit || 10,
+            totalPages: Math.ceil((count || 0) / (params.limit || 10))
+          }
+        }
+      };
+    } catch (error) {
+      console.error('Get sales history error:', error);
+      throw error;
+    }
+  },
+
+  // Get sales statistics
+  getSalesStats: async (params = {}) => {
+    try {
+      let query = supabase
+        .from('sales')
+        .select('quantity, unit_price, total_price, sale_date');
+
+      // Apply date filters
+      if (params.startDate) {
+        query = query.gte('sale_date', params.startDate);
+      }
+      if (params.endDate) {
+        query = query.lte('sale_date', params.endDate);
+      }
+
+      const { data, error } = await query;
+
+      if (error) throw error;
+
+      // Calculate statistics
+      const totalSales = data?.length || 0;
+      const totalQuantity = data?.reduce((sum, sale) => sum + (sale.quantity || 0), 0) || 0;
+      const totalRevenue = data?.reduce((sum, sale) => sum + (parseFloat(sale.total_price) || 0), 0) || 0;
+      const averageSaleValue = totalSales > 0 ? totalRevenue / totalSales : 0;
+
+      return {
+        data: {
+          totalSales,
+          totalQuantity,
+          totalRevenue,
+          averageSaleValue
+        }
+      };
+    } catch (error) {
+      console.error('Get sales stats error:', error);
+      throw error;
+    }
+  },
+
+  // Get daily sales
+  getDailySales: async (date) => {
+    const startDate = new Date(date);
+    startDate.setHours(0, 0, 0, 0);
+    const endDate = new Date(date);
+    endDate.setHours(23, 59, 59, 999);
+
+    return salesAPI.getSalesHistory({
+      startDate: startDate.toISOString(),
+      endDate: endDate.toISOString()
+    });
+  },
+
+  // Get weekly sales - 1 week back from selected date
+  getWeeklySales: async (endDate) => {
+    const end = new Date(endDate);
+    end.setHours(23, 59, 59, 999);
+    const start = new Date(end);
+    start.setDate(start.getDate() - 6); // 1 week back
+    start.setHours(0, 0, 0, 0);
+
+    return salesAPI.getSalesHistory({
+      startDate: start.toISOString(),
+      endDate: end.toISOString()
+    });
+  },
+
+  // Get monthly sales - entire month of selected date
+  getMonthlySales: async (date) => {
+    const selectedDate = new Date(date);
+    const year = selectedDate.getFullYear();
+    const month = selectedDate.getMonth();
+    
+    const startDate = new Date(year, month, 1);
+    startDate.setHours(0, 0, 0, 0);
+    const endDate = new Date(year, month + 1, 0);
+    endDate.setHours(23, 59, 59, 999);
+
+    return salesAPI.getSalesHistory({
+      startDate: startDate.toISOString(),
+      endDate: endDate.toISOString()
+    });
+  }
 };
 
 const apiUtils = { supabase };

@@ -6,6 +6,7 @@ import Layout from './components/Layout';
 import Login from './pages/Login';
 import Dashboard from './pages/Dashboard';
 import Products from './pages/Products';
+import ProductDetail from './pages/ProductDetail';
 import Customers from './pages/Customers';
 import CustomerDetails from './pages/CustomerDetails';
 import ProductOperations from './pages/ProductOperations';
@@ -117,6 +118,15 @@ const AppRoutes = () => {
             <Layout pageTitle="Ürün Yönetimi">
               <Products />
             </Layout>
+          </PermissionRoute>
+        }
+      />
+
+      <Route
+        path="/products/:productId"
+        element={
+          <PermissionRoute permission="products">
+            <ProductDetail />
           </PermissionRoute>
         }
       />
