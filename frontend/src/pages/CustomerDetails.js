@@ -365,12 +365,12 @@ const CustomerDetails = () => {
           </div>
           <div className="flex items-center space-x-3">
             <div className="text-right">
-              <p className="text-sm text-gray-500">Mevcut Bakiye</p>
+              <p className="text-sm text-gray-500">Ödeme</p>
               <p className={`text-xl font-bold ${
                 customer.balance > 0 ? 'text-red-600' : 
                 customer.balance < 0 ? 'text-green-600' : 'text-gray-600'
               }`}>
-                {formatNumberForDisplay(customer.balance)} ₺
+                {formatNumberForDisplay(Math.abs(customer.balance))} ₺
               </p>
             </div>
           </div>
@@ -427,12 +427,12 @@ const CustomerDetails = () => {
                 </div>
                 <div className="text-right">
                   <div className="bg-gray-50 rounded-lg p-4">
-                    <p className="text-sm text-gray-600 mb-1">Mevcut Bakiye</p>
+                    <p className="text-sm text-gray-600 mb-1">Ödeme</p>
                     <p className={`text-3xl font-bold ${
                       customer.balance > 0 ? 'text-red-600' : 
                       customer.balance < 0 ? 'text-green-600' : 'text-gray-900'
                     }`}>
-                      {formatNumberForDisplay(customer.balance)} ₺
+                      {formatNumberForDisplay(Math.abs(customer.balance))} ₺
                     </p>
                   </div>
                 </div>
@@ -730,10 +730,8 @@ const CustomerDetails = () => {
                         </div>
                         <div className="flex items-center space-x-3">
                           <div className="text-right">
-                            <p className={`font-bold ${
-                              transaction.type === 'payment' ? 'text-green-600' : 'text-red-600'
-                            }`}>
-                              {transaction.type === 'payment' ? '+' : '-'}{formatNumberForDisplay(transaction.amount)} ₺
+                            <p className="font-bold text-green-600">
+                              +{formatNumberForDisplay(Math.abs(transaction.amount))} ₺
                             </p>
                           </div>
                           <button
@@ -775,12 +773,12 @@ const CustomerDetails = () => {
                     <Banknote className="h-6 w-6 text-green-600" />
                   </div>
                   <div className="ml-4">
-                    <p className="text-sm font-medium text-gray-500">Mevcut Tutar</p>
+                    <p className="text-sm font-medium text-gray-500">Ödeme</p>
                     <p className={`text-2xl font-bold ${
                       customer.balance > 0 ? 'text-red-600' : 
                       customer.balance < 0 ? 'text-green-600' : 'text-gray-600'
                     }`}>
-                      {formatNumberForDisplay(customer.balance)} ₺
+                      {formatNumberForDisplay(Math.abs(customer.balance))} ₺
                     </p>
                   </div>
                 </div>
@@ -822,17 +820,9 @@ const CustomerDetails = () => {
               <h3 className="text-lg font-semibold text-gray-900 mb-6">Son İşlemler</h3>
               <div className="space-y-4">
                 {(() => {
-                  // Debug: Check productOperations
-                  console.log('=== PRODUCT OPERATIONS DEBUG ===');
-                  console.log('productOperations:', productOperations);
-                  console.log('productOperations length:', productOperations.length);
-                  
                   // Get product operation details (only operations, not product additions)
-                  const productOperationDetails = productOperations.flatMap(op => {
-                    console.log('Processing operation:', op);
-                    console.log('Operation details:', op.details);
-                    
-                    return op.details ? op.details.map(detail => ({
+                  const productOperationDetails = productOperations.flatMap(op => 
+                    op.details ? op.details.map(detail => ({
                       ...detail,
                       productInfo: {
                         brand: op.brand,
@@ -841,11 +831,8 @@ const CustomerDetails = () => {
                       },
                       type: 'product_operation',
                       sortDate: detail.created_at || detail.updated_at || op.created_at
-                    })) : [];
-                  });
-                  
-                  console.log('productOperationDetails:', productOperationDetails);
-                  console.log('=== END DEBUG ===');
+                    })) : []
+                  );
 
                   // Get balance transactions
                   const balanceTransactionsFormatted = balanceTransactions.map(transaction => ({
@@ -884,7 +871,7 @@ const CustomerDetails = () => {
                         </p>
                         <p className="text-sm text-gray-500">
                           {item.type === 'product_operation' 
-                            ? item.operation_description || 'Ürün İşlemi'
+                            ? item.operationType || 'Ürün İşlemi'
                             : item.operationType || 'Bakiye İşlemi'
                           }
                         </p>
@@ -937,12 +924,12 @@ const CustomerDetails = () => {
             </div>
             <form onSubmit={handleBalanceSubmit} className="p-6 space-y-4">
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">İşlem Türü</label>
+                <label className="block text-sm font-medium text-gray-700 mb-1">Yapılan İşlem</label>
                 <input
                   type="text"
                   value={balanceFormData.type}
                   onChange={(e) => setBalanceFormData(prev => ({ ...prev, type: e.target.value }))}
-                  placeholder="İşlem türünü yazın (örn: Ödeme Al, Satış)"
+                  placeholder="Yapılan işlemi yazın (örn: Tamir, Bakım, Satış)"
                   className="w-full px-3 py-2 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
                 />
               </div>
@@ -963,12 +950,12 @@ const CustomerDetails = () => {
               </div>
               
               <div className="p-4 bg-gray-50 rounded-lg border border-gray-200">
-                <p className="text-sm text-gray-600">Güncel Bakiye:</p>
+                <p className="text-sm text-gray-600">Geçmiş Ödeme:</p>
                 <p className={`text-lg font-bold ${
                   customer.balance > 0 ? 'text-red-600' : 
                   customer.balance < 0 ? 'text-green-600' : 'text-gray-600'
                 }`}>
-                  {formatNumberForDisplay(customer.balance)} ₺
+                  {formatNumberForDisplay(Math.abs(customer.balance))} ₺
                 </p>
               </div>
               

@@ -682,7 +682,7 @@ const Customers = () => {
                         Şehir
                       </th>
                       <th className="px-3 py-2 text-right text-xs font-semibold text-red-700 uppercase tracking-wider">
-                        Bakiye
+                        Ödeme
                       </th>
                       <th className="px-3 py-2 text-left text-xs font-semibold text-red-700 uppercase tracking-wider">
                         Silinen Tarih
@@ -800,7 +800,7 @@ const Customers = () => {
                       onClick={() => handleSort('balance')}
                     >
                       <div className="flex items-center justify-end gap-1">
-                        Bakiye
+                        Ödeme
                         <div className="flex flex-col">
                           <ChevronUp 
                             size={10} 
@@ -894,11 +894,11 @@ const Customers = () => {
                           </div>
                         </td>
 
-                        {/* Bakiye */}
+                        {/* Ödeme */}
                         <td className="px-3 py-2 whitespace-nowrap text-right">
                           <div className="text-sm font-semibold">
-                            <span className={customer.balance > 0 ? 'text-red-600' : customer.balance < 0 ? 'text-green-600' : 'text-gray-600'}>
-                              {formatNumberForDisplay(customer.balance) || '0,00'} ₺
+                            <span className="text-green-600">
+                              {formatNumberForDisplay(Math.abs(customer.balance)) || '0,00'} ₺
                             </span>
                           </div>
                         </td>
@@ -1273,18 +1273,18 @@ const Customers = () => {
           <div className="bg-white rounded-lg shadow-xl w-full max-w-md max-h-[90vh] overflow-y-auto">
             <div className="px-6 py-4 border-b border-gray-200">
               <h2 className="text-xl font-semibold text-gray-900">
-                {selectedCustomer?.fullName} - Bakiye İşlemi
+                {selectedCustomer?.fullName} - Ödeme İşlemi
               </h2>
             </div>
             <form onSubmit={handleBalanceSubmit} className="p-6 space-y-4">
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">İşlem Türü</label>
+                <label className="block text-sm font-medium text-gray-700 mb-1">Yapılan İşlem</label>
                 <input
                   type="text"
                   name="type"
                   value={balanceFormData.type}
                   onChange={handleBalanceInputChange}
-                  placeholder="İşlem türünü yazın (örn: Ödeme Al, Satış)"
+                  placeholder="Yapılan işlemi yazın (örn: Tamir, Bakım, Satış)"
                   className="w-full px-3 py-2 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
                 />
               </div>
@@ -1306,9 +1306,9 @@ const Customers = () => {
                 </div>
               </div>
               <div className="p-3 bg-gray-50 rounded-lg">
-                <p className="text-sm text-gray-600">Güncel Bakiye:</p>
+                <p className="text-sm text-gray-600">Geçmiş Ödeme:</p>
                 <p className={`text-lg font-bold ${selectedCustomer?.balance > 0 ? 'text-red-600' : selectedCustomer?.balance < 0 ? 'text-green-600' : 'text-gray-600'}`}>
-                  {formatNumberForDisplay(selectedCustomer?.balance) || '0,00'} ₺
+                  {formatNumberForDisplay(Math.abs(selectedCustomer?.balance || 0))} ₺
                 </p>
               </div>
               <div className="flex justify-end gap-3">

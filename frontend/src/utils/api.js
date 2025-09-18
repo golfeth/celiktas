@@ -755,7 +755,14 @@ export const customersAPI = {
       notes: operation.notes,
       date: operation.created_at,
       customerId: operation.customer_id,
-      createdBy: operation.created_by
+      createdBy: operation.created_by,
+      details: operation.details ? operation.details.map(detail => ({
+        id: detail.id,
+        operationType: detail.operation_type,
+        operationDescription: detail.operation_description,
+        created_at: detail.created_at,
+        updated_at: detail.updated_at
+      })) : []
     }));
     
     return { data: { operations } };
