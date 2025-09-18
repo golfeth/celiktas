@@ -1283,6 +1283,46 @@ export const salesAPI = {
       startDate: startDate.toISOString(),
       endDate: endDate.toISOString()
     });
+  },
+
+  // Update sale
+  updateSale: async (saleId, saleData) => {
+    try {
+      const { data, error } = await supabase
+        .from('sales')
+        .update({
+          quantity: saleData.quantity,
+          unit_price: saleData.unitPrice,
+          total_price: saleData.totalPrice
+        })
+        .eq('id', saleId)
+        .select()
+        .single();
+
+      if (error) throw error;
+
+      return { data };
+    } catch (error) {
+      console.error('Update sale error:', error);
+      throw error;
+    }
+  },
+
+  // Delete sale
+  deleteSale: async (saleId) => {
+    try {
+      const { error } = await supabase
+        .from('sales')
+        .delete()
+        .eq('id', saleId);
+
+      if (error) throw error;
+
+      return { data: { success: true } };
+    } catch (error) {
+      console.error('Delete sale error:', error);
+      throw error;
+    }
   }
 };
 

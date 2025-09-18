@@ -1,4 +1,7 @@
 import React, { useState, useEffect, useCallback } from 'react';
+import DatePicker from 'react-datepicker';
+import { tr } from 'date-fns/locale';
+import 'react-datepicker/dist/react-datepicker.css';
 import { 
   ArrowLeft,
   Package, 
@@ -32,16 +35,25 @@ const ProductDetail = () => {
     averageSaleValue: 0
   });
   const [salesFilter, setSalesFilter] = useState('daily');
-  const [salesDate, setSalesDate] = useState(new Date().toISOString().split('T')[0]);
+  const [startDate, setStartDate] = useState(() => {
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    return today;
+  });
+  const [endDate, setEndDate] = useState(() => {
+    const today = new Date();
+    today.setHours(23, 59, 59, 999);
+    return today;
+  });
   const [salesLoading, setSalesLoading] = useState(false);
+  const [editingSale, setEditingSale] = useState(null);
 
   // Sales form state
   const [salesFormData, setSalesFormData] = useState({
     productId: productId || '',
     quantity: '',
     unitPrice: '',
-    totalPrice: '',
-    notes: ''
+    totalPrice: ''
   });
 
   // Reset sales form
@@ -50,9 +62,9 @@ const ProductDetail = () => {
       productId: productId || '',
       quantity: '',
       unitPrice: '',
-      totalPrice: '',
-      notes: ''
+      totalPrice: ''
     });
+    setEditingSale(null);
     setShowSalesModal(false);
   }, [productId]);
 
@@ -76,28 +88,21 @@ const ProductDetail = () => {
     }
   };
 
+
   // Fetch sales history for this product
   const fetchSalesHistory = async () => {
     try {
       setSalesLoading(true);
-      let response;
       
-      switch (salesFilter) {
-        case 'daily':
-          response = await salesAPI.getDailySales(salesDate);
-          break;
-        case 'weekly':
-          response = await salesAPI.getWeeklySales(salesDate);
-          break;
-        case 'monthly':
-          response = await salesAPI.getMonthlySales(salesDate);
-          break;
-        default:
-          response = await salesAPI.getSalesHistory();
-      }
+      // Use date range for all filters
+      const response = await salesAPI.getSalesHistory({
+        startDate: startDate.toISOString(),
+        endDate: endDate.toISOString(),
+        productId: productId
+      });
 
-      // Filter sales for this product
-      const productSales = response.data.sales?.filter(sale => sale.product_id === productId) || [];
+      // Get sales for this product (already filtered by API)
+      const productSales = response.data.sales || [];
       setSalesHistory(productSales);
       
       // Calculate stats for this product
@@ -120,30 +125,100 @@ const ProductDetail = () => {
     }
   };
 
-  // Handle filter change with page refresh
+  // Handle filter change without page refresh
   const handleFilterChange = (newFilter) => {
-    // Update URL parameters to maintain state after refresh
-    const url = new URL(window.location);
-    url.searchParams.set('filter', newFilter);
+    const today = new Date();
+    let newStartDate = today;
+    let newEndDate = today;
     
-    // Reset to today's date for daily filter
-    if (newFilter === 'daily') {
-      const today = new Date().toISOString().split('T')[0];
-      url.searchParams.set('date', today);
+    // Set date range based on filter
+    switch (newFilter) {
+      case 'daily':
+        newStartDate = new Date(today);
+        newStartDate.setHours(0, 0, 0, 0);
+        newEndDate = new Date(today);
+        newEndDate.setHours(23, 59, 59, 999);
+        break;
+      case 'weekly':
+        const weekStart = new Date(today);
+        weekStart.setDate(weekStart.getDate() - 6);
+        weekStart.setHours(0, 0, 0, 0);
+        newStartDate = weekStart;
+        const weekEnd = new Date(today);
+        weekEnd.setHours(23, 59, 59, 999);
+        newEndDate = weekEnd;
+        break;
+      case 'monthly':
+        const monthStart = new Date(today);
+        monthStart.setDate(1);
+        monthStart.setHours(0, 0, 0, 0);
+        newStartDate = monthStart;
+        const monthEnd = new Date(today);
+        monthEnd.setMonth(monthEnd.getMonth() + 1, 0);
+        monthEnd.setHours(23, 59, 59, 999);
+        newEndDate = monthEnd;
+        break;
     }
     
-    // Navigate to new URL with parameters
-    window.location.href = url.toString();
+    // Update state directly
+    setSalesFilter(newFilter);
+    setStartDate(newStartDate);
+    setEndDate(newEndDate);
+    
+    // Update URL without refresh
+    const url = new URL(window.location);
+    url.searchParams.set('filter', newFilter);
+    url.searchParams.set('startDate', newStartDate.toISOString().split('T')[0]);
+    url.searchParams.set('endDate', newEndDate.toISOString().split('T')[0]);
+    window.history.replaceState({}, '', url.toString());
   };
 
-  // Handle date change with page refresh
-  const handleDateChange = (e) => {
-    // Update URL parameters to maintain state after refresh
-    const url = new URL(window.location);
-    url.searchParams.set('date', e.target.value);
+  // Handle start date change without page refresh
+  const handleStartDateChange = (date) => {
+    if (!date) return;
     
-    // Navigate to new URL with parameters
-    window.location.href = url.toString();
+    // If new start date is after end date, update end date to start date
+    if (date > endDate) {
+      setStartDate(date);
+      setEndDate(date);
+      
+      // Update URL without refresh
+      const url = new URL(window.location);
+      url.searchParams.set('startDate', date.toISOString().split('T')[0]);
+      url.searchParams.set('endDate', date.toISOString().split('T')[0]);
+      window.history.replaceState({}, '', url.toString());
+    } else {
+      setStartDate(date);
+      
+      // Update URL without refresh
+      const url = new URL(window.location);
+      url.searchParams.set('startDate', date.toISOString().split('T')[0]);
+      window.history.replaceState({}, '', url.toString());
+    }
+  };
+
+  // Handle end date change without page refresh
+  const handleEndDateChange = (date) => {
+    if (!date) return;
+    
+    // If new end date is before start date, update start date to end date
+    if (date < startDate) {
+      setStartDate(date);
+      setEndDate(date);
+      
+      // Update URL without refresh
+      const url = new URL(window.location);
+      url.searchParams.set('startDate', date.toISOString().split('T')[0]);
+      url.searchParams.set('endDate', date.toISOString().split('T')[0]);
+      window.history.replaceState({}, '', url.toString());
+    } else {
+      setEndDate(date);
+      
+      // Update URL without refresh
+      const url = new URL(window.location);
+      url.searchParams.set('endDate', date.toISOString().split('T')[0]);
+      window.history.replaceState({}, '', url.toString());
+    }
   };
 
   // Handle sales form input change
@@ -168,6 +243,48 @@ const ProductDetail = () => {
     }
   };
 
+  // Handle edit sale
+  const handleEditSale = (sale) => {
+    setEditingSale(sale);
+    setSalesFormData({
+      productId: sale.product_id,
+      quantity: sale.quantity.toString(),
+      unitPrice: sale.unit_price.toString(),
+      totalPrice: sale.total_price.toString()
+    });
+    setShowSalesModal(true);
+  };
+
+  // Handle delete sale
+  const handleDeleteSale = async (saleId) => {
+    if (!window.confirm('Bu satışı silmek istediğinizden emin misiniz?')) {
+      return;
+    }
+
+    try {
+      // Find the sale to get quantity for stock restoration
+      const saleToDelete = salesHistory.find(sale => sale.id === saleId);
+      if (!saleToDelete) {
+        showError('Satış bulunamadı');
+        return;
+      }
+
+      // Delete the sale
+      await salesAPI.deleteSale(saleId);
+      
+      // Restore stock by adding back the sold quantity
+      const newStock = product.stock + saleToDelete.quantity;
+      await productsAPI.updateProduct(productId, { stock: newStock });
+
+      showSuccess('Satış başarıyla silindi ve stok geri eklendi!');
+      fetchProduct(); // Refresh product data
+      fetchSalesHistory(); // Refresh sales history
+    } catch (error) {
+      console.error('Delete sale error:', error);
+      showError('Satış silinemedi. Lütfen tekrar deneyin.');
+    }
+  };
+
   // Handle sales submission
   const handleSalesSubmit = async (e) => {
     e.preventDefault();
@@ -186,28 +303,52 @@ const ProductDetail = () => {
         return;
       }
 
-      if (quantity > product.stock) {
-        showError('Yeterli stok yok. Mevcut stok: ' + product.stock);
-        return;
-      }
-
       if (unitPrice <= 0) {
         showError('Birim fiyat 0\'dan büyük olmalıdır');
         return;
       }
 
-      const newStock = product.stock - quantity;
+      if (editingSale) {
+        // Update existing sale
+        const quantityDifference = quantity - editingSale.quantity;
+        const newStock = product.stock - quantityDifference;
 
-      await salesAPI.createSale({
-        productId: productId,
-        quantity: quantity,
-        unitPrice: unitPrice,
-        totalPrice: totalPrice,
-        notes: salesFormData.notes || null,
-        newStock: newStock
-      }, user?.id);
+        if (newStock < 0) {
+          showError('Yeterli stok yok. Mevcut stok: ' + product.stock);
+          return;
+        }
 
-      showSuccess('Satış başarıyla tamamlandı!');
+        // Update the sale record
+        await salesAPI.updateSale(editingSale.id, {
+          quantity: quantity,
+          unitPrice: unitPrice,
+          totalPrice: totalPrice
+        });
+
+        // Update product stock
+        await productsAPI.updateProduct(productId, { stock: newStock });
+
+        showSuccess('Satış başarıyla güncellendi!');
+      } else {
+        // Create new sale
+        if (quantity > product.stock) {
+          showError('Yeterli stok yok. Mevcut stok: ' + product.stock);
+          return;
+        }
+
+        const newStock = product.stock - quantity;
+
+        await salesAPI.createSale({
+          productId: productId,
+          quantity: quantity,
+          unitPrice: unitPrice,
+          totalPrice: totalPrice,
+          newStock: newStock
+        }, user?.id);
+
+        showSuccess('Satış başarıyla tamamlandı!');
+      }
+
       resetSalesForm();
       fetchProduct(); // Refresh product data
       fetchSalesHistory(); // Refresh sales history
@@ -227,14 +368,19 @@ const ProductDetail = () => {
   useEffect(() => {
     const urlParams = new URLSearchParams(window.location.search);
     const filterParam = urlParams.get('filter');
-    const dateParam = urlParams.get('date');
+    const startDateParam = urlParams.get('startDate');
+    const endDateParam = urlParams.get('endDate');
     
     if (filterParam && ['daily', 'weekly', 'monthly'].includes(filterParam)) {
       setSalesFilter(filterParam);
     }
     
-    if (dateParam) {
-      setSalesDate(dateParam);
+    if (startDateParam) {
+      setStartDate(new Date(startDateParam));
+    }
+    
+    if (endDateParam) {
+      setEndDate(new Date(endDateParam));
     }
   }, []);
 
@@ -242,7 +388,7 @@ const ProductDetail = () => {
     if (productId) {
       fetchSalesHistory();
     }
-  }, [productId, salesFilter, salesDate]);
+  }, [productId, salesFilter, startDate, endDate]);
 
   if (loading) {
     return (
@@ -396,12 +542,31 @@ const ProductDetail = () => {
                 </div>
               </div>
               <div className="flex items-center space-x-3">
-                <label className="text-sm font-medium text-gray-700">Tarih:</label>
-                <input
-                  type="date"
-                  value={salesDate}
-                  onChange={handleDateChange}
+                <label className="text-sm font-medium text-gray-700">Başlangıç:</label>
+                <DatePicker
+                  selected={startDate}
+                  onChange={handleStartDateChange}
+                  maxDate={endDate}
+                  dateFormat="dd/MM/yyyy"
+                  locale={tr}
                   className="px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                  showMonthDropdown
+                  showYearDropdown
+                  dropdownMode="select"
+                />
+              </div>
+              <div className="flex items-center space-x-3">
+                <label className="text-sm font-medium text-gray-700">Bitiş:</label>
+                <DatePicker
+                  selected={endDate}
+                  onChange={handleEndDateChange}
+                  minDate={startDate}
+                  dateFormat="dd/MM/yyyy"
+                  locale={tr}
+                  className="px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                  showMonthDropdown
+                  showYearDropdown
+                  dropdownMode="select"
                 />
               </div>
             </div>
@@ -421,8 +586,8 @@ const ProductDetail = () => {
                     <th className="px-3 py-2 text-left text-xs font-semibold text-gray-700 uppercase tracking-wider">Tarih</th>
                     <th className="px-3 py-2 text-center text-xs font-semibold text-gray-700 uppercase tracking-wider">Miktar</th>
                     <th className="px-3 py-2 text-right text-xs font-semibold text-gray-700 uppercase tracking-wider">Birim Fiyat</th>
-                    <th className="px-3 py-2 text-right text-xs font-semibold text-gray-700 uppercase tracking-wider">Toplam</th>
-                    <th className="px-3 py-2 text-left text-xs font-semibold text-gray-700 uppercase tracking-wider">Notlar</th>
+                    <th className="px-3 py-2 text-right text-xs font-semibold text-gray-700 uppercase tracking-wider">Toplam Fiyat</th>
+                    <th className="px-3 py-2 text-center text-xs font-semibold text-gray-700 uppercase tracking-wider">İşlemler</th>
                   </tr>
                 </thead>
                 <tbody className="bg-white divide-y divide-gray-200">
@@ -452,9 +617,22 @@ const ProductDetail = () => {
                             ₺{parseFloat(sale.total_price).toFixed(2)}
                           </div>
                         </td>
-                        <td className="px-3 py-2 whitespace-nowrap">
-                          <div className="text-sm text-gray-900">
-                            {sale.notes || '-'}
+                        <td className="px-3 py-2 whitespace-nowrap text-center">
+                          <div className="flex items-center justify-end space-x-2">
+                            <button
+                              onClick={() => handleEditSale(sale)}
+                              className="inline-flex items-center px-2 py-1 border border-transparent text-xs font-medium rounded text-blue-700 bg-blue-100 hover:bg-blue-200 focus:outline-none focus:ring-1 focus:ring-blue-500 transition-colors"
+                              title="Düzenle"
+                            >
+                              <Edit className="w-3 h-3" />
+                            </button>
+                            <button
+                              onClick={() => handleDeleteSale(sale.id)}
+                              className="inline-flex items-center px-2 py-1 border border-transparent text-xs font-medium rounded text-red-700 bg-red-100 hover:bg-red-200 focus:outline-none focus:ring-1 focus:ring-red-500 transition-colors"
+                              title="Sil"
+                            >
+                              <Trash2 className="w-3 h-3" />
+                            </button>
                           </div>
                         </td>
                       </tr>
@@ -483,7 +661,9 @@ const ProductDetail = () => {
               <div className="flex items-center justify-between">
                 <div className="flex items-center space-x-3">
                   <ShoppingCart className="h-6 w-6 text-white" />
-                  <h2 className="text-xl font-semibold text-white">Satış Yap</h2>
+                  <h2 className="text-xl font-semibold text-white">
+                    {editingSale ? 'Satış Düzenle' : 'Satış Yap'}
+                  </h2>
                 </div>
                 <button
                   type="button"
@@ -573,33 +753,9 @@ const ProductDetail = () => {
                           </div>
                         </div>
 
-                    <div>
-                      <label className="block text-sm font-medium text-gray-700 mb-2">
-                        Notlar
-                      </label>
-                      <textarea
-                        name="notes"
-                        value={salesFormData.notes}
-                        onChange={handleSalesInputChange}
-                        rows="3"
-                        className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-green-500 focus:border-transparent"
-                        placeholder="Satış ile ilgili notlar..."
-                      />
-                    </div>
                   </div>
 
                   {/* Stock Info */}
-                  {salesFormData.quantity && (
-                    <div className="bg-yellow-50 rounded-lg p-4">
-                      <h4 className="text-sm font-medium text-gray-700 mb-2">Stok Bilgisi</h4>
-                      <div className="text-sm text-gray-600">
-                        <p>Mevcut Stok: <span className="font-semibold">{product.stock}</span></p>
-                        <p>Satış Sonrası: <span className="font-semibold text-green-600">
-                          {product.stock - (parseFloat(salesFormData.quantity) || 0)}
-                        </span></p>
-                      </div>
-                    </div>
-                  )}
                 </div>
 
                 {/* Buttons */}
@@ -615,7 +771,7 @@ const ProductDetail = () => {
                     type="submit"
                     className="px-8 py-3 bg-green-600 text-white rounded-lg hover:bg-green-700 font-medium transition-colors"
                   >
-                    Satış Yap
+                    {editingSale ? 'Satışı Güncelle' : 'Satış Yap'}
                   </button>
                 </div>
               </form>
