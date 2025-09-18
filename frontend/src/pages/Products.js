@@ -48,6 +48,7 @@ const Products = () => {
     ...(canEditProductPrices() ? { cost: '', price: '' } : {}),
     stock: ''
   });
+  const [stockToAdd, setStockToAdd] = useState('');
 
   // Reset form - tanımlamayı erken yapalım
   const resetForm = useCallback(() => {
@@ -58,6 +59,7 @@ const Products = () => {
       ...(canEditProductPrices() ? { cost: '', price: '' } : {}),
       stock: ''
     });
+    setStockToAdd('');
     setShowAddModal(false);
     setShowEditModal(false);
     setSelectedProduct(null);
@@ -147,6 +149,18 @@ const Products = () => {
   useEffect(() => {
     fetchFilters();
   }, []);
+
+  // Handle stock addition
+  const handleAddStock = () => {
+    const addAmount = parseFloat(stockToAdd) || 0;
+    if (addAmount > 0) {
+      const currentStock = parseFloat(formData.stock) || 0;
+      const newStock = currentStock + addAmount;
+      setFormData(prev => ({ ...prev, stock: newStock.toString() }));
+      setStockToAdd('');
+      showSuccess(`${addAmount} adet stok eklendi. Yeni stok: ${newStock}`);
+    }
+  };
 
   // Handle form submission
   const handleSubmit = async (e) => {
@@ -247,12 +261,18 @@ const Products = () => {
   const calculateStats = () => {
     const totalProducts = products.length;
     const lowStockProducts = products.filter(p => p.stock <= 0).length;
-    const totalValue = isWarehouse() ? 0 : products.reduce((sum, p) => sum + (p.stock * (parseFloat(p.cost) || 0)), 0);
+    
+    // Alış fiyatı ile toplam değer
+    const totalValueByCost = isWarehouse() ? 0 : products.reduce((sum, p) => sum + (p.stock * (parseFloat(p.cost) || 0)), 0);
+    
+    // Satış fiyatı ile toplam değer
+    const totalValueByPrice = isWarehouse() ? 0 : products.reduce((sum, p) => sum + (p.stock * (parseFloat(p.price) || 0)), 0);
     
     return {
       totalProducts,
       lowStockProducts,
-      totalValue
+      totalValueByCost,
+      totalValueByPrice
     };
   };
 
@@ -303,13 +323,27 @@ const Products = () => {
             </div>
 
             {!isWarehouse() && (
-              <div className="flex items-center space-x-3">
-                <div className="flex-shrink-0 h-6 w-6 flex items-center justify-center rounded-full bg-green-100 text-green-600">
-                  <span className="font-bold text-sm">₺</span>
+              <div className="flex items-center space-x-6">
+                {/* Alış Fiyatı ile Toplam Değer */}
+                <div className="flex items-center space-x-3">
+                  <div className="flex-shrink-0 h-6 w-6 flex items-center justify-center rounded-full bg-blue-100 text-blue-600">
+                    <span className="font-bold text-sm">₺</span>
+                  </div>
+                  <div>
+                    <dt className="text-xs font-medium text-gray-500 uppercase">Alış Değeri</dt>
+                    <dd className="text-lg font-bold text-gray-900">{stats.totalValueByCost.toLocaleString('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ₺</dd>
+                  </div>
                 </div>
-                <div>
-                  <dt className="text-xs font-medium text-gray-500 uppercase">Toplam Değer</dt>
-                  <dd className="text-lg font-bold text-gray-900">{stats.totalValue.toFixed(2)} ₺</dd>
+
+                {/* Satış Fiyatı ile Toplam Değer */}
+                <div className="flex items-center space-x-3">
+                  <div className="flex-shrink-0 h-6 w-6 flex items-center justify-center rounded-full bg-green-100 text-green-600">
+                    <span className="font-bold text-sm">₺</span>
+                  </div>
+                  <div>
+                    <dt className="text-xs font-medium text-gray-500 uppercase">Satış Değeri</dt>
+                    <dd className="text-lg font-bold text-gray-900">{stats.totalValueByPrice.toLocaleString('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ₺</dd>
+                  </div>
                 </div>
               </div>
             )}
@@ -699,6 +733,30 @@ const Products = () => {
                             className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
                           />
                         </div>
+
+                        {/* Stok Ekleme - Sadece düzenleme modunda göster */}
+                        {showEditModal && (
+                          <div className="bg-blue-100 rounded-lg p-4">
+                            <h4 className="text-sm font-medium text-gray-700 mb-3">Stok Ekle</h4>
+                            <div className="flex gap-2">
+                              <input
+                                type="number"
+                                value={stockToAdd}
+                                onChange={(e) => setStockToAdd(e.target.value)}
+                                placeholder="Eklenecek miktar"
+                                min="0"
+                                className="flex-1 px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                              />
+                              <button
+                                type="button"
+                                onClick={handleAddStock}
+                                className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 font-medium transition-colors"
+                              >
+                                Ekle
+                              </button>
+                            </div>
+                          </div>
+                        )}
                       </div>
                     </div>
                   </div>

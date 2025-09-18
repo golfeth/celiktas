@@ -23,7 +23,7 @@ const Customers = () => {
     canUpdateCustomer, 
     canDeleteCustomer
   } = useAuth();
-  const { showSuccess, showError, showWarning } = useNotification();
+  const { showError } = useNotification();
   
   // Helper functions for number formatting
   const formatNumberForDisplay = (value) => {
