@@ -58,14 +58,13 @@ const Login = () => {
       <div className="max-w-md w-full space-y-8">
         <div>
           {/* Logo */}
-          <div className="flex justify-center mb-6">
-            <div className="w-24 h-24 bg-gray-200 rounded-lg flex items-center justify-center">
-              <span className="text-gray-500 text-sm">Logo</span>
-            </div>
+          <div className="flex justify-center mb-8">
+            <img 
+              src="/logo.png" 
+              alt="Çeliktaş Elektronik Logo" 
+              className="w-64 h-40 object-contain"
+            />
           </div>
-          <h2 className="text-center text-6xl font-extrabold text-gray-900 mb-8">
-            ÇELİKTAŞ
-          </h2>
         </div>
         
         <form className="mt-8 space-y-6" onSubmit={handleSubmit}>
