@@ -198,10 +198,10 @@ const Products = () => {
 
   // Handle delete
   const handleDelete = async (productId) => {
-    if (window.confirm('Bu ürünü silmek istediğinizden emin misiniz?')) {
+    if (window.confirm('Bu ürünü tamamen silmek istediğinizden emin misiniz? Bu işlem geri alınamaz ve ürünle ilgili tüm veriler silinecektir.')) {
       try {
         await productsAPI.deleteProduct(productId);
-        showSuccess('Ürün başarıyla silindi');
+        showSuccess('Ürün tamamen silindi');
         fetchProducts();
       } catch (error) {
         showError('Ürün silinemedi. Lütfen tekrar deneyin.');
