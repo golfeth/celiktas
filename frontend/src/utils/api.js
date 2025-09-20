@@ -351,9 +351,10 @@ export const customersAPI = {
   },
 
   deleteCustomer: async (id) => {
+    // Permanently delete customer and all related data due to CASCADE constraints
     const { data, error } = await supabase
       .from('customers')
-      .update({ is_active: false })
+      .delete()
       .eq('id', id)
       .select()
       .single();
@@ -546,6 +547,7 @@ export const customersAPI = {
       .from('balance_transactions')
       .insert([{
         customer_id: customerId,
+        detail_id: transactionData.detail_id,
         type: transactionData.type,
         amount: transactionData.amount,
         description: transactionData.description,
@@ -587,6 +589,24 @@ export const customersAPI = {
     const { data, error } = await query;
     
     if (error) throw error;
+    return { data: { transactions: data } };
+  },
+
+  getBalanceTransactionsByDetail: async (detailId) => {
+    console.log('getBalanceTransactionsByDetail called with:', { detailId });
+    
+    const { data, error } = await supabase
+      .from('balance_transactions')
+      .select('*')
+      .eq('detail_id', detailId)
+      .order('created_at', { ascending: false });
+
+    if (error) {
+      console.error('Error fetching balance transactions by detail:', error);
+      throw error;
+    }
+
+    console.log('Fetched balance transactions by detail:', data);
     return { data: { transactions: data } };
   },
 
@@ -800,6 +820,29 @@ export const customersAPI = {
   },
 
   deleteProductOperation: async (operationId) => {
+    // First, get the operation details to identify related balance transactions
+    const { data: operation, error: fetchError } = await supabase
+      .from('product_operations')
+      .select('customer_id, brand, product_name, model')
+      .eq('id', operationId)
+      .single();
+
+    if (fetchError) throw fetchError;
+
+    // Delete related balance transactions for this product
+    const productInfo = `${operation.brand} ${operation.product_name} ${operation.model || ''}`.trim();
+    const { error: balanceDeleteError } = await supabase
+      .from('balance_transactions')
+      .delete()
+      .eq('customer_id', operation.customer_id)
+      .like('notes', `%${productInfo}%`);
+
+    if (balanceDeleteError) {
+      console.error('Error deleting related balance transactions:', balanceDeleteError);
+      // Continue with operation deletion even if balance deletion fails
+    }
+
+    // Delete the product operation
     const { data, error } = await supabase
       .from('product_operations')
       .delete()

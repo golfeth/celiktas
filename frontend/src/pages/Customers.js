@@ -23,7 +23,7 @@ const Customers = () => {
     canUpdateCustomer, 
     canDeleteCustomer
   } = useAuth();
-  const { showError } = useNotification();
+  const { showSuccess, showError } = useNotification();
   
   // Helper functions for number formatting
   const formatNumberForDisplay = (value) => {
@@ -353,14 +353,16 @@ const Customers = () => {
 
   // Handle delete
   const handleDelete = async (customerId) => {
-    if (window.confirm('Are you sure you want to delete this customer?')) {
+    if (window.confirm('Bu müşteriyi ve tüm ilgili verilerini (ürün işlemleri, bakiye işlemleri) kalıcı olarak silmek istediğinizden emin misiniz? Bu işlem geri alınamaz.')) {
       try {
         await customersAPI.deleteCustomer(customerId);
-        console.log('Customer deleted');
+        console.log('Customer and all related data deleted permanently');
+        showSuccess('Müşteri ve tüm ilgili veriler kalıcı olarak silindi');
         fetchCustomers();
       } catch (error) {
         console.error('Customer could not be deleted');
         console.error('Delete error:', error);
+        showError('Müşteri silinemedi: ' + (error.message || 'Bilinmeyen hata'));
       }
     }
   };
@@ -793,23 +795,8 @@ const Customers = () => {
                     <th className="px-3 py-2 text-left text-xs font-semibold text-gray-700 uppercase tracking-wider">
                       Şehir
                     </th>
-                    <th 
-                      className="px-3 py-2 text-right text-xs font-semibold text-gray-700 uppercase tracking-wider cursor-pointer hover:bg-gray-100 select-none"
-                      onClick={() => handleSort('balance')}
-                    >
-                      <div className="flex items-center justify-end gap-1">
-                        Ödeme
-                        <div className="flex flex-col">
-                          <ChevronUp 
-                            size={10} 
-                            className={`${sortBy === 'balance' && sortOrder === 'asc' ? 'text-blue-600' : 'text-gray-400'}`} 
-                          />
-                          <ChevronDown 
-                            size={10} 
-                            className={`${sortBy === 'balance' && sortOrder === 'desc' ? 'text-blue-600' : 'text-gray-400'} -mt-1`} 
-                          />
-                        </div>
-                      </div>
+                    <th className="px-3 py-2 text-left text-xs font-semibold text-gray-700 uppercase tracking-wider">
+                      TC
                     </th>
                     <th 
                       className="px-3 py-2 text-left text-xs font-semibold text-gray-700 uppercase tracking-wider cursor-pointer hover:bg-gray-100 select-none"
@@ -870,11 +857,6 @@ const Customers = () => {
                           <div className="text-sm font-medium text-gray-900">
                             {customer.fullName}
                           </div>
-                          {customer.tcNumber && (
-                            <div className="text-xs text-gray-500">
-                              TC: {customer.tcNumber}
-                            </div>
-                          )}
                         </td>
 
 
@@ -892,12 +874,10 @@ const Customers = () => {
                           </div>
                         </td>
 
-                        {/* Ödeme */}
-                        <td className="px-3 py-2 whitespace-nowrap text-right">
-                          <div className="text-sm font-semibold">
-                            <span className="text-green-600">
-                              {formatNumberForDisplay(Math.abs(customer.balance)) || '0,00'} ₺
-                            </span>
+                        {/* TC */}
+                        <td className="px-3 py-2 whitespace-nowrap">
+                          <div className="text-sm text-gray-900">
+                            {customer.tcNumber || '-'}
                           </div>
                         </td>
 

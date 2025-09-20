@@ -190,6 +190,7 @@ END $$;
 CREATE TABLE IF NOT EXISTS balance_transactions (
     id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
     customer_id UUID REFERENCES customers(id) ON DELETE CASCADE,
+    detail_id UUID REFERENCES product_operation_details(id) ON DELETE CASCADE,
     type VARCHAR(100) NOT NULL,
     amount DECIMAL(10,2) NOT NULL,
     description TEXT NOT NULL,

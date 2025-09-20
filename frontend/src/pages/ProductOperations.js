@@ -28,13 +28,25 @@ const ProductOperations = () => {
   // Modal states
   const [showDetailModal, setShowDetailModal] = useState(false);
   const [showEditModal, setShowEditModal] = useState(false);
+  const [showCostModal, setShowCostModal] = useState(false);
   const [editingDetail, setEditingDetail] = useState(null);
+  const [selectedDetailForCost, setSelectedDetailForCost] = useState(null);
   
   // Form data
   const [detailFormData, setDetailFormData] = useState({
     operationType: '',
     operationDescription: ''
   });
+  
+  // Cost form data
+  const [costFormData, setCostFormData] = useState({
+    cost: '',
+    description: ''
+  });
+  const [costInput, setCostInput] = useState('');
+  
+  // Balance transactions for each detail
+  const [balanceTransactions, setBalanceTransactions] = useState({});
 
   // Fetch operation details
   const fetchOperation = useCallback(async () => {
@@ -56,6 +68,22 @@ const ProductOperations = () => {
       // Get operation details
       const detailsResponse = await customersAPI.getProductOperationDetails(operationId);
       setOperationDetails(detailsResponse.data.details);
+      
+      // Fetch balance transactions for each detail
+      const balanceData = {};
+      for (const detail of detailsResponse.data.details || []) {
+        try {
+          console.log(`Fetching balance transactions for detail ${detail.id}`);
+          const balanceResponse = await customersAPI.getBalanceTransactionsByDetail(detail.id);
+          balanceData[detail.id] = balanceResponse.data.transactions || [];
+          console.log(`Found ${balanceData[detail.id].length} balance transactions for detail ${detail.id}`);
+        } catch (err) {
+          console.error(`Error fetching balance for detail ${detail.id}:`, err);
+          balanceData[detail.id] = [];
+        }
+      }
+      console.log('All balance data:', balanceData);
+      setBalanceTransactions(balanceData);
     } catch (err) {
       console.error('Error fetching operation:', err);
       setError('İşlem bilgileri yüklenemedi');
@@ -155,15 +183,115 @@ const ProductOperations = () => {
     }));
   };
 
+  // Handle balance form submission
+  const handleBalanceSubmit = async (e) => {
+    e.preventDefault();
+    
+    if (!costFormData.cost || !costFormData.description) {
+      showWarning('Tutar ve açıklama alanları zorunludur');
+      return;
+    }
+
+    try {
+      const transactionData = {
+        type: 'payment',
+        amount: parseFloat(costFormData.cost),
+        date: new Date().toISOString().split('T')[0],
+        description: costFormData.description,
+        notes: `Bakiye ${operation.brand} ${operation.productName} ${operation.model || ''} - ${selectedDetailForCost.operationType}`.trim(),
+        detail_id: selectedDetailForCost.id
+      };
+      
+      console.log('Adding balance transaction:', transactionData);
+      await customersAPI.addBalanceTransaction(customerId, transactionData);
+      console.log('Balance transaction added successfully');
+      showSuccess('Bakiye işlemi başarıyla eklendi');
+      
+      // Reset form and close modal
+      setCostFormData({
+        cost: '',
+        description: ''
+      });
+      setCostInput('');
+      setShowCostModal(false);
+      setSelectedDetailForCost(null);
+      
+      // Refresh operation details
+      fetchOperation();
+    } catch (err) {
+      console.error('Balance transaction error:', err);
+      showError('Bakiye işlemi eklenemedi: ' + (err.message || 'Bilinmeyen hata'));
+    }
+  };
+
+  // Handle cost input change
+  const handleCostChange = (e) => {
+    const value = e.target.value.replace(/[^0-9.,]/g, '');
+    setCostInput(value);
+    
+    // Convert to number for form data
+    const numericValue = value.replace(',', '.');
+    setCostFormData(prev => ({
+      ...prev,
+      cost: numericValue
+    }));
+  };
+
+  // Handle cost input blur
+  const handleCostBlur = () => {
+    if (costInput) {
+      const numericValue = parseFloat(costInput.replace(',', '.'));
+      if (!isNaN(numericValue)) {
+        setCostInput(numericValue.toFixed(2).replace('.', ','));
+        setCostFormData(prev => ({
+          ...prev,
+          cost: numericValue.toString()
+        }));
+      }
+    }
+  };
+
+  // Handle add balance button click
+  const handleAddBalance = (detail) => {
+    setSelectedDetailForCost(detail);
+    setCostFormData({
+      cost: '',
+      description: ''
+    });
+    setCostInput('');
+    setShowCostModal(true);
+  };
+
+  // Handle delete balance transaction
+  const handleDeleteBalance = async (transactionId) => {
+    if (window.confirm('Bu bakiye işlemini silmek istediğinizden emin misiniz?')) {
+      try {
+        await customersAPI.deleteBalanceTransaction(transactionId);
+        showSuccess('Bakiye işlemi başarıyla silindi');
+        fetchOperation();
+      } catch (err) {
+        console.error('Delete balance error:', err);
+        showError('Bakiye işlemi silinemedi: ' + (err.message || 'Bilinmeyen hata'));
+      }
+    }
+  };
+
   // Handle modal close
   const handleCloseModals = () => {
     setShowDetailModal(false);
     setShowEditModal(false);
+    setShowCostModal(false);
     setEditingDetail(null);
+    setSelectedDetailForCost(null);
     setDetailFormData({
       operationType: '',
       operationDescription: ''
     });
+    setCostFormData({
+      cost: '',
+      description: ''
+    });
+    setCostInput('');
   };
 
   // Get status color
@@ -305,56 +433,111 @@ const ProductOperations = () => {
                     </thead>
                     <tbody>
                       {operationDetails.map((detail, index) => (
-                        <tr key={detail.id || index} className="border-b border-gray-100 hover:bg-gray-50 transition-colors">
-                          <td className="py-3 px-4">
-                            <span className="font-medium text-gray-900">{detail.operationType}</span>
-                          </td>
-                          <td className="py-3 px-4 text-sm text-gray-600">
-                            <div>{new Date(detail.created_at || detail.operationDate).toLocaleDateString('tr-TR')}</div>
-                            <div className="text-xs text-gray-500 mt-1">
-                              {new Date(detail.created_at || detail.operationDate).toLocaleTimeString('tr-TR', { 
-                                hour: '2-digit', 
-                                minute: '2-digit' 
-                              })}
-                            </div>
-                          </td>
-                          <td className="py-3 px-4 text-sm text-gray-700">
-                            {detail.operationDescription || '-'}
-                          </td>
-                          <td className="py-3 px-4 text-center">
-                            <button
-                              onClick={() => handleToggleStatus(detail)}
-                              className={`w-12 h-6 rounded-full transition-colors ${
-                                detail.isActive 
-                                  ? 'bg-green-500 hover:bg-green-600' 
-                                  : 'bg-red-500 hover:bg-red-600'
-                              }`}
-                              title={detail.isActive ? 'Açık - Kapatmak için tıklayın' : 'Kapalı - Açmak için tıklayın'}
-                            >
-                              <div className={`w-5 h-5 bg-white rounded-full transition-transform ${
-                                detail.isActive ? 'translate-x-6' : 'translate-x-0.5'
-                              }`}></div>
-                            </button>
-                          </td>
-                          <td className="py-3 px-4">
-                            <div className="flex items-center justify-end space-x-1">
+                        <React.Fragment key={detail.id || index}>
+                          <tr className="border-b border-gray-100 hover:bg-gray-50 transition-colors">
+                            <td className="py-3 px-4">
+                              <span className="font-medium text-gray-900">{detail.operationType}</span>
+                            </td>
+                            <td className="py-3 px-4 text-sm text-gray-600">
+                              <div>{new Date(detail.created_at || detail.operationDate).toLocaleDateString('tr-TR')}</div>
+                              <div className="text-xs text-gray-500 mt-1">
+                                {new Date(detail.created_at || detail.operationDate).toLocaleTimeString('tr-TR', { 
+                                  hour: '2-digit', 
+                                  minute: '2-digit' 
+                                })}
+                              </div>
+                            </td>
+                            <td className="py-3 px-4 text-sm text-gray-700">
+                              {detail.operationDescription || '-'}
+                            </td>
+                            <td className="py-3 px-4 text-center">
                               <button
-                                onClick={() => handleEditDetail(detail)}
-                                className="p-1.5 text-blue-600 hover:bg-blue-100 rounded transition-colors"
-                                title="Düzenle"
+                                onClick={() => handleToggleStatus(detail)}
+                                className={`w-12 h-6 rounded-full transition-colors ${
+                                  detail.isActive 
+                                    ? 'bg-green-500 hover:bg-green-600' 
+                                    : 'bg-red-500 hover:bg-red-600'
+                                }`}
+                                title={detail.isActive ? 'Açık - Kapatmak için tıklayın' : 'Kapalı - Açmak için tıklayın'}
                               >
-                                <Edit className="h-4 w-4" />
+                                <div className={`w-5 h-5 bg-white rounded-full transition-transform ${
+                                  detail.isActive ? 'translate-x-6' : 'translate-x-0.5'
+                                }`}></div>
                               </button>
-                              <button
-                                onClick={() => handleDeleteDetail(detail.id)}
-                                className="p-1.5 text-red-600 hover:bg-red-100 rounded transition-colors"
-                                title="Sil"
-                              >
-                                <Trash2 className="h-4 w-4" />
-                              </button>
-                            </div>
-                          </td>
-                        </tr>
+                            </td>
+                            <td className="py-3 px-4">
+                              <div className="flex items-center justify-end space-x-1">
+                                <button
+                                  onClick={() => handleEditDetail(detail)}
+                                  className="p-1.5 text-blue-600 hover:bg-blue-100 rounded transition-colors"
+                                  title="Düzenle"
+                                >
+                                  <Edit className="h-4 w-4" />
+                                </button>
+                                <button
+                                  onClick={() => handleDeleteDetail(detail.id)}
+                                  className="p-1.5 text-red-600 hover:bg-red-100 rounded transition-colors"
+                                  title="Sil"
+                                >
+                                  <Trash2 className="h-4 w-4" />
+                                </button>
+                              </div>
+                            </td>
+                          </tr>
+                          {/* Balance Transactions Row - Always Show */}
+                          <tr className="bg-gray-50">
+                            <td colSpan="5" className="px-4 py-3">
+                              <div className="ml-4">
+                                <div className="flex items-center justify-between mb-3">
+                                  <h4 className="text-sm font-medium text-gray-700">Bakiye İşlemleri</h4>
+                                  <button
+                                    onClick={() => handleAddBalance(detail)}
+                                    className="px-3 py-1.5 text-xs bg-green-600 text-white rounded hover:bg-green-700 transition-colors"
+                                    title="Bakiye İşlemi Ekle"
+                                  >
+                                    + Bakiye Ekle
+                                  </button>
+                                </div>
+                                
+                                {balanceTransactions[detail.id] && balanceTransactions[detail.id].length > 0 ? (
+                                  <div className="space-y-2">
+                                    {balanceTransactions[detail.id].map((transaction, tIndex) => (
+                                      <div key={transaction.id || tIndex} className="flex items-center justify-between bg-white rounded-lg p-3 border border-gray-200">
+                                        <div className="flex-1">
+                                          <div className="flex items-center space-x-3">
+                                            <span className="text-xs text-gray-500">
+                                              {new Date(transaction.created_at || transaction.transaction_date).toLocaleDateString('tr-TR')}
+                                            </span>
+                                            <span className="text-sm text-gray-700">
+                                              {transaction.description}
+                                            </span>
+                                          </div>
+                                        </div>
+                                        <div className="flex items-center space-x-2">
+                                          <span className="text-sm font-medium text-green-600">
+                                            +{parseFloat(transaction.amount).toLocaleString('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ₺
+                                          </span>
+                                          <button
+                                            onClick={() => handleDeleteBalance(transaction.id)}
+                                            className="p-1 text-red-500 hover:text-red-700 hover:bg-red-50 rounded transition-colors"
+                                            title="Sil"
+                                          >
+                                            <Trash2 className="h-3 w-3" />
+                                          </button>
+                                        </div>
+                                      </div>
+                                    ))}
+                                  </div>
+                                ) : (
+                                  <div className="text-center py-4 text-gray-500 text-sm">
+                                    <p>Henüz bakiye işlemi eklenmemiş</p>
+                                    <p className="text-xs mt-1">Yukarıdaki "Bakiye Ekle" butonunu kullanarak ekleyebilirsiniz</p>
+                                  </div>
+                                )}
+                              </div>
+                            </td>
+                          </tr>
+                        </React.Fragment>
                       ))}
                     </tbody>
                   </table>
@@ -427,6 +610,78 @@ const ProductOperations = () => {
                   className="px-6 py-2.5 bg-blue-600 text-white rounded-lg hover:bg-blue-700 font-medium transition-colors"
                 >
                   {editingDetail ? 'Güncelle' : 'Kaydet'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Cost Modal */}
+      {showCostModal && selectedDetailForCost && (
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
+          <div className="bg-white rounded-lg shadow-xl w-full max-w-md max-h-[90vh] overflow-y-auto">
+            <div className="px-6 py-4 border-b border-gray-200">
+              <div className="flex justify-between items-center">
+                <h2 className="text-xl font-semibold text-gray-900">
+                  Bakiye İşlemi Ekle - {selectedDetailForCost.operationType}
+                </h2>
+                <button
+                  onClick={() => setShowCostModal(false)}
+                  className="text-gray-400 hover:text-gray-600 transition-colors"
+                >
+                  <X className="w-6 h-6" />
+                </button>
+              </div>
+            </div>
+            <form onSubmit={handleBalanceSubmit} className="p-6 space-y-4">
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">Açıklama <span className="text-red-500">*</span></label>
+                <input
+                  type="text"
+                  value={costFormData.description}
+                  onChange={(e) => setCostFormData(prev => ({ ...prev, description: e.target.value }))}
+                  placeholder="Ücret açıklaması girin"
+                  required
+                  className="w-full px-3 py-2 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                />
+              </div>
+              
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">Ücret <span className="text-red-500">*</span></label>
+                <div className="relative">
+                  <input
+                    type="text"
+                    value={costInput}
+                    onChange={handleCostChange}
+                    onBlur={handleCostBlur}
+                    placeholder="0,00"
+                    required
+                    className="w-full pr-10 px-3 py-2 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent text-right text-lg font-semibold"
+                  />
+                  <span className="absolute inset-y-0 right-3 flex items-center text-gray-500">₺</span>
+                </div>
+              </div>
+              
+              <div className="p-4 bg-blue-50 rounded-lg border border-blue-200">
+                <p className="text-sm text-blue-800 font-medium">İşlem Bilgisi:</p>
+                <p className="text-sm text-blue-700">{selectedDetailForCost.operationType}</p>
+                <p className="text-xs text-blue-600">Ürün: {operation?.productName} - {operation?.brand}</p>
+              </div>
+              
+              <div className="flex justify-end gap-3">
+                <button
+                  type="button"
+                  onClick={() => setShowCostModal(false)}
+                  className="px-6 py-2.5 text-gray-700 bg-gray-100 rounded-lg hover:bg-gray-200 font-medium transition-colors"
+                >
+                  İptal
+                </button>
+                <button
+                  type="submit"
+                  className="px-6 py-2.5 bg-green-600 text-white rounded-lg hover:bg-green-700 font-medium transition-colors"
+                >
+                  Ücret Ekle
                 </button>
               </div>
             </form>
