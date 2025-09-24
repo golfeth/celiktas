@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import {
   Home,
@@ -7,6 +7,10 @@ import {
   LogOut,
   User,
   Users as UsersIcon,
+  TrendingUp,
+  ChevronDown,
+  ChevronRight,
+  Wrench,
 } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
 
@@ -14,12 +18,23 @@ const Layout = ({ children, pageTitle }) => {
   const { user, userRole, logout, hasPermission } = useAuth();
   const location = useLocation();
   const navigate = useNavigate();
+  const [isStockMenuOpen, setIsStockMenuOpen] = useState(false);
+  const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
+  const [isHovered, setIsHovered] = useState(false);
 
-  const mainNavigation = [
+  const mainNavigationBeforeStock = [
     { name: 'Özet', href: '/', icon: Home, permission: 'dashboard' },
     { name: 'Müşteriler', href: '/customers', icon: UsersIcon, permission: 'customers' },
-    { name: 'Stok', href: '/products', icon: Package, permission: 'products' },
   ].filter(item => hasPermission(item.permission));
+
+  const mainNavigationAfterStock = [
+    { name: 'Günlük İşlemler', href: '/transactions', icon: TrendingUp, permission: 'dashboard' },
+  ].filter(item => hasPermission(item.permission));
+
+  const stockSubMenu = [
+    { name: 'Stok Yönetimi', href: '/products', icon: Package },
+    { name: 'Araçlar', href: '/cars', icon: Wrench },
+  ];
 
   const secondaryNavigation = [
     { name: 'Ayarlar', href: '/settings', icon: Settings, permission: 'settings' },
@@ -37,34 +52,133 @@ const Layout = ({ children, pageTitle }) => {
     return location.pathname.startsWith(href);
   };
 
+  const isStockActive = () => {
+    return location.pathname.startsWith('/products') || location.pathname.startsWith('/cars');
+  };
+
+  const toggleStockMenu = () => {
+    setIsStockMenuOpen(!isStockMenuOpen);
+  };
+
+  const sidebarWidth = isSidebarCollapsed && !isHovered ? 'w-16' : 'w-64';
+  const showText = !isSidebarCollapsed || isHovered;
+
   return (
     <div className="h-screen bg-gray-50 flex">
       {/* Sidebar */}
-      <div className="fixed inset-y-0 left-0 flex w-64 flex-col">
+      <div 
+        className={`fixed inset-y-0 left-0 flex ${sidebarWidth} flex-col transition-all duration-300 ease-in-out`}
+        onMouseEnter={() => setIsHovered(true)}
+        onMouseLeave={() => setIsHovered(false)}
+      >
         <div className="flex flex-col flex-grow bg-white border-r border-gray-200">
           <div className="flex h-16 items-center px-4">
-            <h1 className="text-2xl font-bold text-gray-900 tracking-wider">ÇELİKTAŞ</h1>
+            {showText && (
+              <h1 className="text-2xl font-bold text-gray-900 tracking-wider">ÇELİKTAŞ</h1>
+            )}
           </div>
           <nav className="flex-1 flex flex-col justify-between px-3 py-4">
-            <div>
-              {mainNavigation.map((item) => {
-                const Icon = item.icon;
-                return (
-                  <Link
-                    key={item.name}
-                    to={item.href}
-                    className={`group flex items-center px-3 py-2.5 text-sm font-medium rounded-lg transition-colors ${
-                      isActive(item.href)
-                        ? 'bg-primary-100 text-primary-900'
-                        : 'text-gray-600 hover:bg-gray-50 hover:text-gray-900'
-                    }`}
-                  >
-                    <Icon className="mr-3 h-5 w-5" />
-                    <span className="truncate">{item.name}</span>
-                  </Link>
-                );
-              })}
-            </div>
+                <div>
+                  {/* Stok Menüsünden Önceki Menüler */}
+                  {mainNavigationBeforeStock.map((item) => {
+                    const Icon = item.icon;
+                    return (
+                      <Link
+                        key={item.name}
+                        to={item.href}
+                        onClick={() => setIsSidebarCollapsed(true)}
+                        className={`group flex items-center px-3 py-2.5 text-sm font-medium rounded-lg transition-colors ${
+                          isActive(item.href)
+                            ? 'bg-primary-100 text-primary-900'
+                            : 'text-gray-600 hover:bg-gray-50 hover:text-gray-900'
+                        }`}
+                        title={!showText ? item.name : ''}
+                      >
+                        <Icon className={`h-5 w-5 ${showText ? 'mr-3' : 'mx-auto'}`} />
+                        {showText && <span className="truncate">{item.name}</span>}
+                      </Link>
+                    );
+                  })}
+                  
+                  {/* Stok Menüsü */}
+                  {hasPermission('products') && (
+                    <div className="mb-2">
+                      <button
+                        onClick={() => {
+                          if (showText) {
+                            toggleStockMenu();
+                          } else {
+                            setIsSidebarCollapsed(false);
+                            setIsStockMenuOpen(true);
+                          }
+                        }}
+                        className={`group flex items-center ${showText ? 'justify-between' : 'justify-center'} w-full px-3 py-2.5 text-sm font-medium rounded-lg transition-colors ${
+                          isStockActive()
+                            ? 'bg-primary-100 text-primary-900'
+                            : 'text-gray-600 hover:bg-gray-50 hover:text-gray-900'
+                        }`}
+                        title={!showText ? 'Stok' : ''}
+                      >
+                        <div className="flex items-center">
+                          <Package className={`h-5 w-5 ${showText ? 'mr-3' : 'mx-auto'}`} />
+                          {showText && <span className="truncate">Stok</span>}
+                        </div>
+                        {showText && (
+                          isStockMenuOpen ? (
+                            <ChevronDown className="h-4 w-4" />
+                          ) : (
+                            <ChevronRight className="h-4 w-4" />
+                          )
+                        )}
+                      </button>
+                      
+                      {/* Alt Menü */}
+                      {isStockMenuOpen && showText && (
+                        <div className="ml-6 mt-1 space-y-1">
+                          {stockSubMenu.map((item) => {
+                            const Icon = item.icon;
+                            return (
+                              <Link
+                                key={item.name}
+                                to={item.href}
+                                onClick={() => setIsSidebarCollapsed(true)}
+                                className={`group flex items-center px-3 py-2 text-sm font-medium rounded-lg transition-colors ${
+                                  isActive(item.href)
+                                    ? 'bg-primary-50 text-primary-700'
+                                    : 'text-gray-500 hover:bg-gray-50 hover:text-gray-700'
+                                }`}
+                              >
+                                <Icon className="mr-3 h-4 w-4" />
+                                <span className="truncate">{item.name}</span>
+                              </Link>
+                            );
+                          })}
+                        </div>
+                      )}
+                    </div>
+                  )}
+
+                  {/* Stok Menüsünden Sonraki Menüler */}
+                  {mainNavigationAfterStock.map((item) => {
+                    const Icon = item.icon;
+                    return (
+                      <Link
+                        key={item.name}
+                        to={item.href}
+                        onClick={() => setIsSidebarCollapsed(true)}
+                        className={`group flex items-center px-3 py-2.5 text-sm font-medium rounded-lg transition-colors ${
+                          isActive(item.href)
+                            ? 'bg-primary-100 text-primary-900'
+                            : 'text-gray-600 hover:bg-gray-50 hover:text-gray-900'
+                        }`}
+                        title={!showText ? item.name : ''}
+                      >
+                        <Icon className={`h-5 w-5 ${showText ? 'mr-3' : 'mx-auto'}`} />
+                        {showText && <span className="truncate">{item.name}</span>}
+                      </Link>
+                    );
+                  })}
+                </div>
             <div>
               {secondaryNavigation.map((item) => {
                 const Icon = item.icon;
@@ -72,14 +186,16 @@ const Layout = ({ children, pageTitle }) => {
                   <Link
                     key={item.name}
                     to={item.href}
+                    onClick={() => setIsSidebarCollapsed(true)}
                     className={`group flex items-center px-3 py-2.5 text-sm font-medium rounded-lg transition-colors ${
                       isActive(item.href)
                         ? 'bg-primary-100 text-primary-900'
                         : 'text-gray-600 hover:bg-gray-50 hover:text-gray-900'
                     }`}
+                    title={!showText ? item.name : ''}
                   >
-                    <Icon className="mr-3 h-5 w-5" />
-                    <span className="truncate">{item.name}</span>
+                    <Icon className={`h-5 w-5 ${showText ? 'mr-3' : 'mx-auto'}`} />
+                    {showText && <span className="truncate">{item.name}</span>}
                   </Link>
                 );
               })}
@@ -89,7 +205,7 @@ const Layout = ({ children, pageTitle }) => {
       </div>
 
       {/* Main content */}
-      <div className="pl-64 flex flex-col flex-1 min-h-0">
+      <div className={`${isSidebarCollapsed && !isHovered ? 'pl-16' : 'pl-64'} flex flex-col flex-1 min-h-0 transition-all duration-300 ease-in-out`}>
         {/* Top bar */}
         <div className="sticky top-0 z-40 flex h-16 shrink-0 items-center gap-x-4 border-b border-gray-200 bg-white px-4 shadow-sm">
           <div className="flex flex-1 gap-x-4 self-stretch">

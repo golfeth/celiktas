@@ -1352,5 +1352,568 @@ export const salesAPI = {
   }
 };
 
+// Transaction Tracking API - Dynamic data fetching
+export const transactionAPI = {
+  // Get balance transactions (only paid ones) for a specific period
+  getBalanceTransactions: async (params = {}) => {
+    try {
+      let query = supabase
+        .from('balance_transactions')
+        .select(`
+          *,
+          customers!inner(
+            id,
+            first_name,
+            last_name
+          ),
+          product_operation_details!inner(
+            id,
+            product_operations!inner(
+              id,
+              product_name,
+              model,
+              brand
+            )
+          )
+        `)
+        .eq('type', 'payment') // Only paid transactions
+        .order('created_at', { ascending: false });
+
+      // Apply date filters - use created_at for more accurate filtering
+      if (params.startDate) {
+        const startDate = new Date(params.startDate);
+        startDate.setHours(0, 0, 0, 0);
+        query = query.gte('created_at', startDate.toISOString());
+      }
+      if (params.endDate) {
+        const endDate = new Date(params.endDate);
+        endDate.setHours(23, 59, 59, 999);
+        query = query.lte('created_at', endDate.toISOString());
+      }
+
+      // Apply search filter
+      if (params.search) {
+        query = query.or(`description.ilike.%${params.search}%, customers.first_name.ilike.%${params.search}%, customers.last_name.ilike.%${params.search}%, product_operation_details.product_operations.product_name.ilike.%${params.search}%, product_operation_details.product_operations.model.ilike.%${params.search}%, product_operation_details.product_operations.brand.ilike.%${params.search}%`);
+      }
+
+      // Pagination
+      if (params.limit) {
+        query = query.limit(params.limit);
+      }
+
+      const { data, error } = await query;
+
+      if (error) throw error;
+
+      // Transform data for frontend
+      const transactions = data?.map(transaction => ({
+        id: transaction.id,
+        customerName: `${transaction.customers.first_name} ${transaction.customers.last_name}`.trim(),
+        productName: transaction.product_operation_details?.product_operations?.product_name || transaction.description,
+        model: transaction.product_operation_details?.product_operations?.model || '',
+        brand: transaction.product_operation_details?.product_operations?.brand || '',
+        transactionType: transaction.description,
+        amount: parseFloat(transaction.amount),
+        date: transaction.transaction_date,
+        isPayment: transaction.type === 'payment',
+        notes: transaction.notes
+      })) || [];
+
+      return { data: { transactions } };
+    } catch (error) {
+      console.error('Get balance transactions error:', error);
+      throw error;
+    }
+  },
+
+  // Get sales for a specific period
+  getSales: async (params = {}) => {
+    try {
+      let query = supabase
+        .from('sales')
+        .select(`
+          *,
+          products!inner(
+            id,
+            name,
+            product_code,
+            brand
+          )
+        `)
+        .order('created_at', { ascending: false });
+
+      // Apply date filters - use created_at for consistent filtering
+      if (params.startDate) {
+        const startDate = new Date(params.startDate);
+        startDate.setHours(0, 0, 0, 0);
+        query = query.gte('created_at', startDate.toISOString());
+      }
+      if (params.endDate) {
+        const endDate = new Date(params.endDate);
+        endDate.setHours(23, 59, 59, 999);
+        query = query.lte('created_at', endDate.toISOString());
+      }
+
+      // Apply search filter
+      if (params.search) {
+        query = query.or(`products.name.ilike.%${params.search}%, products.brand.ilike.%${params.search}%`);
+      }
+
+      // Pagination
+      if (params.limit) {
+        query = query.limit(params.limit);
+      }
+
+      const { data, error } = await query;
+
+      if (error) throw error;
+
+      // Transform data for frontend
+      const sales = data?.map(sale => ({
+        id: sale.id,
+        customerName: 'Stok Satışı', // Since sales don't have customer info
+        productName: sale.products.name,
+        salesId: `S${sale.sale_date.split('T')[0].replace(/-/g, '')}-${sale.id.substring(0, 8).toUpperCase()}`,
+        amount: parseFloat(sale.total_price),
+        date: sale.sale_date,
+        quantity: sale.quantity,
+        unitPrice: parseFloat(sale.unit_price),
+        productCode: sale.products.product_code,
+        brand: sale.products.brand
+      })) || [];
+
+      return { data: { sales } };
+    } catch (error) {
+      console.error('Get sales error:', error);
+      throw error;
+    }
+  },
+
+  // Get daily data
+  getDailyData: async (date, searchParams = {}) => {
+    const startDate = new Date(date);
+    startDate.setHours(0, 0, 0, 0);
+    const endDate = new Date(date);
+    endDate.setHours(23, 59, 59, 999);
+
+    const [balanceResponse, salesResponse] = await Promise.all([
+      transactionAPI.getBalanceTransactions({
+        startDate: startDate.toISOString(),
+        endDate: endDate.toISOString(),
+        search: searchParams.customerSearch || '',
+        limit: 50
+      }),
+      transactionAPI.getSales({
+        startDate: startDate.toISOString(),
+        endDate: endDate.toISOString(),
+        search: searchParams.productSearch || '',
+        limit: 50
+      })
+    ]);
+
+    return {
+      balanceTransactions: balanceResponse.data.transactions,
+      sales: salesResponse.data.sales
+    };
+  },
+
+  // Get weekly data
+  getWeeklyData: async (endDate, searchParams = {}) => {
+    const end = new Date(endDate);
+    end.setHours(23, 59, 59, 999);
+    const start = new Date(end);
+    start.setDate(start.getDate() - 6);
+    start.setHours(0, 0, 0, 0);
+
+    const [balanceResponse, salesResponse] = await Promise.all([
+      transactionAPI.getBalanceTransactions({
+        startDate: start.toISOString(),
+        endDate: end.toISOString(),
+        search: searchParams.customerSearch || '',
+        limit: 100
+      }),
+      transactionAPI.getSales({
+        startDate: start.toISOString(),
+        endDate: end.toISOString(),
+        search: searchParams.productSearch || '',
+        limit: 100
+      })
+    ]);
+
+    return {
+      balanceTransactions: balanceResponse.data.transactions,
+      sales: salesResponse.data.sales
+    };
+  },
+
+  // Get monthly data
+  getMonthlyData: async (date, searchParams = {}) => {
+    const selectedDate = new Date(date);
+    const year = selectedDate.getFullYear();
+    const month = selectedDate.getMonth();
+    
+    const startDate = new Date(year, month, 1);
+    startDate.setHours(0, 0, 0, 0);
+    const endDate = new Date(year, month + 1, 0);
+    endDate.setHours(23, 59, 59, 999);
+
+    const [balanceResponse, salesResponse] = await Promise.all([
+      transactionAPI.getBalanceTransactions({
+        startDate: startDate.toISOString(),
+        endDate: endDate.toISOString(),
+        search: searchParams.customerSearch || '',
+        limit: 200
+      }),
+      transactionAPI.getSales({
+        startDate: startDate.toISOString(),
+        endDate: endDate.toISOString(),
+        search: searchParams.productSearch || '',
+        limit: 200
+      })
+    ]);
+
+    return {
+      balanceTransactions: balanceResponse.data.transactions,
+      sales: salesResponse.data.sales
+    };
+  },
+
+  // Get summary statistics
+  getSummaryStats: async (params = {}) => {
+    try {
+      const [balanceResponse, salesResponse] = await Promise.all([
+        transactionAPI.getBalanceTransactions(params),
+        transactionAPI.getSales(params)
+      ]);
+
+      const payments = balanceResponse.data.transactions;
+      const sales = salesResponse.data.sales;
+
+      const paymentsTotal = payments.reduce((sum, transaction) => sum + transaction.amount, 0);
+      const salesTotal = sales.reduce((sum, sale) => sum + sale.amount, 0);
+
+      return {
+        payments: { count: payments.length, total: paymentsTotal },
+        sales: { count: sales.length, total: salesTotal }
+      };
+    } catch (error) {
+      console.error('Get summary stats error:', error);
+      throw error;
+    }
+  }
+};
+
+// Cars API
+export const carsAPI = {
+  // Get all cars with product details
+  getAll: async (params = {}) => {
+    try {
+      let query = supabase
+        .from('cars')
+        .select(`
+          *,
+          products(
+            id,
+            name,
+            brand,
+            product_code
+          )
+        `)
+        .order('created_at', { ascending: false });
+
+      // Apply search filter
+      if (params.search) {
+        query = query.or(`plate.ilike.%${params.search}%, products.name.ilike.%${params.search}%, products.brand.ilike.%${params.search}%`);
+      }
+
+      // Apply pagination
+      if (params.limit) {
+        query = query.limit(params.limit);
+      }
+      if (params.offset) {
+        query = query.range(params.offset, params.offset + (params.limit || 10) - 1);
+      }
+
+      const { data, error } = await query;
+
+      if (error) {
+        console.error('Get cars error:', error);
+        throw error;
+      }
+
+      // Transform data for frontend
+      const cars = data?.map(car => ({
+        id: car.id,
+        plate: car.plate,
+        productId: car.product_id,
+        productName: car.products?.name || 'Ürün atanmamış',
+        productBrand: car.products?.brand || '',
+        productCode: car.products?.product_code || '',
+        createdAt: car.created_at,
+        createdBy: car.created_by
+      })) || [];
+
+      return { data: { cars } };
+    } catch (error) {
+      console.error('Get cars error:', error);
+      throw error;
+    }
+  },
+
+  // Create a new car
+  create: async (carData) => {
+    try {
+      const insertData = {
+        plate: carData.plate.toUpperCase(),
+        created_by: carData.createdBy
+      };
+      
+      // Only add product_id if it's not null
+      if (carData.productId) {
+        insertData.product_id = carData.productId;
+      }
+
+      const { data, error } = await supabase
+        .from('cars')
+        .insert([insertData])
+        .select(`
+          *,
+          products(
+            id,
+            name,
+            brand,
+            product_code
+          )
+        `)
+        .single();
+
+      if (error) {
+        console.error('Create car error:', error);
+        throw error;
+      }
+
+      // Transform data for frontend
+      const car = {
+        id: data.id,
+        plate: data.plate,
+        productId: data.product_id,
+        productName: data.products?.name || 'Ürün atanmamış',
+        productBrand: data.products?.brand || '',
+        productCode: data.products?.product_code || '',
+        createdAt: data.created_at,
+        createdBy: data.created_by
+      };
+
+      return { data: { car } };
+    } catch (error) {
+      console.error('Create car error:', error);
+      throw error;
+    }
+  },
+
+  // Update a car
+  update: async (carId, carData) => {
+    try {
+      const { data, error } = await supabase
+        .from('cars')
+        .update({
+          plate: carData.plate?.toUpperCase(),
+          updated_by: carData.updatedBy
+        })
+        .eq('id', carId)
+        .select(`
+          *,
+          products(
+            id,
+            name,
+            brand,
+            product_code
+          )
+        `)
+        .single();
+
+      if (error) {
+        console.error('Update car error:', error);
+        throw error;
+      }
+
+      // Transform data for frontend
+      const car = {
+        id: data.id,
+        plate: data.plate,
+        productId: data.product_id,
+        productName: data.products?.name || 'Ürün atanmamış',
+        productBrand: data.products?.brand || '',
+        productCode: data.products?.product_code || '',
+        createdAt: data.created_at,
+        createdBy: data.created_by
+      };
+
+      return { data: { car } };
+    } catch (error) {
+      console.error('Update car error:', error);
+      throw error;
+    }
+  },
+
+  // Delete a car
+  delete: async (carId) => {
+    try {
+      const { error } = await supabase
+        .from('cars')
+        .delete()
+        .eq('id', carId);
+
+      if (error) {
+        console.error('Delete car error:', error);
+        throw error;
+      }
+
+      return { data: { success: true } };
+    } catch (error) {
+      console.error('Delete car error:', error);
+      throw error;
+    }
+  }
+};
+
+// Car Transfers API
+export const carTransfersAPI = {
+  // Get transfers for a specific car
+  getByCarId: async (carId, params = {}) => {
+    try {
+      let query = supabase
+        .from('car_transfers')
+        .select(`
+          *,
+          products(
+            id,
+            name,
+            brand,
+            product_code
+          )
+        `)
+        .eq('car_id', carId)
+        .order('transfer_date', { ascending: false });
+
+      // Apply search filter
+      if (params.search) {
+        query = query.or(`products.name.ilike.%${params.search}%, products.brand.ilike.%${params.search}%`);
+      }
+
+      // Apply date filters
+      if (params.startDate) {
+        const startDate = new Date(params.startDate);
+        startDate.setHours(0, 0, 0, 0);
+        query = query.gte('transfer_date', startDate.toISOString());
+      }
+      if (params.endDate) {
+        const endDate = new Date(params.endDate);
+        endDate.setHours(23, 59, 59, 999);
+        query = query.lte('transfer_date', endDate.toISOString());
+      }
+
+      const { data, error } = await query;
+
+      if (error) {
+        console.error('Get car transfers error:', error);
+        throw error;
+      }
+
+      // Transform data for frontend
+      const transfers = data?.map(transfer => ({
+        id: transfer.id,
+        carId: transfer.car_id,
+        productId: transfer.product_id,
+        productName: transfer.products.name,
+        productBrand: transfer.products.brand,
+        productModel: transfer.products.model,
+        productCode: transfer.products.product_code,
+        quantity: transfer.quantity,
+        transferDate: transfer.transfer_date,
+        notes: transfer.notes,
+        createdAt: transfer.created_at,
+        createdBy: transfer.created_by
+      })) || [];
+
+      return { data: { transfers } };
+    } catch (error) {
+      console.error('Get car transfers error:', error);
+      throw error;
+    }
+  },
+
+  // Create a new transfer
+  create: async (transferData) => {
+    try {
+      const { data, error } = await supabase
+        .from('car_transfers')
+        .insert([{
+          car_id: transferData.carId,
+          product_id: transferData.productId,
+          quantity: transferData.quantity,
+          notes: transferData.notes,
+          created_by: transferData.createdBy
+        }])
+        .select(`
+          *,
+          products(
+            id,
+            name,
+            brand,
+            product_code
+          )
+        `)
+        .single();
+
+      if (error) {
+        console.error('Create car transfer error:', error);
+        throw error;
+      }
+
+      // Transform data for frontend
+      const transfer = {
+        id: data.id,
+        carId: data.car_id,
+        productId: data.product_id,
+        productName: data.products.name,
+        productBrand: data.products.brand,
+        productModel: data.products.model,
+        productCode: data.products.product_code,
+        quantity: data.quantity,
+        transferDate: data.transfer_date,
+        notes: data.notes,
+        createdAt: data.created_at,
+        createdBy: data.created_by
+      };
+
+      return { data: { transfer } };
+    } catch (error) {
+      console.error('Create car transfer error:', error);
+      throw error;
+    }
+  },
+
+  // Delete a transfer
+  delete: async (transferId) => {
+    try {
+      const { error } = await supabase
+        .from('car_transfers')
+        .delete()
+        .eq('id', transferId);
+
+      if (error) {
+        console.error('Delete car transfer error:', error);
+        throw error;
+      }
+
+      return { data: { success: true } };
+    } catch (error) {
+      console.error('Delete car transfer error:', error);
+      throw error;
+    }
+  }
+};
+
 const apiUtils = { supabase };
 export default apiUtils;

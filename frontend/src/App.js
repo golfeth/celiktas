@@ -10,6 +10,8 @@ import ProductDetail from './pages/ProductDetail';
 import Customers from './pages/Customers';
 import CustomerDetails from './pages/CustomerDetails';
 import ProductOperations from './pages/ProductOperations';
+import TransactionTracking from './pages/TransactionTracking';
+import Cars from './pages/Cars';
 import Settings from './pages/Settings';
 
 // Protected Route component (currently unused but kept for future use)
@@ -156,6 +158,28 @@ const AppRoutes = () => {
         element={
           <PermissionRoute permission="customers">
             <ProductOperations />
+          </PermissionRoute>
+        }
+      />
+
+      <Route
+        path="/transactions"
+        element={
+          <PermissionRoute permission="dashboard">
+            <Layout pageTitle="Günlük İşlemler">
+              <TransactionTracking />
+            </Layout>
+          </PermissionRoute>
+        }
+      />
+
+      <Route
+        path="/cars"
+        element={
+          <PermissionRoute permission="products">
+            <Layout pageTitle="Araç Stokları">
+              <Cars />
+            </Layout>
           </PermissionRoute>
         }
       />

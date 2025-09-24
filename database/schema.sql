@@ -316,5 +316,73 @@ BEGIN
     END IF;
 END $$;
 
+-- Cars Table (Araçlar)
+CREATE TABLE IF NOT EXISTS cars (
+    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    plate VARCHAR(20) NOT NULL UNIQUE,
+    product_id UUID REFERENCES products(id), -- Nullable, araç ekleme sadece plaka ile
+    created_at TIMESTAMPTZ DEFAULT NOW(),
+    updated_at TIMESTAMPTZ DEFAULT NOW(),
+    created_by UUID REFERENCES auth.users(id),
+    updated_by UUID REFERENCES auth.users(id)
+);
+
+-- Make product_id nullable for existing cars table
+ALTER TABLE cars ALTER COLUMN product_id DROP NOT NULL;
+
+-- Car Transfers Table (Araçlara Transfer Edilen Ürünler)
+CREATE TABLE IF NOT EXISTS car_transfers (
+    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    car_id UUID REFERENCES cars(id) ON DELETE CASCADE,
+    product_id UUID REFERENCES products(id) NOT NULL,
+    quantity INTEGER NOT NULL DEFAULT 1,
+    transfer_date TIMESTAMPTZ DEFAULT NOW(),
+    notes TEXT,
+    created_at TIMESTAMPTZ DEFAULT NOW(),
+    created_by UUID REFERENCES auth.users(id)
+);
+
+-- Indexes for new tables
+CREATE INDEX IF NOT EXISTS idx_cars_plate ON cars(plate);
+CREATE INDEX IF NOT EXISTS idx_cars_product_id ON cars(product_id);
+CREATE INDEX IF NOT EXISTS idx_cars_created_at ON cars(created_at);
+
+CREATE INDEX IF NOT EXISTS idx_car_transfers_car_id ON car_transfers(car_id);
+CREATE INDEX IF NOT EXISTS idx_car_transfers_product_id ON car_transfers(product_id);
+CREATE INDEX IF NOT EXISTS idx_car_transfers_transfer_date ON car_transfers(transfer_date);
+CREATE INDEX IF NOT EXISTS idx_car_transfers_created_at ON car_transfers(created_at);
+
+-- RLS for new tables
+ALTER TABLE cars ENABLE ROW LEVEL SECURITY;
+ALTER TABLE car_transfers ENABLE ROW LEVEL SECURITY;
+
+-- Policies for new tables
+DO $$ 
+BEGIN
+    IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE tablename = 'cars' AND policyname = 'Enable read access for authenticated users') THEN
+        CREATE POLICY "Enable read access for authenticated users" ON cars FOR SELECT USING (auth.role() = 'authenticated');
+    END IF;
+    
+    IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE tablename = 'cars' AND policyname = 'Enable all access for authenticated users') THEN
+        CREATE POLICY "Enable all access for authenticated users" ON cars FOR ALL USING (auth.role() = 'authenticated');
+    END IF;
+    
+    IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE tablename = 'car_transfers' AND policyname = 'Enable read access for authenticated users') THEN
+        CREATE POLICY "Enable read access for authenticated users" ON car_transfers FOR SELECT USING (auth.role() = 'authenticated');
+    END IF;
+    
+    IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE tablename = 'car_transfers' AND policyname = 'Enable all access for authenticated users') THEN
+        CREATE POLICY "Enable all access for authenticated users" ON car_transfers FOR ALL USING (auth.role() = 'authenticated');
+    END IF;
+END $$;
+
+-- Create triggers for updated_at
+DO $$ 
+BEGIN
+    IF NOT EXISTS (SELECT 1 FROM pg_trigger WHERE tgname = 'update_cars_updated_at') THEN
+        CREATE TRIGGER update_cars_updated_at BEFORE UPDATE ON cars FOR EACH ROW EXECUTE FUNCTION update_updated_at_column();
+    END IF;
+END $$;
+
 -- Note: You'll need to create a user first through Supabase Auth, then you can insert products and customers
 -- The created_by field should reference actual user IDs from auth.users table
