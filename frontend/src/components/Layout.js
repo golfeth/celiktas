@@ -10,7 +10,7 @@ import {
   TrendingUp,
   ChevronDown,
   ChevronRight,
-  Wrench,
+  Car,
 } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
 
@@ -33,7 +33,7 @@ const Layout = ({ children, pageTitle }) => {
 
   const stockSubMenu = [
     { name: 'Stok Yönetimi', href: '/products', icon: Package },
-    { name: 'Araçlar', href: '/cars', icon: Wrench },
+    { name: 'Araçlar', href: '/cars', icon: Car },
   ];
 
   const secondaryNavigation = [

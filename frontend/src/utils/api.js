@@ -185,6 +185,164 @@ export const productsAPI = {
 
     if (error) throw error;
     return { data };
+  },
+
+  updateStock: async (productId, quantityToAdd, movementData = {}) => {
+    try {
+      // First get current stock
+      const { data: product, error: fetchError } = await supabase
+        .from('products')
+        .select('stock')
+        .eq('id', productId)
+        .single();
+
+      if (fetchError) throw fetchError;
+
+      const previousStock = product.stock || 0;
+      const newStock = previousStock + quantityToAdd;
+
+      // Update stock
+      const { data, error } = await supabase
+        .from('products')
+        .update({ stock: newStock })
+        .eq('id', productId)
+        .select()
+        .single();
+
+      if (error) throw error;
+
+      // Create stock movement record if movementData is provided
+      if (movementData.movementType) {
+        try {
+          await stockMovementsAPI.create({
+            productId: productId,
+            movementType: movementData.movementType,
+            quantity: Math.abs(quantityToAdd),
+            previousStock: previousStock,
+            newStock: newStock,
+            referenceType: movementData.referenceType || 'manual_adjustment',
+            referenceId: movementData.referenceId || null,
+            notes: movementData.notes || null,
+            createdBy: movementData.createdBy || null
+          });
+        } catch (movementError) {
+          console.error('Stock movement creation error:', movementError);
+          // Don't throw error, just log it
+        }
+      }
+
+      return { data };
+    } catch (error) {
+      console.error('Update stock error:', error);
+      throw error;
+    }
+  }
+};
+
+// Stock Movements API
+export const stockMovementsAPI = {
+  // Create a stock movement record
+  create: async (movementData) => {
+    try {
+      const { data, error } = await supabase
+        .from('stock_movements')
+        .insert([{
+          product_id: movementData.productId,
+          movement_type: movementData.movementType,
+          quantity: movementData.quantity,
+          previous_stock: movementData.previousStock,
+          new_stock: movementData.newStock,
+          reference_type: movementData.referenceType,
+          reference_id: movementData.referenceId,
+          notes: movementData.notes,
+          created_by: movementData.createdBy
+        }])
+        .select()
+        .single();
+
+      if (error) throw error;
+      return { data };
+    } catch (error) {
+      console.error('Create stock movement error:', error);
+      throw error;
+    }
+  },
+
+  // Get stock movements for a product
+  getByProduct: async (productId, params = {}) => {
+    try {
+      let query = supabase
+        .from('stock_movements')
+        .select('*')
+        .eq('product_id', productId)
+        .order('created_at', { ascending: false });
+
+      if (params.limit) {
+        query = query.limit(params.limit);
+      }
+
+      if (params.startDate) {
+        query = query.gte('created_at', params.startDate);
+      }
+
+      if (params.endDate) {
+        query = query.lte('created_at', params.endDate);
+      }
+
+      const { data, error } = await query;
+
+      if (error) throw error;
+      return { data };
+    } catch (error) {
+      console.error('Get stock movements error:', error);
+      throw error;
+    }
+  },
+
+  // Get all stock movements with filters
+  getAll: async (params = {}) => {
+    try {
+      let query = supabase
+        .from('stock_movements')
+        .select(`
+          *,
+          products(
+            id,
+            name,
+            brand,
+            product_code
+          )
+        `)
+        .order('created_at', { ascending: false });
+
+      if (params.movementType) {
+        query = query.eq('movement_type', params.movementType);
+      }
+
+      if (params.referenceType) {
+        query = query.eq('reference_type', params.referenceType);
+      }
+
+      if (params.startDate) {
+        query = query.gte('created_at', params.startDate);
+      }
+
+      if (params.endDate) {
+        query = query.lte('created_at', params.endDate);
+      }
+
+      if (params.limit) {
+        query = query.limit(params.limit);
+      }
+
+      const { data, error } = await query;
+
+      if (error) throw error;
+      return { data };
+    } catch (error) {
+      console.error('Get all stock movements error:', error);
+      throw error;
+    }
   }
 };
 
@@ -1578,6 +1736,67 @@ export const transactionAPI = {
     };
   },
 
+  // Get car transfers for a specific period
+  getCarTransfers: async (params = {}) => {
+    try {
+      let query = supabase
+        .from('car_transfers')
+        .select(`
+          *,
+          cars!inner(
+            id,
+            plate
+          ),
+          products!inner(
+            id,
+            name,
+            brand,
+            product_code
+          )
+        `)
+        .order('created_at', { ascending: false });
+
+      // Apply date filters
+      if (params.startDate) {
+        const startDate = new Date(params.startDate);
+        startDate.setHours(0, 0, 0, 0);
+        query = query.gte('created_at', startDate.toISOString());
+      }
+      if (params.endDate) {
+        const endDate = new Date(params.endDate);
+        endDate.setHours(23, 59, 59, 999);
+        query = query.lte('created_at', endDate.toISOString());
+      }
+
+      // Pagination
+      if (params.limit) {
+        query = query.limit(params.limit);
+      }
+
+      const { data, error } = await query;
+
+      if (error) throw error;
+
+      // Transform data for frontend
+      const transfers = data?.map(transfer => ({
+        id: transfer.id,
+        carPlate: transfer.cars.plate,
+        productName: transfer.products.name,
+        productBrand: transfer.products.brand,
+        productCode: transfer.products.product_code,
+        quantity: transfer.quantity,
+        transferDate: transfer.transfer_date,
+        notes: transfer.notes,
+        createdAt: transfer.created_at
+      })) || [];
+
+      return { data: { transfers } };
+    } catch (error) {
+      console.error('Get car transfers error:', error);
+      throw error;
+    }
+  },
+
   // Get summary statistics
   getSummaryStats: async (params = {}) => {
     try {
@@ -1853,6 +2072,7 @@ export const carTransfersAPI = {
           product_id: transferData.productId,
           quantity: transferData.quantity,
           notes: transferData.notes,
+          transfer_date: new Date().toISOString(),
           created_by: transferData.createdBy
         }])
         .select(`

@@ -239,11 +239,32 @@ CREATE TABLE IF NOT EXISTS product_operation_details (
     updated_by UUID REFERENCES auth.users(id)
 );
 
+-- Stock Movements Table
+CREATE TABLE IF NOT EXISTS stock_movements (
+    id SERIAL PRIMARY KEY,
+    product_id UUID NOT NULL REFERENCES products(id) ON DELETE CASCADE,
+    movement_type VARCHAR(20) NOT NULL CHECK (movement_type IN ('in', 'out', 'adjustment', 'transfer_in', 'transfer_out')),
+    quantity INTEGER NOT NULL,
+    previous_stock INTEGER NOT NULL,
+    new_stock INTEGER NOT NULL,
+    reference_type VARCHAR(50), -- 'sale', 'transfer', 'manual_adjustment', 'car_transfer'
+    reference_id INTEGER, -- ID of the related record (sale_id, transfer_id, etc.)
+    notes TEXT,
+    created_by UUID REFERENCES auth.users(id),
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
+);
+
+-- Indexes for stock_movements
+CREATE INDEX IF NOT EXISTS idx_stock_movements_product_id ON stock_movements(product_id);
+CREATE INDEX IF NOT EXISTS idx_stock_movements_created_at ON stock_movements(created_at);
+CREATE INDEX IF NOT EXISTS idx_stock_movements_movement_type ON stock_movements(movement_type);
+CREATE INDEX IF NOT EXISTS idx_stock_movements_reference ON stock_movements(reference_type, reference_id);
 
 -- RLS for new tables
 ALTER TABLE balance_transactions ENABLE ROW LEVEL SECURITY;
 ALTER TABLE product_operations ENABLE ROW LEVEL SECURITY;
 ALTER TABLE product_operation_details ENABLE ROW LEVEL SECURITY;
+ALTER TABLE stock_movements ENABLE ROW LEVEL SECURITY;
 
 -- Policies for new tables
 DO $$ 
@@ -270,6 +291,14 @@ BEGIN
     
     IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE tablename = 'product_operation_details' AND policyname = 'Enable all access for authenticated users') THEN
         CREATE POLICY "Enable all access for authenticated users" ON product_operation_details FOR ALL USING (auth.role() = 'authenticated');
+    END IF;
+    
+    IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE tablename = 'stock_movements' AND policyname = 'Enable read access for authenticated users') THEN
+        CREATE POLICY "Enable read access for authenticated users" ON stock_movements FOR SELECT USING (auth.role() = 'authenticated');
+    END IF;
+    
+    IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE tablename = 'stock_movements' AND policyname = 'Enable all access for authenticated users') THEN
+        CREATE POLICY "Enable all access for authenticated users" ON stock_movements FOR ALL USING (auth.role() = 'authenticated');
     END IF;
 END $$;
 

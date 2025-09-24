@@ -4,7 +4,10 @@ import {
   TrendingUp, 
   ShoppingCart,
   ChevronLeft,
-  ChevronRight
+  ChevronRight,
+  ArrowRight,
+  ArrowLeft,
+  Package
 } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
 import { useNotification } from '../contexts/NotificationContext';
@@ -22,9 +25,11 @@ const TransactionTracking = () => {
   // State for transactions and sales
   const [balanceTransactions, setBalanceTransactions] = useState([]);
   const [sales, setSales] = useState([]);
+  const [carTransfers, setCarTransfers] = useState([]);
   const [summary, setSummary] = useState({
     payments: { count: 0, total: 0 },
-    sales: { count: 0, total: 0 }
+    sales: { count: 0, total: 0 },
+    transfers: { count: 0 }
   });
 
   
@@ -42,15 +47,17 @@ const TransactionTracking = () => {
   const calculateSummary = useCallback(() => {
     const payments = paidBalanceTransactions;
     const salesData = sales;
+    const transfersData = carTransfers;
     
     const paymentsTotal = payments.reduce((sum, transaction) => sum + transaction.amount, 0);
     const salesTotal = salesData.reduce((sum, sale) => sum + sale.amount, 0);
     
     setSummary({
       payments: { count: payments.length, total: paymentsTotal },
-      sales: { count: salesData.length, total: salesTotal }
+      sales: { count: salesData.length, total: salesTotal },
+      transfers: { count: transfersData.length }
     });
-  }, [paidBalanceTransactions, sales]);
+  }, [paidBalanceTransactions, sales, carTransfers]);
 
   useEffect(() => {
     calculateSummary();
@@ -109,23 +116,57 @@ const TransactionTracking = () => {
       };
 
       let data;
+      let transfersData;
       
       switch (dateFilter) {
         case 'daily':
           data = await transactionAPI.getDailyData(currentDate, searchParams);
+          transfersData = await transactionAPI.getCarTransfers({
+            startDate: new Date(currentDate).setHours(0, 0, 0, 0),
+            endDate: new Date(currentDate).setHours(23, 59, 59, 999),
+            limit: 50
+          });
           break;
         case 'weekly':
           data = await transactionAPI.getWeeklyData(currentDate, searchParams);
+          const end = new Date(currentDate);
+          end.setHours(23, 59, 59, 999);
+          const start = new Date(end);
+          start.setDate(start.getDate() - 6);
+          start.setHours(0, 0, 0, 0);
+          transfersData = await transactionAPI.getCarTransfers({
+            startDate: start.toISOString(),
+            endDate: end.toISOString(),
+            limit: 100
+          });
           break;
         case 'monthly':
           data = await transactionAPI.getMonthlyData(currentDate, searchParams);
+          const selectedDate = new Date(currentDate);
+          const year = selectedDate.getFullYear();
+          const month = selectedDate.getMonth();
+          const monthStart = new Date(year, month, 1);
+          monthStart.setHours(0, 0, 0, 0);
+          const monthEnd = new Date(year, month + 1, 0);
+          monthEnd.setHours(23, 59, 59, 999);
+          transfersData = await transactionAPI.getCarTransfers({
+            startDate: monthStart.toISOString(),
+            endDate: monthEnd.toISOString(),
+            limit: 200
+          });
           break;
         default:
           data = await transactionAPI.getDailyData(currentDate, searchParams);
+          transfersData = await transactionAPI.getCarTransfers({
+            startDate: new Date(currentDate).setHours(0, 0, 0, 0),
+            endDate: new Date(currentDate).setHours(23, 59, 59, 999),
+            limit: 50
+          });
       }
 
       setBalanceTransactions(data.balanceTransactions);
       setSales(data.sales);
+      setCarTransfers(transfersData.data.transfers);
     } catch (error) {
       console.error('Error fetching data:', error);
       if (showErrorToast) {
@@ -133,6 +174,7 @@ const TransactionTracking = () => {
       }
       setBalanceTransactions([]);
       setSales([]);
+      setCarTransfers([]);
     } finally {
       setLoading(false);
     }
@@ -237,7 +279,7 @@ const TransactionTracking = () => {
 
       {/* Summary Cards */}
       <div className="bg-white border-b border-gray-200 px-6 py-4">
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
           {/* Payments Card */}
           <div className="bg-white border border-gray-200 rounded-lg p-6">
             <div className="flex items-center justify-between">
@@ -277,6 +319,21 @@ const TransactionTracking = () => {
               </div>
             </div>
           </div>
+
+          {/* Transfers Card */}
+          <div className="bg-white border border-gray-200 rounded-lg p-6">
+            <div className="flex items-center justify-between">
+              <div>
+                <h3 className="text-lg font-semibold text-gray-900">Araç Transferleri</h3>
+                <p className="text-sm text-purple-600 font-medium">
+                  {summary.transfers.count} transfer
+                </p>
+              </div>
+              <div className="text-right">
+                <Package className="w-8 h-8 text-purple-600 mx-auto" />
+              </div>
+            </div>
+          </div>
         </div>
       </div>
 
@@ -289,7 +346,6 @@ const TransactionTracking = () => {
               Müşteri İşlemleri
             </h2>
           </div>
-          
           
           <div className="space-y-3">
             {loading ? (
@@ -335,17 +391,13 @@ const TransactionTracking = () => {
           </div>
         </div>
 
-        {/* Right Side - Sales */}
-        <div className="flex-1 bg-white p-6 overflow-y-auto">
+        {/* Middle - Sales */}
+        <div className="flex-1 bg-white border-r border-gray-200 p-6 overflow-y-auto">
           <div className="flex items-center justify-between mb-4">
             <h2 className="text-lg font-semibold text-gray-900">
               Ürün Satışları
             </h2>
-            <button className="text-blue-600 hover:text-blue-700 text-sm font-medium">
-              Tümünü Gör
-            </button>
           </div>
-          
           
           <div className="space-y-3">
             {loading ? (
@@ -380,6 +432,68 @@ const TransactionTracking = () => {
               <div className="text-center py-8 text-gray-500">
                 <ShoppingCart className="w-12 h-12 mx-auto mb-4 text-gray-300" />
                 <p>Henüz satış işlemi bulunmuyor</p>
+              </div>
+            )}
+          </div>
+        </div>
+
+        {/* Right Side - Car Transfers */}
+        <div className="flex-1 bg-white p-6 overflow-y-auto">
+          <div className="flex items-center justify-between mb-4">
+            <h2 className="text-lg font-semibold text-gray-900">
+              Araç Transferleri
+            </h2>
+          </div>
+          
+          <div className="space-y-3">
+            {loading ? (
+              <div className="text-center py-8 text-gray-500">
+                <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600 mx-auto mb-4"></div>
+                <p>Transferler yükleniyor...</p>
+              </div>
+            ) : carTransfers.length > 0 ? (
+              carTransfers.map((transfer) => {
+                const isReturn = transfer.notes && transfer.notes.includes('azaltma');
+                return (
+                  <div
+                    key={transfer.id}
+                    className={`flex items-center justify-between p-4 rounded-lg hover:bg-opacity-80 transition-colors ${
+                      isReturn 
+                        ? 'bg-orange-50 hover:bg-orange-100' 
+                        : 'bg-purple-50 hover:bg-purple-100'
+                    }`}
+                  >
+                    <div className="flex items-center space-x-3">
+                      {isReturn ? (
+                        <ArrowLeft className="w-5 h-5 text-orange-600" />
+                      ) : (
+                        <ArrowRight className="w-5 h-5 text-purple-600" />
+                      )}
+                      <div>
+                        <p className="font-medium text-gray-900">{transfer.carPlate}</p>
+                        <p className="text-sm text-gray-500">{transfer.productBrand} {transfer.productName}</p>
+                        <p className={`text-sm font-medium ${
+                          isReturn ? 'text-orange-600' : 'text-purple-600'
+                        }`}>
+                          {isReturn ? 'Stoğa' : 'Araca'} - {transfer.quantity} adet
+                        </p>
+                      </div>
+                    </div>
+                    <div className="text-right">
+                      <p className="text-sm text-gray-500">{formatDateShort(new Date(transfer.transferDate))}</p>
+                      {transfer.notes && (
+                        <p className="text-xs text-gray-400 mt-1 max-w-32 truncate" title={transfer.notes}>
+                          {transfer.notes}
+                        </p>
+                      )}
+                    </div>
+                  </div>
+                );
+              })
+            ) : (
+              <div className="text-center py-8 text-gray-500">
+                <Package className="w-12 h-12 mx-auto mb-4 text-gray-300" />
+                <p>Henüz araç transferi bulunmuyor</p>
               </div>
             )}
           </div>
