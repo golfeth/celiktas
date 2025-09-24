@@ -6,14 +6,12 @@ import {
   Package,
   Trash2,
   Edit,
-  Check,
   X,
-  ArrowRight,
-  ArrowLeft
+  ArrowRight
 } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
 import { useNotification } from '../contexts/NotificationContext';
-import { productsAPI, carsAPI, carTransfersAPI, stockMovementsAPI } from '../utils/api';
+import { productsAPI, carsAPI, carTransfersAPI } from '../utils/api';
 
 const Cars = () => {
   const { user } = useAuth();
@@ -234,7 +232,6 @@ const Cars = () => {
       
       // Update product stock with movement tracking
       if (product) {
-        const newStock = product.stock - quantity;
         await productsAPI.updateStock(transferProductId, -quantity, {
           movementType: 'transfer_out',
           referenceType: 'car_transfer',
@@ -447,7 +444,7 @@ const Cars = () => {
     }, 500); // 500ms debounce
 
     return () => clearTimeout(timeoutId);
-  }, [searchTerm]);
+  }, [searchTerm, fetchData]);
 
   return (
     <div className="h-full flex flex-col">

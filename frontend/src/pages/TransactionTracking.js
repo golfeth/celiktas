@@ -9,12 +9,10 @@ import {
   ArrowLeft,
   Package
 } from 'lucide-react';
-import { useAuth } from '../contexts/AuthContext';
 import { useNotification } from '../contexts/NotificationContext';
 import { transactionAPI } from '../utils/api';
 
 const TransactionTracking = () => {
-  const { user } = useAuth();
   const { showError } = useNotification();
   
   // State for date filtering
@@ -178,7 +176,7 @@ const TransactionTracking = () => {
     } finally {
       setLoading(false);
     }
-  }, [currentDate, dateFilter]);
+  }, [currentDate, dateFilter, showError]);
 
 
   const handleRefresh = () => {
@@ -188,7 +186,7 @@ const TransactionTracking = () => {
   // Fetch data when component mounts or date filter changes
   useEffect(() => {
     fetchData();
-  }, [currentDate, dateFilter]);
+  }, [fetchData]);
 
 
 
