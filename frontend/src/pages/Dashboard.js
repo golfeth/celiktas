@@ -1,5 +1,5 @@
 // Dashboard component - Updated to remove expense categories
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import DatePicker from 'react-datepicker';
 import { tr } from 'date-fns/locale';
 import 'react-datepicker/dist/react-datepicker.css';
@@ -319,6 +319,15 @@ const Dashboard = () => {
     fetchDashboardData();
   }, [fetchDashboardData]);
 
+  // Cleanup timeouts on unmount
+  useEffect(() => {
+    return () => {
+      Object.values(serviceUpdateTimeouts.current).forEach(timeout => {
+        clearTimeout(timeout);
+      });
+    };
+  }, []);
+
   // Auto-refresh for admin dashboard
   useEffect(() => {
     if (userRole === 'admin') {
@@ -349,6 +358,9 @@ const Dashboard = () => {
   };
 
   // Servis verilerini güncelleme fonksiyonları
+  // Debounce timer for service updates
+  const serviceUpdateTimeouts = useRef({});
+
   const handleServiceDataUpdate = async (type, id, field, value) => {
     try {
       const updatedValue = field === 'amount' ? parseFloat(value) || 0 : value;
@@ -373,6 +385,11 @@ const Dashboard = () => {
         )
       }));
 
+      // Clear existing timeout for this item
+      if (serviceUpdateTimeouts.current[id]) {
+        clearTimeout(serviceUpdateTimeouts.current[id]);
+      }
+
       // Prepare update data
       const updateData = {
         [field]: updatedValue,
@@ -382,15 +399,19 @@ const Dashboard = () => {
         description: currentItem.description || ''
       };
 
-      // Update in database (debounced)
-      setTimeout(async () => {
+      // Update in database (debounced with proper cleanup)
+      serviceUpdateTimeouts.current[id] = setTimeout(async () => {
         try {
           await dashboardAPI.updateServiceTransaction(id, updateData);
+          // Clear the timeout reference
+          delete serviceUpdateTimeouts.current[id];
         } catch (error) {
           console.error('Service data update error:', error);
           showError('Servis verisi güncellenemedi: ' + (error.message || 'Bilinmeyen hata'));
+          // Clear the timeout reference even on error
+          delete serviceUpdateTimeouts.current[id];
         }
-      }, 500);
+      }, 1000); // Increased debounce time to 1 second
 
     } catch (error) {
       console.error('Service data update error:', error);
@@ -998,21 +1019,64 @@ const Dashboard = () => {
                         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                           <div className="text-center">
                             <div className="text-2xl font-bold text-green-600">
-                              {(getTotalAmount(serviceData.income) + dashboardData.dailyCashFlow.income).toLocaleString('tr-TR', { minimumFractionDigits: 2 })} ₺
+                              {dashboardData.dailyCashFlow.income.toLocaleString('tr-TR', { minimumFractionDigits: 2 })} ₺
                             </div>
                             <div className="text-sm text-gray-600">Toplam Gelir</div>
                           </div>
                           <div className="text-center">
                             <div className="text-2xl font-bold text-red-600">
-                              {(getTotalAmount(serviceData.expenses) + dashboardData.dailyCashFlow.expenses).toLocaleString('tr-TR', { minimumFractionDigits: 2 })} ₺
+                              {dashboardData.dailyCashFlow.expenses.toLocaleString('tr-TR', { minimumFractionDigits: 2 })} ₺
                             </div>
                             <div className="text-sm text-gray-600">Toplam Gider</div>
                           </div>
                           <div className="text-center">
-                            <div className={`text-2xl font-bold ${(getTotalAmount(serviceData.income) + dashboardData.dailyCashFlow.income - getTotalAmount(serviceData.expenses) - dashboardData.dailyCashFlow.expenses) >= 0 ? 'text-green-600' : 'text-red-600'}`}>
-                              {(getTotalAmount(serviceData.income) + dashboardData.dailyCashFlow.income - getTotalAmount(serviceData.expenses) - dashboardData.dailyCashFlow.expenses).toLocaleString('tr-TR', { minimumFractionDigits: 2 })} ₺
+                            <div className={`text-2xl font-bold ${dashboardData.dailyCashFlow.netFlow >= 0 ? 'text-green-600' : 'text-red-600'}`}>
+                              {dashboardData.dailyCashFlow.netFlow.toLocaleString('tr-TR', { minimumFractionDigits: 2 })} ₺
                             </div>
                             <div className="text-sm text-gray-600">Net Akış</div>
+                          </div>
+                        </div>
+                        
+                        {/* Detaylı Gelir/Gider Dağılımı */}
+                        <div className="mt-4 pt-4 border-t border-gray-300">
+                          <h4 className="text-sm font-semibold text-gray-700 mb-3">Gelir Dağılımı</h4>
+                          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                            <div className="bg-blue-50 p-3 rounded-lg">
+                              <div className="flex justify-between items-center">
+                                <span className="text-sm text-gray-600">Kasa Geliri</span>
+                                <span className="font-semibold text-blue-600">
+                                  {(dashboardData.dailyCashFlow.cashIncome || 0).toLocaleString('tr-TR', { minimumFractionDigits: 2 })} ₺
+                                </span>
+                              </div>
+                            </div>
+                            <div className="bg-green-50 p-3 rounded-lg">
+                              <div className="flex justify-between items-center">
+                                <span className="text-sm text-gray-600">Servis Geliri</span>
+                                <span className="font-semibold text-green-600">
+                                  {(dashboardData.dailyCashFlow.serviceIncome || 0).toLocaleString('tr-TR', { minimumFractionDigits: 2 })} ₺
+                                </span>
+                              </div>
+                            </div>
+                          </div>
+                          
+                          <h4 className="text-sm font-semibold text-gray-700 mb-3 mt-4">Gider Dağılımı</h4>
+                          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                            <div className="bg-red-50 p-3 rounded-lg">
+                              <div className="flex justify-between items-center">
+                                <span className="text-sm text-gray-600">Kasa Gideri</span>
+                                <span className="font-semibold text-red-600">
+                                  {(dashboardData.dailyCashFlow.cashExpenses || 0).toLocaleString('tr-TR', { minimumFractionDigits: 2 })} ₺
+                                </span>
+                              </div>
+                            </div>
+                            <div className="bg-orange-50 p-3 rounded-lg">
+                              <div className="flex justify-between items-center">
+                                <span className="text-sm text-gray-600">Servis Gideri</span>
+                                <span className="font-semibold text-orange-600">
+                                  {(dashboardData.dailyCashFlow.serviceExpenses || 0).toLocaleString('tr-TR', { minimumFractionDigits: 2 })} ₺
+                                </span>
+                              </div>
+                            </div>
                           </div>
                         </div>
                       </div>

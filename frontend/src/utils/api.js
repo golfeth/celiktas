@@ -2626,7 +2626,12 @@ export const dashboardAPI = {
             income: finalRevenue,
             expenses: finalExpenses,
             netFlow: netFlow,
-            transactions: revenueData || []
+            transactions: revenueData || [],
+            // Breakdown of income sources
+            cashIncome: totalRevenue,
+            serviceIncome: totalServiceIncome,
+            cashExpenses: totalExpenses,
+            serviceExpenses: totalServiceExpenses
           },
           productProfits: {
             totalProfit: totalProfit,
@@ -2716,10 +2721,8 @@ export const dashboardAPI = {
 
       if (error) throw error;
 
-      // Update daily revenue for the date
-      await supabase.rpc('update_daily_revenue', {
-        target_date: transactionData.date
-      });
+      // Note: Daily revenue will be updated by triggers or manual refresh
+      // Removed automatic RPC call to prevent multiplication issues
 
       return { data };
     } catch (error) {
