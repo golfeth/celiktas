@@ -204,7 +204,22 @@ const Products = () => {
         showSuccess('Ürün tamamen silindi');
         fetchProducts();
       } catch (error) {
-        showError('Ürün silinemedi. Lütfen tekrar deneyin.');
+        console.error('Delete product error:', error);
+        console.error('Error details:', error.response?.data);
+        
+        let errorMessage = 'Ürün silinemedi. Lütfen tekrar deneyin.';
+        
+        if (error.message?.includes('foreign key constraint')) {
+          errorMessage = 'Bu ürün satış kayıtlarında kullanıldığı için silinemez. Önce ilgili satış kayıtlarını silin.';
+        } else if (error.message?.includes('violates foreign key constraint')) {
+          errorMessage = 'Bu ürün başka kayıtlarda kullanıldığı için silinemez. İlgili kayıtları kontrol edin.';
+        } else if (error.response?.data?.message) {
+          errorMessage = `Hata: ${error.response.data.message}`;
+        } else if (error.message) {
+          errorMessage = `Hata: ${error.message}`;
+        }
+        
+        showError(errorMessage);
       }
     }
   };

@@ -413,5 +413,180 @@ BEGIN
     END IF;
 END $$;
 
+-- Dashboard Analytics Tables
+-- Drop expense_categories table if it exists (for existing installations)
+DROP TABLE IF EXISTS expense_categories CASCADE;
+
+-- Daily Revenue Tracking
+CREATE TABLE IF NOT EXISTS daily_revenue (
+    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    date DATE NOT NULL UNIQUE,
+    total_sales DECIMAL(12,2) DEFAULT 0,
+    total_payments DECIMAL(12,2) DEFAULT 0,
+    total_revenue DECIMAL(12,2) DEFAULT 0,
+    total_expenses DECIMAL(12,2) DEFAULT 0,
+    net_flow DECIMAL(12,2) DEFAULT 0,
+    created_at TIMESTAMPTZ DEFAULT NOW(),
+    updated_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+-- Daily Expenses
+CREATE TABLE IF NOT EXISTS daily_expenses (
+    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    date DATE NOT NULL,
+    description TEXT NOT NULL,
+    amount DECIMAL(10,2) NOT NULL,
+    notes TEXT,
+    created_at TIMESTAMPTZ DEFAULT NOW(),
+    created_by UUID REFERENCES auth.users(id)
+);
+
+-- Service Income/Expense Tracking
+CREATE TABLE IF NOT EXISTS service_transactions (
+    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    date DATE NOT NULL,
+    type VARCHAR(20) NOT NULL CHECK (type IN ('income', 'expense')),
+    name VARCHAR(255) NOT NULL,
+    amount DECIMAL(10,2) NOT NULL,
+    description TEXT,
+    created_at TIMESTAMPTZ DEFAULT NOW(),
+    created_by UUID REFERENCES auth.users(id)
+);
+
+-- Dashboard Settings
+CREATE TABLE IF NOT EXISTS dashboard_settings (
+    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    user_id UUID REFERENCES auth.users(id) UNIQUE,
+    date_range VARCHAR(20) DEFAULT 'today',
+    refresh_interval INTEGER DEFAULT 300, -- seconds
+    show_analytics BOOLEAN DEFAULT true,
+    show_cash_flow BOOLEAN DEFAULT true,
+    show_profits BOOLEAN DEFAULT true,
+    created_at TIMESTAMPTZ DEFAULT NOW(),
+    updated_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+-- Indexes for new tables
+CREATE INDEX IF NOT EXISTS idx_daily_revenue_date ON daily_revenue(date);
+CREATE INDEX IF NOT EXISTS idx_daily_expenses_date ON daily_expenses(date);
+CREATE INDEX IF NOT EXISTS idx_service_transactions_date ON service_transactions(date);
+CREATE INDEX IF NOT EXISTS idx_service_transactions_type ON service_transactions(type);
+CREATE INDEX IF NOT EXISTS idx_dashboard_settings_user ON dashboard_settings(user_id);
+
+-- RLS for new tables
+ALTER TABLE daily_revenue ENABLE ROW LEVEL SECURITY;
+ALTER TABLE daily_expenses ENABLE ROW LEVEL SECURITY;
+ALTER TABLE service_transactions ENABLE ROW LEVEL SECURITY;
+ALTER TABLE dashboard_settings ENABLE ROW LEVEL SECURITY;
+
+-- Policies for new tables
+DO $$ 
+BEGIN
+    -- Daily Revenue policies
+    IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE tablename = 'daily_revenue' AND policyname = 'Enable read access for authenticated users') THEN
+        CREATE POLICY "Enable read access for authenticated users" ON daily_revenue FOR SELECT USING (auth.role() = 'authenticated');
+    END IF;
+    
+    IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE tablename = 'daily_revenue' AND policyname = 'Enable all access for authenticated users') THEN
+        CREATE POLICY "Enable all access for authenticated users" ON daily_revenue FOR ALL USING (auth.role() = 'authenticated');
+    END IF;
+    
+    -- Daily Expenses policies
+    IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE tablename = 'daily_expenses' AND policyname = 'Enable read access for authenticated users') THEN
+        CREATE POLICY "Enable read access for authenticated users" ON daily_expenses FOR SELECT USING (auth.role() = 'authenticated');
+    END IF;
+    
+    IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE tablename = 'daily_expenses' AND policyname = 'Enable all access for authenticated users') THEN
+        CREATE POLICY "Enable all access for authenticated users" ON daily_expenses FOR ALL USING (auth.role() = 'authenticated');
+    END IF;
+    
+    -- Service Transactions policies
+    IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE tablename = 'service_transactions' AND policyname = 'Enable read access for authenticated users') THEN
+        CREATE POLICY "Enable read access for authenticated users" ON service_transactions FOR SELECT USING (auth.role() = 'authenticated');
+    END IF;
+    
+    IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE tablename = 'service_transactions' AND policyname = 'Enable all access for authenticated users') THEN
+        CREATE POLICY "Enable all access for authenticated users" ON service_transactions FOR ALL USING (auth.role() = 'authenticated');
+    END IF;
+    
+    -- Dashboard Settings policies
+    IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE tablename = 'dashboard_settings' AND policyname = 'Enable read access for authenticated users') THEN
+        CREATE POLICY "Enable read access for authenticated users" ON dashboard_settings FOR SELECT USING (auth.role() = 'authenticated');
+    END IF;
+    
+    IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE tablename = 'dashboard_settings' AND policyname = 'Enable all access for authenticated users') THEN
+        CREATE POLICY "Enable all access for authenticated users" ON dashboard_settings FOR ALL USING (auth.role() = 'authenticated');
+    END IF;
+END $$;
+
+-- Create triggers for updated_at on new tables
+DO $$ 
+BEGIN
+    IF NOT EXISTS (SELECT 1 FROM pg_trigger WHERE tgname = 'update_daily_revenue_updated_at') THEN
+        CREATE TRIGGER update_daily_revenue_updated_at BEFORE UPDATE ON daily_revenue FOR EACH ROW EXECUTE FUNCTION update_updated_at_column();
+    END IF;
+    
+    
+    IF NOT EXISTS (SELECT 1 FROM pg_trigger WHERE tgname = 'update_dashboard_settings_updated_at') THEN
+        CREATE TRIGGER update_dashboard_settings_updated_at BEFORE UPDATE ON dashboard_settings FOR EACH ROW EXECUTE FUNCTION update_updated_at_column();
+    END IF;
+END $$;
+
+
+-- Function to update daily revenue
+CREATE OR REPLACE FUNCTION update_daily_revenue(target_date DATE)
+RETURNS VOID AS $$
+DECLARE
+    sales_total DECIMAL(12,2) := 0;
+    payments_total DECIMAL(12,2) := 0;
+    expenses_total DECIMAL(12,2) := 0;
+    service_income DECIMAL(12,2) := 0;
+    service_expenses DECIMAL(12,2) := 0;
+BEGIN
+    -- Get sales total for the date
+    SELECT COALESCE(SUM(total_price), 0) INTO sales_total
+    FROM sales 
+    WHERE DATE(sale_date) = target_date;
+    
+    -- Get payments total for the date
+    SELECT COALESCE(SUM(amount), 0) INTO payments_total
+    FROM balance_transactions 
+    WHERE DATE(created_at) = target_date AND type = 'payment';
+    
+    -- Get expenses total for the date
+    SELECT COALESCE(SUM(amount), 0) INTO expenses_total
+    FROM daily_expenses 
+    WHERE date = target_date;
+    
+    -- Get service income for the date
+    SELECT COALESCE(SUM(amount), 0) INTO service_income
+    FROM service_transactions 
+    WHERE date = target_date AND type = 'income';
+    
+    -- Get service expenses for the date
+    SELECT COALESCE(SUM(amount), 0) INTO service_expenses
+    FROM service_transactions 
+    WHERE date = target_date AND type = 'expense';
+    
+    -- Calculate totals
+    DECLARE
+        total_revenue DECIMAL(12,2) := sales_total + payments_total + service_income;
+        total_expenses DECIMAL(12,2) := expenses_total + service_expenses;
+        net_flow DECIMAL(12,2) := total_revenue - total_expenses;
+    BEGIN
+        -- Insert or update daily revenue
+        INSERT INTO daily_revenue (date, total_sales, total_payments, total_revenue, total_expenses, net_flow)
+        VALUES (target_date, sales_total, payments_total, total_revenue, total_expenses, net_flow)
+        ON CONFLICT (date) DO UPDATE SET
+            total_sales = EXCLUDED.total_sales,
+            total_payments = EXCLUDED.total_payments,
+            total_revenue = EXCLUDED.total_revenue,
+            total_expenses = EXCLUDED.total_expenses,
+            net_flow = EXCLUDED.net_flow,
+            updated_at = NOW();
+    END;
+END;
+$$ LANGUAGE plpgsql;
+
 -- Note: You'll need to create a user first through Supabase Auth, then you can insert products and customers
 -- The created_by field should reference actual user IDs from auth.users table

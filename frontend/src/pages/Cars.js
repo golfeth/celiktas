@@ -449,13 +449,14 @@ const Cars = () => {
   return (
     <div className="h-full flex flex-col">
       {/* Header */}
-      <div className="flex items-center justify-end mb-6">
+      <div className="flex items-center justify-between mb-6">
+        <h1 className="text-2xl font-bold text-gray-900">Araçlar</h1>
         <button
           onClick={() => setShowAddModal(true)}
           className="flex items-center space-x-2 bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700 transition-colors"
         >
           <Plus className="w-4 h-4" />
-          <span>Araba Ekle</span>
+          <span>Araç Ekle</span>
         </button>
       </div>
 
@@ -481,96 +482,96 @@ const Cars = () => {
             <p>Veriler yükleniyor...</p>
           </div>
         ) : filteredCars.length > 0 ? (
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
+          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">
             {filteredCars.map((car) => (
               <div
                 key={car.id}
-                className="bg-white border border-gray-200 rounded-xl p-8 hover:shadow-xl transition-all duration-300 flex flex-col min-h-[500px]"
+                className="bg-white border border-gray-200 rounded-xl p-6 hover:shadow-xl transition-all duration-300 flex flex-col min-h-[400px]"
               >
                 {/* Car Header */}
-                <div className="flex items-center justify-between mb-6">
-                  <div className="flex items-center space-x-4">
-                    <div className="w-12 h-12 bg-blue-100 rounded-lg flex items-center justify-center">
-                      <Car className="w-7 h-7 text-blue-600" />
+                <div className="flex items-center justify-between mb-4">
+                  <div className="flex items-center space-x-3">
+                    <div className="w-10 h-10 bg-blue-100 rounded-lg flex items-center justify-center">
+                      <Car className="w-6 h-6 text-blue-600" />
                     </div>
                     <div>
-                      <h3 className="font-bold text-2xl text-gray-900">{car.plate}</h3>
+                      <h3 className="font-bold text-xl text-gray-900">{car.plate}</h3>
                     </div>
                   </div>
-                  <div className="flex items-center space-x-2">
+                  <div className="flex items-center space-x-1">
                     <button
                       onClick={() => handleEditCar(car)}
-                      className="p-3 text-gray-400 hover:text-blue-600 hover:bg-blue-50 rounded-lg transition-colors"
+                      className="p-2 text-gray-400 hover:text-blue-600 hover:bg-blue-50 rounded-lg transition-colors"
                       title="Düzenle"
                     >
-                      <Edit className="w-5 h-5" />
+                      <Edit className="w-4 h-4" />
                     </button>
                     <button
                       onClick={() => handleDeleteCar(car.id)}
-                      className="p-3 text-gray-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors"
+                      className="p-2 text-gray-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors"
                       title="Sil"
                     >
-                      <Trash2 className="w-5 h-5" />
+                      <Trash2 className="w-4 h-4" />
                     </button>
                   </div>
                 </div>
 
                 {/* Stock Status Section */}
-                <div className="flex-1 mb-6">
-                  <div className="bg-gray-50 rounded-lg p-4 h-full">
-                    <h4 className="font-semibold text-lg text-gray-900 mb-4 flex items-center">
-                      <Package className="w-5 h-5 mr-2 text-purple-600" />
+                <div className="flex-1 mb-4">
+                  <div className="bg-gray-50 rounded-lg p-3 h-full">
+                    <h4 className="font-semibold text-base text-gray-900 mb-3 flex items-center">
+                      <Package className="w-4 h-4 mr-2 text-purple-600" />
                       Araç Stok Durumu
                     </h4>
                     {carStocks[car.id] && carStocks[car.id].length > 0 ? (
-                      <div className="space-y-3 max-h-48 overflow-y-auto">
+                      <div className="space-y-2 max-h-32 overflow-y-auto">
                         {carStocks[car.id].map((stock, index) => (
                           <div
                             key={index}
-                            className="flex items-center justify-between bg-white rounded-lg p-3 border border-gray-200 hover:bg-gray-50 transition-colors"
+                            className="flex items-center justify-between bg-white rounded-lg p-2 border border-gray-200 hover:bg-gray-50 transition-colors"
                           >
-                            <div className="flex-1">
-                              <p className="font-medium text-gray-900">{stock.productBrand} {stock.productName}</p>
+                            <div className="flex-1 min-w-0">
+                              <p className="font-medium text-gray-900 text-sm truncate">{stock.productBrand} {stock.productName}</p>
                             </div>
-                            <div className="flex items-center space-x-2">
-                              <span className="bg-green-100 text-green-800 text-sm font-medium px-3 py-1 rounded-full">
-                                {stock.quantity} adet
+                            <div className="flex items-center space-x-1">
+                              <span className="bg-green-100 text-green-800 text-xs font-medium px-2 py-1 rounded-full">
+                                {stock.quantity}
                               </span>
                               <button
                                 onClick={() => handleEditStockModal(car, stock)}
                                 className="p-1 text-gray-400 hover:text-blue-600 hover:bg-blue-50 rounded transition-colors"
                                 title="Stok Düzenle"
                               >
-                                <Edit className="w-4 h-4" />
+                                <Edit className="w-3 h-3" />
                               </button>
                             </div>
                           </div>
                         ))}
                       </div>
                     ) : (
-                      <div className="text-center py-8 text-gray-500">
-                        <Package className="w-12 h-12 mx-auto mb-3 text-gray-300" />
-                        <p className="text-sm">Henüz stok transferi yapılmamış</p>
+                      <div className="text-center py-4 text-gray-500">
+                        <Package className="w-8 h-8 mx-auto mb-2 text-gray-300" />
+                        <p className="text-xs">Henüz stok transferi yapılmamış</p>
                       </div>
                     )}
                   </div>
                 </div>
 
                 {/* Action Buttons */}
-                <div className="space-y-4">
+                <div className="space-y-2">
                   <button
                     onClick={() => handleTransferModal(car)}
-                    className="w-full flex items-center justify-center space-x-3 bg-green-600 text-white px-6 py-3 rounded-lg hover:bg-green-700 transition-colors font-medium"
+                    className="w-full flex items-center justify-center space-x-2 bg-green-600 text-white px-4 py-2 rounded-lg hover:bg-green-700 transition-colors font-medium text-sm"
                   >
-                    <ArrowRight className="w-5 h-5" />
+                    <ArrowRight className="w-4 h-4" />
                     <span>Stok Transfer Et</span>
                   </button>
                   
                   <button
                     onClick={() => handleShowTransfers(car)}
-                    className="w-full flex items-center justify-center space-x-3 bg-purple-600 text-white px-6 py-3 rounded-lg hover:bg-purple-700 transition-colors font-medium"
+                    className="w-full flex items-center justify-center space-x-2 bg-purple-600 text-white px-4 py-2 rounded-lg hover:bg-purple-700 transition-colors font-medium text-sm"
                   >
-                    <Package className="w-5 h-5" />
+                    <Package className="w-4 h-4" />
                     <span>Transferleri Görüntüle</span>
                   </button>
                 </div>
@@ -580,8 +581,8 @@ const Cars = () => {
         ) : (
           <div className="text-center py-8 text-gray-500">
             <Car className="w-12 h-12 mx-auto mb-4 text-gray-300" />
-            <p>Henüz araba eklenmemiş</p>
-            <p className="text-sm mt-1">Yeni araba eklemek için yukarıdaki butonu kullanın</p>
+            <p>Henüz araç eklenmemiş</p>
+            <p className="text-sm mt-1">Yeni araç eklemek için yukarıdaki butonu kullanın</p>
           </div>
         )}
       </div>
@@ -590,7 +591,7 @@ const Cars = () => {
       {showAddModal && (
         <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
           <div className="bg-white rounded-lg p-6 w-full max-w-md mx-4">
-            <h2 className="text-lg font-semibold text-gray-900 mb-4">Araba Ekle</h2>
+            <h2 className="text-lg font-semibold text-gray-900 mb-4">Araç Ekle</h2>
             
             {/* Car Plate */}
             <div className="mb-6">
@@ -633,7 +634,7 @@ const Cars = () => {
       {editingCar && (
         <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
           <div className="bg-white rounded-lg p-6 w-full max-w-md mx-4">
-            <h2 className="text-lg font-semibold text-gray-900 mb-4">Araba Düzenle</h2>
+            <h2 className="text-lg font-semibold text-gray-900 mb-4">Araç Düzenle</h2>
             
             {/* Car Plate */}
             <div className="mb-6">
