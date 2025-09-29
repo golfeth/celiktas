@@ -1366,7 +1366,13 @@ const Dashboard = () => {
                             {product.profit.toLocaleString('tr-TR', { minimumFractionDigits: 0 })} ₺
                           </div>
                           <div className="text-sm text-gray-600">
-                            {product.price.toLocaleString('tr-TR', { minimumFractionDigits: 2 })} ₺
+                            {(
+                              (typeof product.unitPrice === 'number' && !isNaN(product.unitPrice))
+                                ? product.unitPrice
+                                : (typeof product.price === 'number' && !isNaN(product.price))
+                                  ? product.price
+                                  : 0
+                            ).toLocaleString('tr-TR', { minimumFractionDigits: 2 })} ₺
                           </div>
                         </div>
                       </div>
