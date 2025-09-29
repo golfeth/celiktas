@@ -96,12 +96,46 @@ export const productsAPI = {
   },
 
   createProduct: async (productData, userId = null) => {
+    // Normalize and ensure unique product_code
+    const normalizeCode = (code) => {
+      if (code === undefined || code === null) return null;
+      const trimmed = String(code).trim();
+      return trimmed.length === 0 ? null : trimmed;
+    };
+
+    let desiredCode = normalizeCode(productData.product_code || productData.productCode || productData.code);
+
+    if (desiredCode) {
+      // Ensure uniqueness by probing existing codes; append suffix if needed
+      let uniqueCode = desiredCode;
+      let counter = 1;
+      // eslint-disable-next-line no-constant-condition
+      while (true) {
+        const { data: existing, error: checkError } = await supabase
+          .from('products')
+          .select('id')
+          .eq('product_code', uniqueCode)
+          .limit(1);
+        if (checkError) {
+          console.warn('Product code uniqueness check error:', checkError);
+          break;
+        }
+        if (!existing || existing.length === 0) {
+          break;
+        }
+        counter += 1;
+        uniqueCode = `${desiredCode}-${counter}`;
+      }
+      desiredCode = uniqueCode;
+    }
+
     const dataWithUser = {
       ...productData,
+      product_code: desiredCode, // null allowed; unique constraint ignores nulls
       created_by: userId
     };
-    
-    console.log('Creating product with data:', dataWithUser);
+
+    console.log('Creating product with data:', { ...dataWithUser, product_code: dataWithUser.product_code });
     
     const { data, error } = await supabase
       .from('products')
@@ -117,8 +151,42 @@ export const productsAPI = {
   },
 
   updateProduct: async (id, productData, userId = null) => {
+    const normalizeCode = (code) => {
+      if (code === undefined || code === null) return null;
+      const trimmed = String(code).trim();
+      return trimmed.length === 0 ? null : trimmed;
+    };
+
+    let desiredCode = normalizeCode(productData.product_code || productData.productCode || productData.code);
+
+    if (desiredCode) {
+      // Ensure uniqueness against other products
+      let uniqueCode = desiredCode;
+      let counter = 1;
+      // eslint-disable-next-line no-constant-condition
+      while (true) {
+        const { data: existing, error: checkError } = await supabase
+          .from('products')
+          .select('id')
+          .eq('product_code', uniqueCode)
+          .neq('id', id)
+          .limit(1);
+        if (checkError) {
+          console.warn('Product code uniqueness check error:', checkError);
+          break;
+        }
+        if (!existing || existing.length === 0) {
+          break;
+        }
+        counter += 1;
+        uniqueCode = `${desiredCode}-${counter}`;
+      }
+      desiredCode = uniqueCode;
+    }
+
     const dataWithUser = {
       ...productData,
+      product_code: desiredCode,
       updated_by: userId
     };
     
@@ -901,13 +969,16 @@ export const customersAPI = {
       throw userError;
     }
 
+    // Normalize type: treat any positive amount as 'payment' unless explicitly set
+    const normalizedType = transactionData.type || (parseFloat(transactionData.amount) > 0 ? 'payment' : 'debit');
+
     // Create balance transaction record
     const { data, error } = await supabase
       .from('balance_transactions')
       .insert([{
         customer_id: customerId,
         detail_id: transactionData.detail_id,
-        type: transactionData.type,
+        type: normalizedType,
         amount: transactionData.amount,
         description: transactionData.description,
         transaction_date: transactionData.date,
@@ -920,7 +991,7 @@ export const customersAPI = {
     if (error) throw error;
 
     // Update customer balance
-    const balanceChange = transactionData.type === 'payment' 
+    const balanceChange = normalizedType === 'payment' 
       ? transactionData.amount 
       : -transactionData.amount;
 
@@ -931,6 +1002,16 @@ export const customersAPI = {
 
     if (updateError) throw updateError;
 
+    // Update daily revenue for the transaction date so cash flow reflects immediately
+    try {
+      await supabase.rpc('update_daily_revenue', {
+        target_date: transactionData.date
+      });
+    } catch (revError) {
+      console.error('Failed to update daily revenue after balance transaction:', revError);
+      // Do not throw; balance is already updated. Dashboard can refresh later.
+    }
+
     return { data };
   },
 
@@ -939,6 +1020,7 @@ export const customersAPI = {
       .from('balance_transactions')
       .select('*')
       .eq('customer_id', customerId)
+      .order('transaction_date', { ascending: false })
       .order('created_at', { ascending: false });
 
     if (params.limit) {
@@ -958,6 +1040,7 @@ export const customersAPI = {
       .from('balance_transactions')
       .select('*')
       .eq('detail_id', detailId)
+      .order('transaction_date', { ascending: false })
       .order('created_at', { ascending: false });
 
     if (error) {
@@ -981,10 +1064,10 @@ export const customersAPI = {
         throw userError;
       }
 
-      // First, get the transaction to know the customer and amount
+      // First, get the transaction to know the customer, amount and date
       const { data: transaction, error: fetchError } = await supabase
         .from('balance_transactions')
-        .select('customer_id, type, amount')
+        .select('customer_id, type, amount, transaction_date')
         .eq('id', transactionId)
         .single();
 
@@ -1019,6 +1102,15 @@ export const customersAPI = {
       if (balanceError) {
         console.error('Error updating customer balance:', balanceError);
         throw balanceError;
+      }
+
+      // Update daily revenue for that transaction date to reflect deletion
+      try {
+        await supabase.rpc('update_daily_revenue', {
+          target_date: transaction.transaction_date
+        });
+      } catch (revError) {
+        console.error('Failed to update daily revenue after deleting balance transaction:', revError);
       }
 
       console.log('Successfully deleted balance transaction:', data);
@@ -1719,44 +1811,7 @@ export const salesAPI = {
     }
   },
 
-  // Get sales statistics
-  getSalesStats: async (params = {}) => {
-    try {
-      let query = supabase
-        .from('sales')
-        .select('quantity, unit_price, total_price, sale_date');
-
-      // Apply date filters
-      if (params.startDate) {
-        query = query.gte('sale_date', params.startDate);
-      }
-      if (params.endDate) {
-        query = query.lte('sale_date', params.endDate);
-      }
-
-      const { data, error } = await query;
-
-      if (error) throw error;
-
-      // Calculate statistics
-      const totalSales = data?.length || 0;
-      const totalQuantity = data?.reduce((sum, sale) => sum + (sale.quantity || 0), 0) || 0;
-      const totalRevenue = data?.reduce((sum, sale) => sum + (parseFloat(sale.total_price) || 0), 0) || 0;
-      const averageSaleValue = totalSales > 0 ? totalRevenue / totalSales : 0;
-
-      return {
-        data: {
-          totalSales,
-          totalQuantity,
-          totalRevenue,
-          averageSaleValue
-        }
-      };
-    } catch (error) {
-      console.error('Get sales stats error:', error);
-      throw error;
-    }
-  },
+  // Get sales statistics (duplicate removed)
 
   // Get daily sales
   getDailySales: async (date) => {
@@ -2516,15 +2571,7 @@ export const dashboardAPI = {
         }
       }
 
-      // Get daily revenue data
-      const { data: revenueData, error: revenueError } = await supabase
-        .from('daily_revenue')
-        .select('*')
-        .gte('date', startDate.toISOString().split('T')[0])
-        .lte('date', endDate.toISOString().split('T')[0])
-        .order('date', { ascending: false });
-
-      if (revenueError) throw revenueError;
+      // (Removed: daily_revenue aggregation not used in cards to avoid drift)
 
       // Get service transactions
       const { data: serviceData, error: serviceError } = await supabase
@@ -2546,32 +2593,10 @@ export const dashboardAPI = {
 
       if (expensesError) throw expensesError;
 
-      // Get product profit data
-      const { data: products, error: productsError } = await supabase
-        .from('products')
-        .select('*')
-        .eq('is_active', true)
-        .not('cost', 'is', null)
-        .not('price', 'is', null)
-        .gt('cost', 0)
-        .gt('price', 0);
+      // (Removed: products profit prefetch not needed for this card set)
 
-      if (productsError) throw productsError;
-
-      // Calculate totals
-      const totalRevenue = revenueData?.reduce((sum, day) => sum + parseFloat(day.total_revenue || 0), 0) || 0;
-      const totalExpenses = expenses?.reduce((sum, expense) => sum + parseFloat(expense.amount || 0), 0) || 0;
-      
-      // Add service income and expenses
-      const serviceIncome = serviceData?.filter(t => t.type === 'income') || [];
-      const serviceExpenses = serviceData?.filter(t => t.type === 'expense') || [];
-      
-      const totalServiceIncome = serviceIncome.reduce((sum, service) => sum + parseFloat(service.amount || 0), 0);
-      const totalServiceExpenses = serviceExpenses.reduce((sum, service) => sum + parseFloat(service.amount || 0), 0);
-      
-      const finalRevenue = totalRevenue + totalServiceIncome;
-      const finalExpenses = totalExpenses + totalServiceExpenses;
-      const netFlow = finalRevenue - finalExpenses;
+      // Calculate expenses from daily_expenses (used as cash expenses)
+      const totalExpensesFromExpenses = expenses?.reduce((sum, expense) => sum + parseFloat(expense.amount || 0), 0) || 0;
 
       // Calculate product profits based on actual sales, not inventory
       // Get actual sales data for the period
@@ -2618,36 +2643,108 @@ export const dashboardAPI = {
         ? productProfits.reduce((sum, product) => sum + product.profitMargin, 0) / productProfits.length 
         : 0;
 
+      // Sales total for selected period
+      const salesIncomeTotal = (salesData || []).reduce((sum, sale) => sum + parseFloat(sale.total_price || 0), 0);
 
+      // Aggregate sales totals for cards: only within selected range
+      const totalSalesAmount = (salesData || []).reduce((sum, sale) => sum + parseFloat(sale.total_price || 0), 0);
 
+      // Aggregate total customer balance (all active customers)
+      const { data: customersForBalance } = await supabase
+        .from('customers')
+        .select('balance')
+        .eq('is_active', true);
+      const totalCustomerBalance = (customersForBalance || []).reduce((s, c) => s + parseFloat(c.balance || 0), 0);
+
+      // Fetch detailed payments from balance_transactions for transactions list
+      const { data: paymentsData, error: paymentsError } = await supabase
+        .from('balance_transactions')
+        .select(`
+          *,
+          customers!inner(
+            id,
+            first_name,
+            last_name
+          ),
+          product_operation_details!left(
+            id,
+            product_operations!left(
+              id,
+              product_name,
+              model,
+              brand
+            )
+          )
+        `)
+        .gte('transaction_date', startDate.toISOString().split('T')[0])
+        .lte('transaction_date', endDate.toISOString().split('T')[0])
+        .or('type.eq.payment,amount.gt.0')
+        .order('transaction_date', { ascending: false })
+        .order('created_at', { ascending: false });
+
+      if (paymentsError) {
+        console.error('Error fetching payments for dashboard transactions:', paymentsError);
+      }
+
+      const paymentTransactions = (paymentsData || []).map(tx => ({
+        id: tx.id,
+        customerName: `${tx.customers?.first_name || ''} ${tx.customers?.last_name || ''}`.trim(),
+        productName: tx.product_operation_details?.product_operations?.product_name || tx.description,
+        model: tx.product_operation_details?.product_operations?.model || '',
+        brand: tx.product_operation_details?.product_operations?.brand || '',
+        transactionType: tx.description,
+        amount: parseFloat(tx.amount),
+        date: tx.transaction_date,
+        isPayment: (tx.type === 'payment') || parseFloat(tx.amount) > 0,
+        notes: tx.notes
+      }));
+
+      // Totals aligned with transaction list
+      const paymentsTotal = paymentTransactions
+        .filter(t => t.isPayment)
+        .reduce((sum, t) => sum + (t.amount > 0 ? t.amount : 0), 0);
+      const cashExpensesTotal = totalExpensesFromExpenses; // from daily_expenses
+
+      const totalServiceIncome2 = serviceData?.filter(t => t.type === 'income')?.reduce((s, t) => s + parseFloat(t.amount || 0), 0) || 0;
+      const totalServiceExpenses2 = serviceData?.filter(t => t.type === 'expense')?.reduce((s, t) => s + parseFloat(t.amount || 0), 0) || 0;
+
+      const totalRevenue = paymentsTotal + salesIncomeTotal + totalServiceIncome2;
+      const totalExpenses = cashExpensesTotal + totalServiceExpenses2;
+      const netFlow2 = totalRevenue - totalExpenses;
       return {
         data: {
           dailyCashFlow: {
-            income: finalRevenue,
-            expenses: finalExpenses,
-            netFlow: netFlow,
-            transactions: revenueData || [],
+            income: totalRevenue,
+            expenses: totalExpenses,
+            netFlow: netFlow2,
+            transactions: paymentTransactions,
             // Breakdown of income sources
-            cashIncome: totalRevenue,
-            serviceIncome: totalServiceIncome,
-            cashExpenses: totalExpenses,
-            serviceExpenses: totalServiceExpenses
+            cashIncome: paymentsTotal + salesIncomeTotal,
+            cashSalesIncome: salesIncomeTotal,
+            cashPaymentsIncome: paymentsTotal,
+            serviceIncome: totalServiceIncome2,
+            cashExpenses: cashExpensesTotal,
+            serviceExpenses: totalServiceExpenses2
           },
           productProfits: {
             totalProfit: totalProfit,
             profitMargin: averageProfitMargin,
             topProducts: productProfits.slice(0, 5)
           },
+          salesSummary: {
+            totalSalesAmount,
+            totalCustomerBalance
+          },
           revenue: {
-            daily: finalRevenue,
-            weekly: dateRange === 'week' ? finalRevenue : finalRevenue * 7,
-            monthly: dateRange === 'month' ? finalRevenue : finalRevenue * 30,
+            daily: totalRevenue,
+            weekly: dateRange === 'week' ? totalRevenue : totalRevenue * 7,
+            monthly: dateRange === 'month' ? totalRevenue : totalRevenue * 30,
             growth: 0 // TODO: Calculate growth compared to previous period
           },
           expenses: {
-            daily: finalExpenses,
-            weekly: dateRange === 'week' ? finalExpenses : finalExpenses * 7,
-            monthly: dateRange === 'month' ? finalExpenses : finalExpenses * 30,
+            daily: totalExpenses,
+            weekly: dateRange === 'week' ? totalExpenses : totalExpenses * 7,
+            monthly: dateRange === 'month' ? totalExpenses : totalExpenses * 30,
             categories: []
           },
           systemFlows: {
@@ -2657,8 +2754,8 @@ export const dashboardAPI = {
             returns: [] // TODO: Get actual returns data
           },
           serviceData: {
-            income: serviceIncome,
-            expenses: serviceExpenses
+            income: (serviceData || []).filter(t => t.type === 'income'),
+            expenses: (serviceData || []).filter(t => t.type === 'expense')
           },
           expenseData: expenses || []
         }
@@ -2926,10 +3023,7 @@ export const dashboardAPI = {
 
       if (error) throw error;
 
-      // Update daily revenue for the date
-      await supabase.rpc('update_daily_revenue', {
-        target_date: expenseData.date
-      });
+      // No RPC side-effects; dashboard summary reads directly from daily_expenses
 
       return { data };
     } catch (error) {

@@ -15,23 +15,20 @@ import {
   Mail,
   Calendar,
   BarChart3,
-  PieChart,
   Activity,
   ArrowUpRight,
   ArrowDownRight,
   Plus,
-  Minus,
-  Eye,
-  Filter,
-  Download
+  Minus
 } from 'lucide-react';
-import { customersAPI, productsAPI, transactionAPI, dashboardAPI, salesAPI } from '../utils/api';
+import { customersAPI, productsAPI, dashboardAPI, salesAPI } from '../utils/api';
+import { supabase } from '../config/supabase';
 import { useAuth } from '../contexts/AuthContext';
 import { useNotification } from '../contexts/NotificationContext';
 
 const Dashboard = () => {
   const { userRole } = useAuth();
-  const { showSuccess, showError, showWarning, showInfo } = useNotification();
+  const { showSuccess, showError } = useNotification();
   
   // Force cache refresh - v2.0
   
@@ -162,6 +159,74 @@ const Dashboard = () => {
   // Expense tracking state
   const [cashExpenses, setCashExpenses] = useState([]);
 
+  // Admin dashboard için özel veri çekme fonksiyonu (yukarı alındı)
+  const fetchAdminDashboardData_ = useCallback(async () => {
+    try {
+      const dashboardResponse = await dashboardAPI.getDashboardSummary({
+        dateRange: dateFilter,
+        selectedDate: selectedDate,
+        startDate: startDate,
+        endDate: endDate
+      });
+      const dashboardSummary = dashboardResponse.data;
+      setDashboardData({
+        dailyCashFlow: {
+          income: dashboardSummary.dailyCashFlow.income,
+          expenses: dashboardSummary.dailyCashFlow.expenses,
+          netFlow: dashboardSummary.dailyCashFlow.netFlow,
+          transactions: dashboardSummary.dailyCashFlow.transactions,
+          cashIncome: dashboardSummary.dailyCashFlow.cashIncome,
+          cashPaymentsIncome: dashboardSummary.dailyCashFlow.cashPaymentsIncome,
+          cashSalesIncome: dashboardSummary.dailyCashFlow.cashSalesIncome,
+          cashExpenses: dashboardSummary.dailyCashFlow.cashExpenses,
+          serviceExpenses: dashboardSummary.dailyCashFlow.serviceExpenses,
+        },
+        salesSummary: {
+          totalSalesAmount: dashboardSummary.salesSummary?.totalSalesAmount || 0,
+          totalCustomerBalance: dashboardSummary.salesSummary?.totalCustomerBalance || 0
+        },
+        productProfits: {
+          totalProfit: dashboardSummary.productProfits.totalProfit,
+          profitMargin: dashboardSummary.productProfits.profitMargin,
+          topProducts: dashboardSummary.productProfits.topProducts
+        },
+        revenue: {
+          daily: dashboardSummary.revenue.daily,
+          weekly: dashboardSummary.revenue.weekly,
+          monthly: dashboardSummary.revenue.monthly,
+          growth: dashboardSummary.revenue.growth
+        },
+        expenses: {
+          daily: dashboardSummary.expenses.daily,
+          weekly: dashboardSummary.expenses.weekly,
+          monthly: dashboardSummary.expenses.monthly,
+          categories: dashboardSummary.expenses.categories
+        },
+        systemFlows: {
+          sales: dashboardSummary.systemFlows.sales,
+          payments: dashboardSummary.systemFlows.payments,
+          transfers: dashboardSummary.systemFlows.transfers,
+          returns: dashboardSummary.systemFlows.returns
+        }
+      });
+      setServiceData({
+        income: dashboardSummary.serviceData.income.map(item => ({
+          id: item.id,
+          name: item.name,
+          amount: parseFloat(item.amount)
+        })),
+        expenses: dashboardSummary.serviceData.expenses.map(item => ({
+          id: item.id,
+          name: item.name,
+          amount: parseFloat(item.amount)
+        }))
+      });
+    } catch (error) {
+      console.error('Admin dashboard data fetch error:', error);
+      showError('Admin dashboard verileri yüklenemedi: ' + (error.message || 'Bilinmeyen hata'));
+    }
+  }, [showError, dateFilter, selectedDate, startDate, endDate]);
+
   const fetchDashboardData = useCallback(async () => {
     try {
       setLoading(true);
@@ -238,7 +303,7 @@ const Dashboard = () => {
 
       // Admin için ek veri çekme
       if (userRole === 'admin') {
-        await fetchAdminDashboardData();
+        await fetchAdminDashboardData_();
       }
       
     } catch (error) {
@@ -246,9 +311,9 @@ const Dashboard = () => {
     } finally {
       setLoading(false);
     }
-  }, [showError, userRole]);
+  }, [showError, userRole, dateFilter, selectedDate, startDate, endDate, fetchAdminDashboardData_]);
 
-  // Admin dashboard için özel veri çekme fonksiyonu
+  // Admin dashboard için özel veri çekme fonksiyonu (alt kopya kaldırıldı)
   const fetchAdminDashboardData = useCallback(async () => {
     try {
       // Dashboard summary verilerini çek
@@ -268,7 +333,14 @@ const Dashboard = () => {
           income: dashboardSummary.dailyCashFlow.income,
           expenses: dashboardSummary.dailyCashFlow.expenses,
           netFlow: dashboardSummary.dailyCashFlow.netFlow,
-          transactions: dashboardSummary.dailyCashFlow.transactions
+          transactions: dashboardSummary.dailyCashFlow.transactions,
+          cashIncome: dashboardSummary.dailyCashFlow.cashIncome,
+          cashPaymentsIncome: dashboardSummary.dailyCashFlow.cashPaymentsIncome,
+          cashSalesIncome: dashboardSummary.dailyCashFlow.cashSalesIncome,
+        },
+        salesSummary: {
+          totalSalesAmount: dashboardSummary.salesSummary?.totalSalesAmount || 0,
+          totalCustomerBalance: dashboardSummary.salesSummary?.totalCustomerBalance || 0
         },
         productProfits: {
           totalProfit: dashboardSummary.productProfits.totalProfit,
@@ -321,8 +393,9 @@ const Dashboard = () => {
 
   // Cleanup timeouts on unmount
   useEffect(() => {
+    const timeouts = { ...serviceUpdateTimeouts.current };
     return () => {
-      Object.values(serviceUpdateTimeouts.current).forEach(timeout => {
+      Object.values(timeouts).forEach(timeout => {
         clearTimeout(timeout);
       });
     };
@@ -332,12 +405,43 @@ const Dashboard = () => {
   useEffect(() => {
     if (userRole === 'admin') {
       const interval = setInterval(() => {
-        fetchAdminDashboardData();
+        fetchAdminDashboardData_();
       }, 300000); // 5 minutes
 
       return () => clearInterval(interval);
     }
-  }, [userRole, fetchAdminDashboardData]);
+  }, [userRole, fetchAdminDashboardData_]);
+
+  // Realtime updates: refresh dashboard on sales changes
+  useEffect(() => {
+    if (userRole !== 'admin') return;
+
+    const channel = supabase.channel('realtime-dashboard');
+
+    const subscribeTable = (table) => {
+      channel.on('postgres_changes', { event: '*', schema: 'public', table }, async () => {
+        try {
+          await fetchAdminDashboardData_();
+        } catch (e) {
+          console.error(`Realtime refresh error for ${table}:`, e);
+        }
+      });
+    };
+
+    subscribeTable('sales');
+    subscribeTable('balance_transactions');
+    subscribeTable('daily_expenses');
+    subscribeTable('cash_expenses');
+    subscribeTable('service_transactions');
+
+    channel.subscribe();
+
+    return () => {
+      try {
+        supabase.removeChannel(channel);
+      } catch {}
+    };
+  }, [userRole, fetchAdminDashboardData_]);
 
   const handleRefresh = () => {
     fetchDashboardData();
@@ -475,6 +579,9 @@ const Dashboard = () => {
         notes: response.data.notes || ''
       }]);
 
+      // Refresh dashboard summary so Kasa Giden toplamı anında güncellensin
+      await fetchAdminDashboardData_();
+
       showSuccess('Kasa gideri eklendi');
     } catch (error) {
       console.error('Add cash expense error:', error);
@@ -524,22 +631,7 @@ const Dashboard = () => {
   };
 
 
-  const handleDeleteExpense = async (expenseId) => {
-    if (!window.confirm('Bu gideri silmek istediğinizden emin misiniz?')) {
-      return;
-    }
-
-    try {
-      await dashboardAPI.deleteDailyExpense(expenseId);
-      
-      // Refresh data
-      await fetchAdminDashboardData();
-      showSuccess('Gider başarıyla silindi');
-    } catch (error) {
-      console.error('Delete expense error:', error);
-      showError('Gider silinemedi: ' + (error.message || 'Bilinmeyen hata'));
-    }
-  };
+  // removed unused handleDeleteExpense
 
 
   // Cash expense inline update function
@@ -722,14 +814,11 @@ const Dashboard = () => {
             {/* Ana İstatistik Kartları */}
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
               <StatCard
-                title={dateFilter === 'today' ? 'Günlük Ciro' : dateFilter === 'week' ? 'Haftalık Ciro' : dateFilter === 'month' ? 'Aylık Ciro' : 'Özel Dönem Ciro'}
-                value={`${dashboardData.revenue.daily.toLocaleString('tr-TR', { minimumFractionDigits: 2 })} ₺`}
-                icon={TrendingUp}
-                color="green"
-                trend="up"
-                trendValue={dashboardData.dailyCashFlow.netFlow >= 0 ? "Pozitif" : "Negatif"}
-                onClick={() => setShowCashFlowModal(true)}
-                clickable={true}
+                title="Satışlar"
+                value={`${(dashboardData.salesSummary?.totalSalesAmount || 0).toLocaleString('tr-TR', { minimumFractionDigits: 2 })} ₺`}
+                icon={ShoppingBag}
+                color="blue"
+                clickable={false}
               />
               <StatCard
                 title="Toplam Kar"
@@ -742,14 +831,11 @@ const Dashboard = () => {
                 clickable={true}
               />
               <StatCard
-                title="Nakit Akışı"
-                value={`${dashboardData.dailyCashFlow.netFlow.toLocaleString('tr-TR', { minimumFractionDigits: 2 })} ₺`}
+                title="Müşteri"
+                value={`${(dashboardData.dailyCashFlow.cashPaymentsIncome || 0).toLocaleString('tr-TR', { minimumFractionDigits: 2 })} ₺`}
                 icon={Activity}
                 color="purple"
-                trend={dashboardData.dailyCashFlow.netFlow >= 0 ? "up" : "down"}
-                trendValue={dashboardData.dailyCashFlow.netFlow >= 0 ? "Pozitif" : "Negatif"}
-                onClick={() => setShowCashFlowModal(true)}
-                clickable={true}
+                clickable={false}
               />
               <StatCard
                 title="Toplam Müşteri"
@@ -762,90 +848,7 @@ const Dashboard = () => {
               />
             </div>
 
-            {/* Detaylı Analiz Bölümleri */}
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-              {/* Günlük Nakit Akışı */}
-              <div className="bg-white rounded-lg shadow p-6">
-                <div className="flex items-center justify-between mb-4">
-                  <h3 className="text-lg font-semibold text-gray-900 flex items-center">
-                    {dateFilter === 'today' ? 'Günlük Nakit Akışı' : dateFilter === 'week' ? 'Haftalık Nakit Akışı' : dateFilter === 'month' ? 'Aylık Nakit Akışı' : 'Özel Dönem Nakit Akışı'}
-                  </h3>
-                  <button
-                    onClick={() => setShowCashFlowModal(true)}
-                    className="text-blue-600 hover:text-blue-800 text-sm font-medium"
-                  >
-                    <Eye className="w-4 h-4 inline mr-1" />
-                    Detay
-                  </button>
-                </div>
-                <div className="space-y-4">
-                  <div className="text-xs text-gray-500 mb-2">
-                    {dateFilter === 'today' 
-                      ? `Bugün - ${selectedDate.toLocaleDateString('tr-TR')}`
-                      : dateFilter === 'week'
-                      ? `Bu Hafta - ${selectedDate.toLocaleDateString('tr-TR')}`
-                      : `Bu Ay - ${selectedDate.toLocaleDateString('tr-TR', { month: 'long', year: 'numeric' })}`
-                    }
-                  </div>
-                  <div className="flex justify-between items-center p-3 bg-green-50 rounded-lg">
-                    <span className="text-sm font-medium text-gray-700">Gelir</span>
-                    <span className="text-lg font-bold text-green-600">
-                      +{dashboardData.dailyCashFlow.income.toLocaleString('tr-TR', { minimumFractionDigits: 2 })} ₺
-                    </span>
-                  </div>
-                  <div className="flex justify-between items-center p-3 bg-red-50 rounded-lg">
-                    <span className="text-sm font-medium text-gray-700">Gider</span>
-                    <span className="text-lg font-bold text-red-600">
-                      -{dashboardData.dailyCashFlow.expenses.toLocaleString('tr-TR', { minimumFractionDigits: 2 })} ₺
-                    </span>
-                  </div>
-                  <div className="flex justify-between items-center p-3 bg-blue-50 rounded-lg border-2 border-blue-200">
-                    <span className="text-sm font-medium text-gray-700">Net Akış</span>
-                    <span className={`text-lg font-bold ${dashboardData.dailyCashFlow.netFlow >= 0 ? 'text-green-600' : 'text-red-600'}`}>
-                      {dashboardData.dailyCashFlow.netFlow >= 0 ? '+' : ''}{dashboardData.dailyCashFlow.netFlow.toLocaleString('tr-TR', { minimumFractionDigits: 2 })} ₺
-                    </span>
-                  </div>
-                </div>
-              </div>
-
-              {/* Ürün Kar Analizi */}
-              <div className="bg-white rounded-lg shadow p-6">
-                <div className="flex items-center justify-between mb-4">
-                  <h3 className="text-lg font-semibold text-gray-900 flex items-center">
-                    <BarChart3 className="w-5 h-5 mr-2 text-blue-600" />
-                    Ürün Kar Analizi
-                  </h3>
-                  <button
-                    onClick={() => setShowProfitModal(true)}
-                    className="text-blue-600 hover:text-blue-800 text-sm font-medium"
-                  >
-                    <Eye className="w-4 h-4 inline mr-1" />
-                    Detay
-                  </button>
-                </div>
-                <div className="space-y-4">
-                  <div className="text-center">
-                    <div className="text-2xl font-bold text-blue-600">
-                      {dashboardData.productProfits.totalProfit.toLocaleString('tr-TR', { minimumFractionDigits: 2 })} ₺
-                    </div>
-                    <div className="text-sm text-gray-600">
-                      Toplam Kar Marjı: {dashboardData.productProfits.totalProfit > 0 && dashboardData.productProfits.profitMargin > 0 ? `%${dashboardData.productProfits.profitMargin.toFixed(1)}` : 'Satış Yok'}
-                    </div>
-                  </div>
-                  <div className="space-y-2">
-                    <h4 className="text-sm font-medium text-gray-700">En Karlı Ürünler</h4>
-                    {dashboardData.productProfits.topProducts.slice(0, 3).map((product, index) => (
-                      <div key={product.id} className="flex justify-between items-center p-2 bg-gray-50 rounded">
-                        <span className="text-sm text-gray-700 truncate">{product.name}</span>
-                        <span className="text-sm font-medium text-green-600">
-                          {product.profit.toLocaleString('tr-TR', { minimumFractionDigits: 0 })} ₺
-                        </span>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              </div>
-            </div>
+            {/* Detaylı Analiz Bölümleri - Şimdilik kaldırıldı */}
 
             {/* Kasa Akışları */}
             <div className="bg-white rounded-lg shadow p-6">
@@ -984,17 +987,21 @@ const Dashboard = () => {
                             </h5>
                             <div className="space-y-2">
                               <div className="flex items-center justify-between p-2 bg-green-50 rounded border">
-                                <span className="text-sm text-gray-600">Gelir</span>
-                                <span className="font-semibold text-green-600">{dashboardData.dailyCashFlow.income.toLocaleString('tr-TR', { minimumFractionDigits: 2 })} ₺</span>
+                                <span className="text-sm text-gray-600">Müşteri Ödemeleri</span>
+                                <span className="font-semibold text-green-600">{(dashboardData.dailyCashFlow.cashPaymentsIncome || 0).toLocaleString('tr-TR', { minimumFractionDigits: 2 })} ₺</span>
+                              </div>
+                              <div className="flex items-center justify-between p-2 bg-green-50 rounded border">
+                                <span className="text-sm text-gray-600">Satış Geliri</span>
+                                <span className="font-semibold text-green-600">{(dashboardData.dailyCashFlow.cashSalesIncome || 0).toLocaleString('tr-TR', { minimumFractionDigits: 2 })} ₺</span>
                               </div>
                               <div className="flex items-center justify-between p-2 bg-green-100 rounded border-2 border-green-300">
                                 <span className="text-sm font-medium text-gray-800">Toplam Kasa Gelen</span>
-                                <span className="font-bold text-green-700">{dashboardData.dailyCashFlow.income.toLocaleString('tr-TR', { minimumFractionDigits: 2 })} ₺</span>
+                                <span className="font-bold text-green-700">{(dashboardData.dailyCashFlow.cashIncome || 0).toLocaleString('tr-TR', { minimumFractionDigits: 2 })} ₺</span>
                               </div>
                             </div>
                           </div>
 
-                          {/* Kasa Giden */}
+                          {/* Kasa Giden (yalnızca kasa giderleri) */}
                           <div>
                             <h5 className="text-sm font-medium text-gray-700 mb-2 flex items-center">
                               <ArrowDownRight className="w-4 h-4 mr-1 text-red-600" />
@@ -1003,11 +1010,11 @@ const Dashboard = () => {
                             <div className="space-y-2">
                               <div className="flex items-center justify-between p-2 bg-red-50 rounded border">
                                 <span className="text-sm text-gray-600">Kasa Gideri</span>
-                                <span className="font-semibold text-red-600">-{dashboardData.dailyCashFlow.expenses.toLocaleString('tr-TR', { minimumFractionDigits: 2 })} ₺</span>
+                                <span className="font-semibold text-red-600">-{(dashboardData.dailyCashFlow.cashExpenses || 0).toLocaleString('tr-TR', { minimumFractionDigits: 2 })} ₺</span>
                               </div>
                               <div className="flex items-center justify-between p-2 bg-red-100 rounded border-2 border-red-300">
                                 <span className="text-sm font-medium text-gray-800">Toplam Kasa Giden</span>
-                                <span className="font-bold text-red-700">-{dashboardData.dailyCashFlow.expenses.toLocaleString('tr-TR', { minimumFractionDigits: 2 })} ₺</span>
+                                <span className="font-bold text-red-700">-{(dashboardData.dailyCashFlow.cashExpenses || 0).toLocaleString('tr-TR', { minimumFractionDigits: 2 })} ₺</span>
                               </div>
                             </div>
                           </div>
@@ -1037,48 +1044,7 @@ const Dashboard = () => {
                           </div>
                         </div>
                         
-                        {/* Detaylı Gelir/Gider Dağılımı */}
-                        <div className="mt-4 pt-4 border-t border-gray-300">
-                          <h4 className="text-sm font-semibold text-gray-700 mb-3">Gelir Dağılımı</h4>
-                          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                            <div className="bg-blue-50 p-3 rounded-lg">
-                              <div className="flex justify-between items-center">
-                                <span className="text-sm text-gray-600">Kasa Geliri</span>
-                                <span className="font-semibold text-blue-600">
-                                  {(dashboardData.dailyCashFlow.cashIncome || 0).toLocaleString('tr-TR', { minimumFractionDigits: 2 })} ₺
-                                </span>
-                              </div>
-                            </div>
-                            <div className="bg-green-50 p-3 rounded-lg">
-                              <div className="flex justify-between items-center">
-                                <span className="text-sm text-gray-600">Servis Geliri</span>
-                                <span className="font-semibold text-green-600">
-                                  {(dashboardData.dailyCashFlow.serviceIncome || 0).toLocaleString('tr-TR', { minimumFractionDigits: 2 })} ₺
-                                </span>
-                              </div>
-                            </div>
-                          </div>
-                          
-                          <h4 className="text-sm font-semibold text-gray-700 mb-3 mt-4">Gider Dağılımı</h4>
-                          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                            <div className="bg-red-50 p-3 rounded-lg">
-                              <div className="flex justify-between items-center">
-                                <span className="text-sm text-gray-600">Kasa Gideri</span>
-                                <span className="font-semibold text-red-600">
-                                  {(dashboardData.dailyCashFlow.cashExpenses || 0).toLocaleString('tr-TR', { minimumFractionDigits: 2 })} ₺
-                                </span>
-                              </div>
-                            </div>
-                            <div className="bg-orange-50 p-3 rounded-lg">
-                              <div className="flex justify-between items-center">
-                                <span className="text-sm text-gray-600">Servis Gideri</span>
-                                <span className="font-semibold text-orange-600">
-                                  {(dashboardData.dailyCashFlow.serviceExpenses || 0).toLocaleString('tr-TR', { minimumFractionDigits: 2 })} ₺
-                                </span>
-                              </div>
-                            </div>
-                          </div>
-                        </div>
+                        {/* Detaylı Gelir/Gider Dağılımı - kaldırıldı */}
                       </div>
                     </div>
           </div>

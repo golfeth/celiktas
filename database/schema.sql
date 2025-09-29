@@ -548,10 +548,10 @@ BEGIN
     FROM sales 
     WHERE DATE(sale_date) = target_date;
     
-    -- Get payments total for the date
+    -- Get payments total for the date (treat positive amounts as cash income)
     SELECT COALESCE(SUM(amount), 0) INTO payments_total
     FROM balance_transactions 
-    WHERE DATE(created_at) = target_date AND type = 'payment';
+    WHERE transaction_date = target_date AND (type = 'payment' OR amount > 0);
     
     -- Get expenses total for the date
     SELECT COALESCE(SUM(amount), 0) INTO expenses_total
