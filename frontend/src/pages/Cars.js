@@ -11,7 +11,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
 import { useNotification } from '../contexts/NotificationContext';
-import { productsAPI, carsAPI, carTransfersAPI } from '../utils/api';
+import { productsAPI, carsAPI, carTransfersAPI, carSalesAPI } from '../utils/api';
 
 const Cars = () => {
   const { user } = useAuth();
@@ -37,6 +37,11 @@ const Cars = () => {
   const [showEditStockModal, setShowEditStockModal] = useState(false);
   const [editingStock, setEditingStock] = useState(null);
   const [newStockQuantity, setNewStockQuantity] = useState('');
+
+  // State for sales
+  const [showSalesModal, setShowSalesModal] = useState(false);
+  const [saleProductId, setSaleProductId] = useState('');
+  const [saleQuantity, setSaleQuantity] = useState('');
 
   // Fetch cars
   const fetchData = useCallback(async () => {
@@ -83,6 +88,10 @@ const Cars = () => {
       for (const car of cars) {
         const response = await carTransfersAPI.getByCarId(car.id);
         const transfers = response.data.transfers || [];
+
+        // Fetch car sales to subtract
+        const salesResponse = await carSalesAPI.getByCarId(car.id);
+        const sales = salesResponse.data.sales || [];
         
         // Group transfers by product and sum quantities
         const productStocks = {};
@@ -99,8 +108,22 @@ const Cars = () => {
             };
           }
         });
+
+        // Subtract car sales from the grouped quantities
+        sales.forEach(sale => {
+          const key = `${sale.productId}`;
+          if (!productStocks[key]) {
+            productStocks[key] = {
+              productId: sale.productId,
+              productName: sale.productName,
+              productBrand: sale.productBrand,
+              quantity: 0
+            };
+          }
+          productStocks[key].quantity -= sale.quantity;
+        });
         
-        stocks[car.id] = Object.values(productStocks);
+        stocks[car.id] = Object.values(productStocks).filter(p => p.quantity > 0);
       }
       setCarStocks(stocks);
     } catch (error) {
@@ -568,6 +591,14 @@ const Cars = () => {
                   </button>
                   
                   <button
+                    onClick={() => { setSelectedCar(car); setShowSalesModal(true); setSaleProductId(''); setSaleQuantity(''); }}
+                    className="w-full flex items-center justify-center space-x-2 bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700 transition-colors font-medium text-sm"
+                  >
+                    <Package className="w-4 h-4" />
+                    <span>Araçtan Satış Yap</span>
+                  </button>
+
+                  <button
                     onClick={() => handleShowTransfers(car)}
                     className="w-full flex items-center justify-center space-x-2 bg-purple-600 text-white px-4 py-2 rounded-lg hover:bg-purple-700 transition-colors font-medium text-sm"
                   >
@@ -910,6 +941,116 @@ const Cars = () => {
                 className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors"
               >
                 Güncelle
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Car Sales Modal */}
+      {showSalesModal && selectedCar && (
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+          <div className="bg-white rounded-lg p-6 w-full max-w-md mx-4">
+            <h2 className="text-lg font-semibold text-gray-900 mb-4">
+              Araçtan Satış Yap - {selectedCar.plate}
+            </h2>
+
+            {/* Product Selection from car stock */}
+            <div className="mb-4">
+              <label className="block text-sm font-medium text-gray-700 mb-2">Ürün Seçin *</label>
+              <select
+                value={saleProductId}
+                onChange={(e) => setSaleProductId(e.target.value)}
+                className="w-full px-3 py-2 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+              >
+                <option value="">Ürün seçin...</option>
+                {(carStocks[selectedCar.id] || []).map((stock) => (
+                  <option key={stock.productId} value={stock.productId}>
+                    {stock.productBrand} - {stock.productName} (Araç stok: {stock.quantity})
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            {/* Quantity */}
+            <div className="mb-4">
+              <label className="block text-sm font-medium text-gray-700 mb-2">Miktar *</label>
+              <input
+                type="number"
+                min="1"
+                value={saleQuantity}
+                onChange={(e) => setSaleQuantity(e.target.value)}
+                className="w-full px-3 py-2 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+                placeholder="Miktar girin"
+              />
+            </div>
+
+            {/* Auto price info */}
+            <div className="mb-6">
+              <label className="block text-sm font-medium text-gray-700 mb-1">Birim Fiyat (₺)</label>
+              <p className="text-sm text-gray-700 bg-gray-50 border border-gray-200 rounded px-3 py-2">
+                {(() => {
+                  const p = products.find(pr => pr.id === saleProductId);
+                  return p ? Number(p.price || 0).toLocaleString('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : '-';
+                })()}
+              </p>
+            </div>
+
+            {/* Actions */}
+            <div className="flex justify-end space-x-3">
+              <button
+                onClick={() => { setShowSalesModal(false); setSelectedCar(null); setSaleProductId(''); setSaleQuantity(''); }}
+                className="px-4 py-2 text-gray-600 hover:text-gray-800 transition-colors"
+              >
+                İptal
+              </button>
+              <button
+                onClick={async () => {
+                  try {
+                    const quantity = parseInt(saleQuantity);
+                    if (!saleProductId || !quantity || quantity <= 0 || isNaN(quantity)) {
+                      showError('Lütfen ürün ve geçerli miktar girin');
+                      return;
+                    }
+                    const product = products.find(pr => pr.id === saleProductId);
+                    const unitPrice = product ? parseFloat(product.price || 0) : 0;
+                    if (!unitPrice || isNaN(unitPrice) || unitPrice <= 0) {
+                      showError('Ürün fiyatı bulunamadı veya geçersiz');
+                      return;
+                    }
+                    const carStockForProduct = (carStocks[selectedCar.id] || []).find(s => s.productId === saleProductId);
+                    if (!carStockForProduct || quantity > carStockForProduct.quantity) {
+                      showError(`Araçta yeterli stok yok. Mevcut: ${carStockForProduct?.quantity || 0}`);
+                      return;
+                    }
+
+                    const totalPrice = unitPrice * quantity;
+                    await carSalesAPI.create({
+                      carId: selectedCar.id,
+                      productId: saleProductId,
+                      quantity,
+                      unitPrice,
+                      totalPrice,
+                      notes: ''
+                    });
+
+                    // No need to change main warehouse stock; it was moved on transfer. Just refresh car stocks.
+                    setShowSalesModal(false);
+                    setSelectedCar(null);
+                    setSaleProductId('');
+                    setSaleQuantity('');
+
+                    // Refresh UI
+                    await fetchCarStocks();
+                    showSuccess('Satış başarıyla kaydedildi');
+                  } catch (error) {
+                    console.error('Car sale error:', error);
+                    showError('Satış yapılırken hata oluştu');
+                  }
+                }}
+                className="px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 transition-colors"
+              >
+                Satışı Kaydet
               </button>
             </div>
           </div>

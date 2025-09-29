@@ -371,6 +371,20 @@ CREATE TABLE IF NOT EXISTS car_transfers (
     created_by UUID REFERENCES auth.users(id)
 );
 
+-- Car Sales Table (Araçlardan Yapılan Satışlar)
+CREATE TABLE IF NOT EXISTS car_sales (
+    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    car_id UUID REFERENCES cars(id) ON DELETE CASCADE,
+    product_id UUID REFERENCES products(id) NOT NULL,
+    quantity INTEGER NOT NULL,
+    unit_price DECIMAL(10,2) NOT NULL,
+    total_price DECIMAL(10,2) NOT NULL,
+    sale_date TIMESTAMPTZ DEFAULT NOW(),
+    notes TEXT,
+    created_at TIMESTAMPTZ DEFAULT NOW(),
+    created_by UUID REFERENCES auth.users(id)
+);
+
 -- Indexes for new tables
 CREATE INDEX IF NOT EXISTS idx_cars_plate ON cars(plate);
 CREATE INDEX IF NOT EXISTS idx_cars_product_id ON cars(product_id);
@@ -381,9 +395,16 @@ CREATE INDEX IF NOT EXISTS idx_car_transfers_product_id ON car_transfers(product
 CREATE INDEX IF NOT EXISTS idx_car_transfers_transfer_date ON car_transfers(transfer_date);
 CREATE INDEX IF NOT EXISTS idx_car_transfers_created_at ON car_transfers(created_at);
 
+-- Indexes for car_sales
+CREATE INDEX IF NOT EXISTS idx_car_sales_car_id ON car_sales(car_id);
+CREATE INDEX IF NOT EXISTS idx_car_sales_product_id ON car_sales(product_id);
+CREATE INDEX IF NOT EXISTS idx_car_sales_sale_date ON car_sales(sale_date);
+CREATE INDEX IF NOT EXISTS idx_car_sales_created_at ON car_sales(created_at);
+
 -- RLS for new tables
 ALTER TABLE cars ENABLE ROW LEVEL SECURITY;
 ALTER TABLE car_transfers ENABLE ROW LEVEL SECURITY;
+ALTER TABLE car_sales ENABLE ROW LEVEL SECURITY;
 
 -- Policies for new tables
 DO $$ 
@@ -402,6 +423,14 @@ BEGIN
     
     IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE tablename = 'car_transfers' AND policyname = 'Enable all access for authenticated users') THEN
         CREATE POLICY "Enable all access for authenticated users" ON car_transfers FOR ALL USING (auth.role() = 'authenticated');
+    END IF;
+
+    IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE tablename = 'car_sales' AND policyname = 'Enable read access for authenticated users') THEN
+        CREATE POLICY "Enable read access for authenticated users" ON car_sales FOR SELECT USING (auth.role() = 'authenticated');
+    END IF;
+    
+    IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE tablename = 'car_sales' AND policyname = 'Enable all access for authenticated users') THEN
+        CREATE POLICY "Enable all access for authenticated users" ON car_sales FOR ALL USING (auth.role() = 'authenticated');
     END IF;
 END $$;
 
@@ -543,10 +572,14 @@ DECLARE
     service_income DECIMAL(12,2) := 0;
     service_expenses DECIMAL(12,2) := 0;
 BEGIN
-    -- Get sales total for the date
+    -- Get sales total for the date (stock and car sales)
     SELECT COALESCE(SUM(total_price), 0) INTO sales_total
-    FROM sales 
-    WHERE DATE(sale_date) = target_date;
+    FROM (
+        SELECT total_price, sale_date FROM sales
+        UNION ALL
+        SELECT total_price, sale_date FROM car_sales
+    ) s
+    WHERE DATE(s.sale_date) = target_date;
     
     -- Get payments total for the date (treat positive amounts as cash income)
     SELECT COALESCE(SUM(amount), 0) INTO payments_total

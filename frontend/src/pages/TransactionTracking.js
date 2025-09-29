@@ -413,6 +413,11 @@ const TransactionTracking = () => {
                     <div>
                       <p className="font-medium text-gray-900">{sale.productName || sale.customerName}</p>
                       <p className="text-sm text-gray-600">{sale.salesId}</p>
+                      {sale.type === 'car' && (
+                        <p className="text-sm text-gray-700 mt-1">
+                          {`Araç: ${sale.carPlate} • Ürün: ${sale.brand ? sale.brand + ' ' : ''}${sale.productName} • Adet: ${sale.quantity}`}
+                        </p>
+                      )}
                     </div>
                   </div>
                   <div className="text-right">

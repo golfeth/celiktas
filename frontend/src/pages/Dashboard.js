@@ -181,6 +181,7 @@ const Dashboard = () => {
           cashExpenses: dashboardSummary.dailyCashFlow.cashExpenses,
           serviceExpenses: dashboardSummary.dailyCashFlow.serviceExpenses,
         },
+        carSalesFlow: dashboardSummary.carSalesFlow,
         salesSummary: {
           totalSalesAmount: dashboardSummary.salesSummary?.totalSalesAmount || 0,
           totalCustomerBalance: dashboardSummary.salesSummary?.totalCustomerBalance || 0
@@ -338,6 +339,7 @@ const Dashboard = () => {
           cashPaymentsIncome: dashboardSummary.dailyCashFlow.cashPaymentsIncome,
           cashSalesIncome: dashboardSummary.dailyCashFlow.cashSalesIncome,
         },
+        carSalesFlow: dashboardSummary.carSalesFlow,
         salesSummary: {
           totalSalesAmount: dashboardSummary.salesSummary?.totalSalesAmount || 0,
           totalCustomerBalance: dashboardSummary.salesSummary?.totalCustomerBalance || 0
@@ -429,6 +431,7 @@ const Dashboard = () => {
     };
 
     subscribeTable('sales');
+    subscribeTable('car_sales');
     subscribeTable('balance_transactions');
     subscribeTable('daily_expenses');
     subscribeTable('cash_expenses');
@@ -850,11 +853,11 @@ const Dashboard = () => {
 
             {/* Detaylı Analiz Bölümleri - Şimdilik kaldırıldı */}
 
-            {/* Kasa Akışları */}
+            {/* Kasa Satışları (Araç satışları hariç) */}
             <div className="bg-white rounded-lg shadow p-6">
               <h3 className="text-lg font-semibold text-gray-900 mb-4 flex items-center">
                 <Activity className="w-5 h-5 mr-2 text-purple-600" />
-                Kasa Akışları
+                Kasa Satışları
               </h3>
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
                 <div className="p-4 bg-blue-50 rounded-lg">
@@ -894,6 +897,50 @@ const Dashboard = () => {
                   </div>
                 </div>
               </div>
+            </div>
+
+            {/* Araç Satışları Akışları (Kartlı görünüm) */}
+            <div className="bg-white rounded-lg shadow p-6">
+              <h3 className="text-lg font-semibold text-gray-900 mb-4 flex items-center">
+                <ShoppingBag className="w-5 h-5 mr-2 text-blue-600" />
+                Araç Satışları
+              </h3>
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+                {/* Toplam Araç Satış Geliri */}
+                <div className="p-4 bg-blue-50 rounded-lg">
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <p className="text-sm font-medium text-gray-700">Araç Satış Geliri</p>
+                      <p className="text-2xl font-bold text-blue-600">{(dashboardData.carSalesFlow?.income || 0).toLocaleString('tr-TR', { minimumFractionDigits: 2 })} ₺</p>
+                    </div>
+                    <ShoppingBag className="w-8 h-8 text-blue-600" />
+                  </div>
+                </div>
+
+                {/* Satılan Adet (Araç) */}
+                <div className="p-4 bg-green-50 rounded-lg">
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <p className="text-sm font-medium text-gray-700">Satılan Adet (Araç)</p>
+                      <p className="text-2xl font-bold text-green-600">{(dashboardData.carSalesFlow?.transactions || []).reduce((s, t) => s + (parseFloat(t.quantity) || 0), 0).toLocaleString('tr-TR')}</p>
+                    </div>
+                    <TrendingUp className="w-8 h-8 text-green-600" />
+                  </div>
+                </div>
+
+                {/* İşlem Sayısı (Araç) */}
+                <div className="p-4 bg-purple-50 rounded-lg">
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <p className="text-sm font-medium text-gray-700">İşlem Sayısı (Araç)</p>
+                      <p className="text-2xl font-bold text-purple-600">{(dashboardData.carSalesFlow?.transactions || []).length}</p>
+                    </div>
+                    <Package className="w-8 h-8 text-purple-600" />
+                  </div>
+                </div>
+              </div>
+
+              {/* İşlem listesi kaldırıldı */}
             </div>
 
                     {/* Nakit Akış Yönetimi */}

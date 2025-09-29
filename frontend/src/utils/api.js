@@ -1669,26 +1669,46 @@ export const salesAPI = {
 
       console.log('Sales stats date range:', { startDate, endDate, dateRange });
 
-      // Get sales in the selected period
-      const { data: periodSales, error: periodError } = await supabase
+      // Get stock sales in the selected period
+      const stockPeriodPromise = supabase
         .from('sales')
         .select('total_price, quantity, sale_date')
         .gte('sale_date', startDate.toISOString())
-        .lte('sale_date', endDate.toISOString())
-        .order('sale_date', { ascending: false });
+        .lte('sale_date', endDate.toISOString());
 
-      if (periodError) throw periodError;
+      // Get car sales in the selected period
+      const carPeriodPromise = supabase
+        .from('car_sales')
+        .select('total_price, quantity, sale_date')
+        .gte('sale_date', startDate.toISOString())
+        .lte('sale_date', endDate.toISOString());
 
-      // Get total sales count (all time)
-      const { count: totalSales, error: countError } = await supabase
+      // Get total counts (all time)
+      const stockCountPromise = supabase
         .from('sales')
         .select('*', { count: 'exact' });
+      const carCountPromise = supabase
+        .from('car_sales')
+        .select('*', { count: 'exact' });
 
-      if (countError) throw countError;
+      const [stockPeriodRes, carPeriodRes, stockCountRes, carCountRes] = await Promise.all([
+        stockPeriodPromise, carPeriodPromise, stockCountPromise, carCountPromise
+      ]);
 
-      // Calculate totals
-      const periodTotal = periodSales.reduce((sum, sale) => sum + (sale.total_price || 0), 0);
-      const periodQuantity = periodSales.reduce((sum, sale) => sum + (sale.quantity || 0), 0);
+      const { data: stockPeriod = [], error: stockPeriodError } = stockPeriodRes;
+      const { data: carPeriod = [], error: carPeriodError } = carPeriodRes;
+      const { count: stockTotalCount = 0, error: stockCountError } = stockCountRes;
+      const { count: carTotalCount = 0, error: carCountError } = carCountRes;
+
+      if (stockPeriodError) throw stockPeriodError;
+      if (carPeriodError) throw carPeriodError;
+      if (stockCountError) throw stockCountError;
+      if (carCountError) throw carCountError;
+
+      // For dashboard "Kasa Satışları" we want STOCK sales only
+      const periodTotal = (stockPeriod || []).reduce((sum, sale) => sum + (parseFloat(sale.total_price) || 0), 0);
+      const periodQuantity = (stockPeriod || []).reduce((sum, sale) => sum + (parseFloat(sale.quantity) || 0), 0);
+      const totalSales = stockTotalCount || 0;
 
       // Get previous period for comparison
       let previousPeriodTotal = 0;
@@ -1698,39 +1718,34 @@ export const salesAPI = {
         const yesterdayEnd = new Date(yesterday);
         yesterdayEnd.setHours(23, 59, 59, 999);
 
-        const { data: yesterdaySales } = await supabase
+        const { data: yStock = [] } = await supabase
           .from('sales')
           .select('total_price')
           .gte('sale_date', yesterday.toISOString())
           .lte('sale_date', yesterdayEnd.toISOString());
-
-        previousPeriodTotal = yesterdaySales?.reduce((sum, sale) => sum + (sale.total_price || 0), 0) || 0;
+        previousPeriodTotal = (yStock || []).reduce((sum, s) => sum + (parseFloat(s.total_price) || 0), 0);
       } else if (dateRange === 'week') {
         const previousWeekStart = new Date(startDate);
         previousWeekStart.setDate(previousWeekStart.getDate() - 7);
         const previousWeekEnd = new Date(startDate);
         previousWeekEnd.setDate(previousWeekEnd.getDate() - 1);
-
-        const { data: previousWeekSales } = await supabase
+        const { data: wStock = [] } = await supabase
           .from('sales')
           .select('total_price')
           .gte('sale_date', previousWeekStart.toISOString())
           .lte('sale_date', previousWeekEnd.toISOString());
-
-        previousPeriodTotal = previousWeekSales?.reduce((sum, sale) => sum + (sale.total_price || 0), 0) || 0;
+        previousPeriodTotal = (wStock || []).reduce((sum, s) => sum + (parseFloat(s.total_price) || 0), 0);
       } else if (dateRange === 'month') {
         const previousMonth = new Date(selectedDate);
         previousMonth.setMonth(previousMonth.getMonth() - 1);
         const prevMonthStart = new Date(previousMonth.getFullYear(), previousMonth.getMonth(), 1);
         const prevMonthEnd = new Date(previousMonth.getFullYear(), previousMonth.getMonth() + 1, 0);
-
-        const { data: previousMonthSales } = await supabase
+        const { data: mStock = [] } = await supabase
           .from('sales')
           .select('total_price')
           .gte('sale_date', prevMonthStart.toISOString())
           .lte('sale_date', prevMonthEnd.toISOString());
-
-        previousPeriodTotal = previousMonthSales?.reduce((sum, sale) => sum + (sale.total_price || 0), 0) || 0;
+        previousPeriodTotal = (mStock || []).reduce((sum, s) => sum + (parseFloat(s.total_price) || 0), 0);
       }
 
       const growthRate = previousPeriodTotal > 0 
@@ -1744,7 +1759,7 @@ export const salesAPI = {
           totalSales: totalSales || 0,
           previousPeriodSales: previousPeriodTotal,
           growthRate: growthRate,
-          salesData: periodSales || []
+          salesData: stockPeriod || []
         }
       };
     } catch (error) {
@@ -1898,6 +1913,83 @@ export const salesAPI = {
   }
 };
 
+// Car Sales API - sales performed from vehicles
+export const carSalesAPI = {
+  create: async (saleData) => {
+    try {
+      const { data: { user: currentUser }, error: userError } = await supabase.auth.getUser();
+      if (userError) throw userError;
+
+      const { data, error } = await supabase
+        .from('car_sales')
+        .insert([{
+          car_id: saleData.carId,
+          product_id: saleData.productId,
+          quantity: saleData.quantity,
+          unit_price: saleData.unitPrice,
+          total_price: saleData.totalPrice,
+          sale_date: new Date().toISOString(),
+          notes: saleData.notes || null,
+          created_by: currentUser?.id
+        }])
+        .select(`*, products(id, name, brand, product_code), cars(id, plate)`) 
+        .single();
+
+      if (error) throw error;
+
+      return { data };
+    } catch (error) {
+      console.error('Create car sale error:', error);
+      throw error;
+    }
+  },
+
+  getByCarId: async (carId, params = {}) => {
+    try {
+      let query = supabase
+        .from('car_sales')
+        .select(`*, products(id, name, brand, product_code)`) 
+        .eq('car_id', carId)
+        .order('sale_date', { ascending: false });
+
+      if (params.startDate) {
+        const startDate = new Date(params.startDate);
+        startDate.setHours(0, 0, 0, 0);
+        query = query.gte('sale_date', startDate.toISOString());
+      }
+      if (params.endDate) {
+        const endDate = new Date(params.endDate);
+        endDate.setHours(23, 59, 59, 999);
+        query = query.lte('sale_date', endDate.toISOString());
+      }
+
+      const { data, error } = await query;
+      if (error) throw error;
+
+      const sales = (data || []).map(row => ({
+        id: row.id,
+        carId: row.car_id,
+        productId: row.product_id,
+        productName: row.products?.name,
+        productBrand: row.products?.brand,
+        productCode: row.products?.product_code,
+        quantity: row.quantity,
+        unitPrice: parseFloat(row.unit_price),
+        totalPrice: parseFloat(row.total_price),
+        saleDate: row.sale_date,
+        notes: row.notes,
+        createdAt: row.created_at,
+        createdBy: row.created_by
+      }));
+
+      return { data: { sales } };
+    } catch (error) {
+      console.error('Get car sales error:', error);
+      throw error;
+    }
+  }
+};
+
 // Transaction Tracking API - Dynamic data fetching
 export const transactionAPI = {
   // Get balance transactions (only paid ones) for a specific period
@@ -1975,7 +2067,8 @@ export const transactionAPI = {
   // Get sales for a specific period
   getSales: async (params = {}) => {
     try {
-      let query = supabase
+      // Fetch both stock sales and car sales, then merge
+      let stockSalesQuery = supabase
         .from('sales')
         .select(`
           *,
@@ -1988,45 +2081,88 @@ export const transactionAPI = {
         `)
         .order('created_at', { ascending: false });
 
+      let carSalesQuery = supabase
+        .from('car_sales')
+        .select(`
+          *,
+          products!inner(
+            id,
+            name,
+            product_code,
+            brand
+          ),
+          cars!inner(
+            id,
+            plate
+          )
+        `)
+        .order('created_at', { ascending: false });
+
       // Apply date filters - use created_at for consistent filtering
       if (params.startDate) {
         const startDate = new Date(params.startDate);
         startDate.setHours(0, 0, 0, 0);
-        query = query.gte('created_at', startDate.toISOString());
+        stockSalesQuery = stockSalesQuery.gte('created_at', startDate.toISOString());
+        carSalesQuery = carSalesQuery.gte('created_at', startDate.toISOString());
       }
       if (params.endDate) {
         const endDate = new Date(params.endDate);
         endDate.setHours(23, 59, 59, 999);
-        query = query.lte('created_at', endDate.toISOString());
+        stockSalesQuery = stockSalesQuery.lte('created_at', endDate.toISOString());
+        carSalesQuery = carSalesQuery.lte('created_at', endDate.toISOString());
       }
 
       // Apply search filter
       if (params.search) {
-        query = query.or(`products.name.ilike.%${params.search}%, products.brand.ilike.%${params.search}%`);
+        stockSalesQuery = stockSalesQuery.or(`products.name.ilike.%${params.search}%, products.brand.ilike.%${params.search}%`);
+        carSalesQuery = carSalesQuery.or(`products.name.ilike.%${params.search}%, products.brand.ilike.%${params.search}%, cars.plate.ilike.%${params.search}%`);
       }
 
       // Pagination
       if (params.limit) {
-        query = query.limit(params.limit);
+        stockSalesQuery = stockSalesQuery.limit(params.limit);
+        carSalesQuery = carSalesQuery.limit(params.limit);
       }
 
-      const { data, error } = await query;
+      const [stockRes, carRes] = await Promise.all([stockSalesQuery, carSalesQuery]);
+      const { data: stockData, error: stockError } = stockRes;
+      const { data: carData, error: carError } = carRes;
 
-      if (error) throw error;
+      if (stockError) throw stockError;
+      if (carError) throw carError;
 
-      // Transform data for frontend
-      const sales = data?.map(sale => ({
+      // Transform and merge
+      const stockSales = (stockData || []).map(sale => ({
         id: sale.id,
-        customerName: 'Stok Satışı', // Since sales don't have customer info
+        type: 'stock',
+        customerName: 'Stok Satışı',
         productName: sale.products.name,
-        salesId: `S${sale.sale_date.split('T')[0].replace(/-/g, '')}-${sale.id.substring(0, 8).toUpperCase()}`,
+        salesId: `S${sale.sale_date.split('T')[0].replace(/-/g, '')}-${String(sale.id).substring(0, 8).toUpperCase()}`,
         amount: parseFloat(sale.total_price),
         date: sale.sale_date,
         quantity: sale.quantity,
         unitPrice: parseFloat(sale.unit_price),
         productCode: sale.products.product_code,
         brand: sale.products.brand
-      })) || [];
+      }));
+
+      const carSales = (carData || []).map(sale => ({
+        id: sale.id,
+        type: 'car',
+        customerName: `Araç Satışı - ${sale.cars.plate}`,
+        productName: sale.products.name,
+        salesId: `C${sale.sale_date.split('T')[0].replace(/-/g, '')}-${String(sale.id).substring(0, 8).toUpperCase()}`,
+        amount: parseFloat(sale.total_price),
+        date: sale.sale_date,
+        quantity: sale.quantity,
+        unitPrice: parseFloat(sale.unit_price),
+        productCode: sale.products.product_code,
+        brand: sale.products.brand,
+        carPlate: sale.cars.plate
+      }));
+
+      const sales = [...stockSales, ...carSales]
+        .sort((a, b) => new Date(b.date) - new Date(a.date));
 
       return { data: { sales } };
     } catch (error) {
@@ -2598,25 +2734,50 @@ export const dashboardAPI = {
       // Calculate expenses from daily_expenses (used as cash expenses)
       const totalExpensesFromExpenses = expenses?.reduce((sum, expense) => sum + parseFloat(expense.amount || 0), 0) || 0;
 
-      // Calculate product profits based on actual sales, not inventory
-      // Get actual sales data for the period
-      const { data: salesData, error: salesError } = await supabase
-        .from('sales')
-        .select(`
-          *,
-          products (
-            id,
-            name,
-            cost,
-            price
-          )
-        `)
-        .gte('sale_date', startDate.toISOString())
-        .lte('sale_date', endDate.toISOString());
+      // Calculate product profits based on actual sales (stock + car sales)
+      // Fetch stock sales and car sales for the period and merge
+      const [stockSalesRes, carSalesRes] = await Promise.all([
+        supabase
+          .from('sales')
+          .select(`
+            *,
+            products (
+              id,
+              name,
+              cost,
+              price
+            )
+          `)
+          .gte('sale_date', startDate.toISOString())
+          .lte('sale_date', endDate.toISOString()),
+        supabase
+          .from('car_sales')
+          .select(`
+            *,
+            products (
+              id,
+              name,
+              cost,
+              price
+            ),
+            cars (
+              id,
+              plate
+            )
+          `)
+          .gte('sale_date', startDate.toISOString())
+          .lte('sale_date', endDate.toISOString())
+      ]);
 
-      if (salesError) {
-        console.error('Error fetching sales data:', salesError);
+      const stockSalesData = stockSalesRes?.data || [];
+      const carSalesData = carSalesRes?.data || [];
+      if (stockSalesRes?.error) {
+        console.error('Error fetching stock sales data:', stockSalesRes.error);
       }
+      if (carSalesRes?.error) {
+        console.error('Error fetching car sales data:', carSalesRes.error);
+      }
+      const salesData = [...stockSalesData, ...carSalesData];
 
       // Calculate actual profits from sales
       const productProfits = salesData?.map(sale => {
@@ -2644,7 +2805,9 @@ export const dashboardAPI = {
         : 0;
 
       // Sales total for selected period
-      const salesIncomeTotal = (salesData || []).reduce((sum, sale) => sum + parseFloat(sale.total_price || 0), 0);
+      // Split sales income: stock vs car
+      const stockSalesIncomeTotal = (stockSalesData || []).reduce((sum, sale) => sum + parseFloat(sale.total_price || 0), 0);
+      const carSalesIncomeTotal = (carSalesData || []).reduce((sum, sale) => sum + parseFloat(sale.total_price || 0), 0);
 
       // Aggregate sales totals for cards: only within selected range
       const totalSalesAmount = (salesData || []).reduce((sum, sale) => sum + parseFloat(sale.total_price || 0), 0);
@@ -2699,6 +2862,17 @@ export const dashboardAPI = {
         notes: tx.notes
       }));
 
+      // Build car sales transactions list (for separate car sales section)
+      const carSalesTransactions = (carSalesData || []).map(sale => ({
+        id: sale.id,
+        carPlate: sale.cars?.plate || '',
+        productName: sale.products?.name || '',
+        brand: sale.products?.brand || '',
+        quantity: sale.quantity,
+        amount: parseFloat(sale.total_price || 0),
+        date: sale.sale_date
+      }));
+
       // Totals aligned with transaction list
       const paymentsTotal = paymentTransactions
         .filter(t => t.isPayment)
@@ -2708,7 +2882,9 @@ export const dashboardAPI = {
       const totalServiceIncome2 = serviceData?.filter(t => t.type === 'income')?.reduce((s, t) => s + parseFloat(t.amount || 0), 0) || 0;
       const totalServiceExpenses2 = serviceData?.filter(t => t.type === 'expense')?.reduce((s, t) => s + parseFloat(t.amount || 0), 0) || 0;
 
-      const totalRevenue = paymentsTotal + salesIncomeTotal + totalServiceIncome2;
+      // Nakit Akışı Yönetimi: satış geliri = stok + araç satışları (birlikte)
+      const combinedSalesIncomeTotal = stockSalesIncomeTotal + carSalesIncomeTotal;
+      const totalRevenue = paymentsTotal + combinedSalesIncomeTotal + totalServiceIncome2;
       const totalExpenses = cashExpensesTotal + totalServiceExpenses2;
       const netFlow2 = totalRevenue - totalExpenses;
       return {
@@ -2719,12 +2895,16 @@ export const dashboardAPI = {
             netFlow: netFlow2,
             transactions: paymentTransactions,
             // Breakdown of income sources
-            cashIncome: paymentsTotal + salesIncomeTotal,
-            cashSalesIncome: salesIncomeTotal,
+            cashIncome: paymentsTotal + combinedSalesIncomeTotal,
+            cashSalesIncome: combinedSalesIncomeTotal, // stock + car sales
             cashPaymentsIncome: paymentsTotal,
             serviceIncome: totalServiceIncome2,
             cashExpenses: cashExpensesTotal,
             serviceExpenses: totalServiceExpenses2
+          },
+          carSalesFlow: {
+            income: carSalesIncomeTotal,
+            transactions: carSalesTransactions
           },
           productProfits: {
             totalProfit: totalProfit,
