@@ -32,7 +32,7 @@ const ProductDetail = () => {
     totalRevenue: 0,
     averageSaleValue: 0
   });
-  const [salesFilter, setSalesFilter] = useState('daily');
+  const [salesFilter, setSalesFilter] = useState('today');
   const [startDate, setStartDate] = useState(() => {
     const today = new Date();
     today.setHours(0, 0, 0, 0);
@@ -125,104 +125,82 @@ const ProductDetail = () => {
 
   // Handle filter change without page refresh
   const handleFilterChange = (newFilter) => {
+    setSalesFilter(newFilter);
+    
+    // For custom filter, don't change dates - let user pick
+    if (newFilter === 'custom') {
+      return;
+    }
+    
     const today = new Date();
-    let newStartDate = today;
-    let newEndDate = today;
+    let newStartDate = new Date(today);
+    let newEndDate = new Date(today);
     
     // Set date range based on filter
     switch (newFilter) {
-      case 'daily':
-        newStartDate = new Date(today);
+      case 'today':
         newStartDate.setHours(0, 0, 0, 0);
-        newEndDate = new Date(today);
         newEndDate.setHours(23, 59, 59, 999);
         break;
-      case 'weekly':
-        const weekStart = new Date(today);
-        weekStart.setDate(weekStart.getDate() - 6);
-        weekStart.setHours(0, 0, 0, 0);
-        newStartDate = weekStart;
-        const weekEnd = new Date(today);
-        weekEnd.setHours(23, 59, 59, 999);
-        newEndDate = weekEnd;
+      case 'week':
+        // Get Monday of current week
+        const day = today.getDay();
+        const mondayOffset = day === 0 ? 6 : day - 1;
+        newStartDate.setDate(today.getDate() - mondayOffset);
+        newStartDate.setHours(0, 0, 0, 0);
+        // Get Sunday of current week
+        newEndDate.setDate(newStartDate.getDate() + 6);
+        newEndDate.setHours(23, 59, 59, 999);
         break;
-      case 'monthly':
-        const monthStart = new Date(today);
-        monthStart.setDate(1);
-        monthStart.setHours(0, 0, 0, 0);
-        newStartDate = monthStart;
-        const monthEnd = new Date(today);
-        monthEnd.setMonth(monthEnd.getMonth() + 1, 0);
-        monthEnd.setHours(23, 59, 59, 999);
-        newEndDate = monthEnd;
+      case 'month':
+        newStartDate = new Date(today.getFullYear(), today.getMonth(), 1);
+        newStartDate.setHours(0, 0, 0, 0);
+        newEndDate = new Date(today.getFullYear(), today.getMonth() + 1, 0);
+        newEndDate.setHours(23, 59, 59, 999);
         break;
       default:
-        // Default to daily
-        newStartDate = new Date(today);
         newStartDate.setHours(0, 0, 0, 0);
-        newEndDate = new Date(today);
         newEndDate.setHours(23, 59, 59, 999);
         break;
     }
     
-    // Update state directly
-    setSalesFilter(newFilter);
     setStartDate(newStartDate);
     setEndDate(newEndDate);
-    
-    // Update URL without refresh
-    const url = new URL(window.location);
-    url.searchParams.set('filter', newFilter);
-    url.searchParams.set('startDate', newStartDate.toISOString().split('T')[0]);
-    url.searchParams.set('endDate', newEndDate.toISOString().split('T')[0]);
-    window.history.replaceState({}, '', url.toString());
   };
 
-  // Handle start date change without page refresh
+  // Handle start date change
   const handleStartDateChange = (date) => {
     if (!date) return;
     
+    const newStartDate = new Date(date);
+    newStartDate.setHours(0, 0, 0, 0);
+    
     // If new start date is after end date, update end date to start date
-    if (date > endDate) {
-      setStartDate(date);
-      setEndDate(date);
-      
-      // Update URL without refresh
-      const url = new URL(window.location);
-      url.searchParams.set('startDate', date.toISOString().split('T')[0]);
-      url.searchParams.set('endDate', date.toISOString().split('T')[0]);
-      window.history.replaceState({}, '', url.toString());
+    if (newStartDate > endDate) {
+      const newEndDate = new Date(newStartDate);
+      newEndDate.setHours(23, 59, 59, 999);
+      setStartDate(newStartDate);
+      setEndDate(newEndDate);
     } else {
-      setStartDate(date);
-      
-      // Update URL without refresh
-      const url = new URL(window.location);
-      url.searchParams.set('startDate', date.toISOString().split('T')[0]);
-      window.history.replaceState({}, '', url.toString());
+      setStartDate(newStartDate);
     }
   };
 
-  // Handle end date change without page refresh
+  // Handle end date change
   const handleEndDateChange = (date) => {
     if (!date) return;
     
+    const newEndDate = new Date(date);
+    newEndDate.setHours(23, 59, 59, 999);
+    
     // If new end date is before start date, update start date to end date
-    if (date < startDate) {
-      setStartDate(date);
-      setEndDate(date);
-      
-      // Update URL without refresh
-      const url = new URL(window.location);
-      url.searchParams.set('startDate', date.toISOString().split('T')[0]);
-      url.searchParams.set('endDate', date.toISOString().split('T')[0]);
-      window.history.replaceState({}, '', url.toString());
+    if (newEndDate < startDate) {
+      const newStartDate = new Date(newEndDate);
+      newStartDate.setHours(0, 0, 0, 0);
+      setStartDate(newStartDate);
+      setEndDate(newEndDate);
     } else {
-      setEndDate(date);
-      
-      // Update URL without refresh
-      const url = new URL(window.location);
-      url.searchParams.set('endDate', date.toISOString().split('T')[0]);
-      window.history.replaceState({}, '', url.toString());
+      setEndDate(newEndDate);
     }
   };
 
@@ -369,31 +347,13 @@ const ProductDetail = () => {
     }
   }, [productId, fetchProduct]);
 
-  // Initialize state from URL parameters
+  // Fetch sales history when dates change
   useEffect(() => {
-    const urlParams = new URLSearchParams(window.location.search);
-    const filterParam = urlParams.get('filter');
-    const startDateParam = urlParams.get('startDate');
-    const endDateParam = urlParams.get('endDate');
-    
-    if (filterParam && ['daily', 'weekly', 'monthly'].includes(filterParam)) {
-      setSalesFilter(filterParam);
-    }
-    
-    if (startDateParam) {
-      setStartDate(new Date(startDateParam));
-    }
-    
-    if (endDateParam) {
-      setEndDate(new Date(endDateParam));
-    }
-  }, []);
-
-  useEffect(() => {
-    if (productId) {
+    if (productId && startDate && endDate) {
       fetchSalesHistory();
     }
-  }, [productId, salesFilter, startDate, endDate, fetchSalesHistory]);
+  }, [productId, startDate, endDate, fetchSalesHistory]);
+
 
   if (loading) {
     return (
@@ -510,70 +470,69 @@ const ProductDetail = () => {
         <div className="flex-1 bg-white">
           {/* Sales Filter */}
           <div className="px-4 sm:px-6 py-3 border-b border-gray-200">
-            <div className="flex flex-col sm:flex-row gap-4">
-              <div className="flex items-center space-x-2">
-                <label className="text-sm font-medium text-gray-700">Filtre:</label>
-                <div className="flex space-x-1">
+            <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+              {/* Filter Buttons */}
+              <div className="flex bg-gray-100 rounded-lg p-1">
+                {[
+                  { key: 'today', label: 'Bugün' },
+                  { key: 'week', label: 'Hafta' },
+                  { key: 'month', label: 'Ay' },
+                  { key: 'custom', label: 'Özel' }
+                ].map((filter) => (
                   <button
-                    onClick={() => handleFilterChange('daily')}
-                    className={`px-3 py-2 text-sm font-medium rounded-lg transition-colors ${
-                      salesFilter === 'daily'
-                        ? 'bg-blue-600 text-white'
-                        : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
+                    key={filter.key}
+                    onClick={() => handleFilterChange(filter.key)}
+                    className={`px-4 py-2 text-sm font-medium rounded-md transition-colors ${
+                      salesFilter === filter.key
+                        ? 'bg-white text-blue-600 shadow-sm'
+                        : 'text-gray-600 hover:text-gray-900'
                     }`}
                   >
-                    Günlük
+                    {filter.label}
                   </button>
-                  <button
-                    onClick={() => handleFilterChange('weekly')}
-                    className={`px-3 py-2 text-sm font-medium rounded-lg transition-colors ${
-                      salesFilter === 'weekly'
-                        ? 'bg-blue-600 text-white'
-                        : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
-                    }`}
-                  >
-                    Haftalık
-                  </button>
-                  <button
-                    onClick={() => handleFilterChange('monthly')}
-                    className={`px-3 py-2 text-sm font-medium rounded-lg transition-colors ${
-                      salesFilter === 'monthly'
-                        ? 'bg-blue-600 text-white'
-                        : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
-                    }`}
-                  >
-                    Aylık
-                  </button>
+                ))}
+              </div>
+              
+              {/* Custom Date Range Pickers - Only show when 'custom' is selected */}
+              {salesFilter === 'custom' && (
+                <div className="flex items-center space-x-2">
+                  <div className="flex items-center space-x-1">
+                    <label className="text-xs font-medium text-gray-700">Başlangıç:</label>
+                    <DatePicker
+                      selected={startDate}
+                      onChange={handleStartDateChange}
+                      maxDate={endDate}
+                      dateFormat="dd/MM/yyyy"
+                      locale={tr}
+                      className="px-2 py-1 text-sm border border-gray-300 rounded focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                      showMonthDropdown
+                      showYearDropdown
+                      dropdownMode="select"
+                    />
+                  </div>
+                  <div className="flex items-center space-x-1">
+                    <label className="text-xs font-medium text-gray-700">Bitiş:</label>
+                    <DatePicker
+                      selected={endDate}
+                      onChange={handleEndDateChange}
+                      minDate={startDate}
+                      dateFormat="dd/MM/yyyy"
+                      locale={tr}
+                      className="px-2 py-1 text-sm border border-gray-300 rounded focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                      showMonthDropdown
+                      showYearDropdown
+                      dropdownMode="select"
+                    />
+                  </div>
                 </div>
-              </div>
-              <div className="flex items-center space-x-3">
-                <label className="text-sm font-medium text-gray-700">Başlangıç:</label>
-                <DatePicker
-                  selected={startDate}
-                  onChange={handleStartDateChange}
-                  maxDate={endDate}
-                  dateFormat="dd/MM/yyyy"
-                  locale={tr}
-                  className="px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-                  showMonthDropdown
-                  showYearDropdown
-                  dropdownMode="select"
-                />
-              </div>
-              <div className="flex items-center space-x-3">
-                <label className="text-sm font-medium text-gray-700">Bitiş:</label>
-                <DatePicker
-                  selected={endDate}
-                  onChange={handleEndDateChange}
-                  minDate={startDate}
-                  dateFormat="dd/MM/yyyy"
-                  locale={tr}
-                  className="px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-                  showMonthDropdown
-                  showYearDropdown
-                  dropdownMode="select"
-                />
-              </div>
+              )}
+              
+              {/* Date Range Display - Show when not custom */}
+              {salesFilter !== 'custom' && (
+                <div className="text-sm text-gray-600 font-medium">
+                  {startDate.toLocaleDateString('tr-TR')} - {endDate.toLocaleDateString('tr-TR')}
+                </div>
+              )}
             </div>
           </div>
 

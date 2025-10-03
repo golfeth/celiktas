@@ -3335,5 +3335,297 @@ export const dashboardAPI = {
   }
 };
 
+// Employees API
+export const employeesAPI = {
+  // Get all employees
+  getEmployees: async (params = {}) => {
+    try {
+      let query = supabase
+        .from('employees')
+        .select('*')
+        .eq('is_active', true);
+
+      if (params.search) {
+        query = query.or(`first_name.ilike.%${params.search}%, last_name.ilike.%${params.search}%`);
+      }
+
+      query = query.order('created_at', { ascending: false });
+
+      const { data, error } = await query;
+      
+      if (error) throw error;
+      
+      return { data: { employees: data } };
+    } catch (error) {
+      console.error('Get employees error:', error);
+      throw error;
+    }
+  },
+
+  // Get single employee
+  getEmployee: async (id) => {
+    try {
+      const { data, error } = await supabase
+        .from('employees')
+        .select('*')
+        .eq('id', id)
+        .eq('is_active', true)
+        .single();
+
+      if (error) throw error;
+      return { data };
+    } catch (error) {
+      console.error('Get employee error:', error);
+      throw error;
+    }
+  },
+
+  // Create employee
+  createEmployee: async (employeeData) => {
+    try {
+      const { data: { user: currentUser }, error: userError } = await supabase.auth.getUser();
+      
+      if (userError) throw userError;
+
+      const dataWithUser = {
+        ...employeeData,
+        created_by: currentUser?.id
+      };
+
+      const { data, error } = await supabase
+        .from('employees')
+        .insert([dataWithUser])
+        .select()
+        .single();
+
+      if (error) throw error;
+      return { data };
+    } catch (error) {
+      console.error('Create employee error:', error);
+      throw error;
+    }
+  },
+
+  // Update employee
+  updateEmployee: async (id, employeeData) => {
+    try {
+      const { data: { user: currentUser }, error: userError } = await supabase.auth.getUser();
+      
+      if (userError) throw userError;
+
+      const dataWithUser = {
+        ...employeeData,
+        updated_by: currentUser?.id
+      };
+      
+      const { data, error } = await supabase
+        .from('employees')
+        .update(dataWithUser)
+        .eq('id', id)
+        .select()
+        .single();
+
+      if (error) throw error;
+      return { data };
+    } catch (error) {
+      console.error('Update employee error:', error);
+      throw error;
+    }
+  },
+
+  // Delete employee (soft delete)
+  deleteEmployee: async (id) => {
+    try {
+      const { data: { user: currentUser }, error: userError } = await supabase.auth.getUser();
+      
+      if (userError) throw userError;
+
+      const { data, error } = await supabase
+        .from('employees')
+        .update({ is_active: false, updated_by: currentUser?.id })
+        .eq('id', id)
+        .select()
+        .single();
+
+      if (error) throw error;
+      return { data };
+    } catch (error) {
+      console.error('Delete employee error:', error);
+      throw error;
+    }
+  }
+};
+
+// Employee Bonuses API
+export const employeeBonusesAPI = {
+  // Get bonuses with filters
+  getBonuses: async (params = {}) => {
+    try {
+      let query = supabase
+        .from('employee_bonuses')
+        .select(`
+          *,
+          employees:employee_id (
+            id,
+            first_name,
+            last_name
+          )
+        `);
+
+      if (params.employeeId) {
+        query = query.eq('employee_id', params.employeeId);
+      }
+
+      if (params.startDate && params.endDate) {
+        query = query.gte('bonus_date', params.startDate).lte('bonus_date', params.endDate);
+      } else if (params.date) {
+        query = query.eq('bonus_date', params.date);
+      }
+
+      if (params.bonusType) {
+        query = query.eq('bonus_type', params.bonusType);
+      }
+
+      query = query.order('bonus_date', { ascending: false });
+
+      const { data, error } = await query;
+      
+      if (error) throw error;
+      
+      return { data: { bonuses: data } };
+    } catch (error) {
+      console.error('Get bonuses error:', error);
+      throw error;
+    }
+  },
+
+  // Get single bonus
+  getBonus: async (id) => {
+    try {
+      const { data, error } = await supabase
+        .from('employee_bonuses')
+        .select(`
+          *,
+          employees:employee_id (
+            id,
+            first_name,
+            last_name
+          )
+        `)
+        .eq('id', id)
+        .single();
+
+      if (error) throw error;
+      return { data };
+    } catch (error) {
+      console.error('Get bonus error:', error);
+      throw error;
+    }
+  },
+
+  // Create bonus
+  createBonus: async (bonusData) => {
+    try {
+      const { data: { user: currentUser }, error: userError } = await supabase.auth.getUser();
+      
+      if (userError) throw userError;
+
+      const dataWithUser = {
+        ...bonusData,
+        created_by: currentUser?.id
+      };
+
+      const { data, error } = await supabase
+        .from('employee_bonuses')
+        .insert([dataWithUser])
+        .select(`
+          *,
+          employees:employee_id (
+            id,
+            first_name,
+            last_name
+          )
+        `)
+        .single();
+
+      if (error) throw error;
+      return { data };
+    } catch (error) {
+      console.error('Create bonus error:', error);
+      throw error;
+    }
+  },
+
+  // Update bonus
+  updateBonus: async (id, bonusData) => {
+    try {
+      const { data, error } = await supabase
+        .from('employee_bonuses')
+        .update(bonusData)
+        .eq('id', id)
+        .select(`
+          *,
+          employees:employee_id (
+            id,
+            first_name,
+            last_name
+          )
+        `)
+        .single();
+
+      if (error) throw error;
+      return { data };
+    } catch (error) {
+      console.error('Update bonus error:', error);
+      throw error;
+    }
+  },
+
+  // Delete bonus
+  deleteBonus: async (id) => {
+    try {
+      const { error } = await supabase
+        .from('employee_bonuses')
+        .delete()
+        .eq('id', id);
+
+      if (error) throw error;
+      return { data: { success: true } };
+    } catch (error) {
+      console.error('Delete bonus error:', error);
+      throw error;
+    }
+  },
+
+  // Get bonus statistics for a date range
+  getBonusStats: async (startDate, endDate) => {
+    try {
+      const { data, error } = await supabase
+        .from('employee_bonuses')
+        .select('amount, employee_id, bonus_type')
+        .gte('bonus_date', startDate)
+        .lte('bonus_date', endDate);
+
+      if (error) throw error;
+
+      const totalAmount = data.reduce((sum, bonus) => sum + parseFloat(bonus.amount || 0), 0);
+      const bonusCount = data.length;
+      const uniqueEmployees = new Set(data.map(b => b.employee_id)).size;
+
+      return {
+        data: {
+          totalAmount,
+          bonusCount,
+          uniqueEmployees,
+          bonuses: data
+        }
+      };
+    } catch (error) {
+      console.error('Get bonus stats error:', error);
+      throw error;
+    }
+  }
+};
+
 const apiUtils = { supabase };
 export default apiUtils;

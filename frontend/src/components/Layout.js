@@ -11,6 +11,7 @@ import {
   ChevronDown,
   ChevronRight,
   Car,
+  Wallet,
 } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
 
@@ -29,6 +30,7 @@ const Layout = ({ children, pageTitle }) => {
 
   const mainNavigationAfterStock = [
     { name: 'Günlük İşlemler', href: '/transactions', icon: TrendingUp, permission: 'dashboard' },
+    { name: 'Çalışan Primleri', href: '/bonuses', icon: Wallet, permission: 'settings' },
   ].filter(item => hasPermission(item.permission));
 
   const stockSubMenu = [

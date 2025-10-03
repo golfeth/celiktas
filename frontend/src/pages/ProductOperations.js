@@ -485,53 +485,51 @@ const ProductOperations = () => {
                             </td>
                           </tr>
                           {/* Balance Transactions Row - Always Show */}
-                          <tr className="bg-gray-50">
+                          <tr className="bg-gray-50/50">
                             <td colSpan="5" className="px-4 py-3">
                               <div className="ml-4">
                                 <div className="flex items-center justify-between mb-3">
                                   <h4 className="text-sm font-medium text-gray-700">Bakiye İşlemleri</h4>
                                   <button
                                     onClick={() => handleAddBalance(detail)}
-                                    className="px-3 py-1.5 text-xs bg-green-600 text-white rounded hover:bg-green-700 transition-colors"
+                                    className="flex items-center space-x-1 px-3 py-1.5 text-xs font-medium bg-green-600 text-white rounded-lg hover:bg-green-700 transition-colors"
                                     title="Bakiye İşlemi Ekle"
                                   >
-                                    + Bakiye Ekle
+                                    <Plus className="h-3.5 w-3.5" />
+                                    <span>Bakiye Ekle</span>
                                   </button>
                                 </div>
                                 
                                 {balanceTransactions[detail.id] && balanceTransactions[detail.id].length > 0 ? (
                                   <div className="space-y-2">
                                     {balanceTransactions[detail.id].map((transaction, tIndex) => (
-                                      <div key={transaction.id || tIndex} className="flex items-center justify-between bg-white rounded-lg p-3 border border-gray-200">
-                                        <div className="flex-1">
-                                          <div className="flex items-center space-x-3">
-                                            <span className="text-xs text-gray-500">
-                                              {new Date(transaction.created_at || transaction.transaction_date).toLocaleDateString('tr-TR')}
-                                            </span>
-                                            <span className="text-sm text-gray-700">
-                                              {transaction.description}
-                                            </span>
-                                          </div>
-                                        </div>
-                                        <div className="flex items-center space-x-2">
-                                          <span className="text-sm font-medium text-green-600">
-                                            +{parseFloat(transaction.amount).toLocaleString('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ₺
-                                          </span>
-                                          <button
-                                            onClick={() => handleDeleteBalance(transaction.id)}
-                                            className="p-1 text-red-500 hover:text-red-700 hover:bg-red-50 rounded transition-colors"
-                                            title="Sil"
-                                          >
-                                            <Trash2 className="h-3 w-3" />
-                                          </button>
-                                        </div>
+                                      <div 
+                                        key={transaction.id || tIndex} 
+                                        className="group flex items-center gap-3 bg-white rounded-lg px-4 py-2.5 border border-gray-200 hover:border-gray-300 hover:shadow-sm transition-all"
+                                      >
+                                        <span className="text-xs font-medium text-gray-500 whitespace-nowrap w-20">
+                                          {new Date(transaction.created_at || transaction.transaction_date).toLocaleDateString('tr-TR')}
+                                        </span>
+                                        <span className="flex-1 text-sm text-gray-700">
+                                          {transaction.description}
+                                        </span>
+                                        <span className="text-sm font-semibold text-green-600 whitespace-nowrap">
+                                          +{parseFloat(transaction.amount).toLocaleString('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ₺
+                                        </span>
+                                        <button
+                                          onClick={() => handleDeleteBalance(transaction.id)}
+                                          className="p-1 text-gray-400 hover:text-red-600 hover:bg-red-50 rounded transition-colors opacity-0 group-hover:opacity-100"
+                                          title="Sil"
+                                        >
+                                          <Trash2 className="h-3.5 w-3.5" />
+                                        </button>
                                       </div>
                                     ))}
                                   </div>
                                 ) : (
-                                  <div className="text-center py-4 text-gray-500 text-sm">
+                                  <div className="text-center py-4 text-gray-500 text-sm bg-white rounded-lg border border-dashed border-gray-200">
                                     <p>Henüz bakiye işlemi eklenmemiş</p>
-                                    <p className="text-xs mt-1">Yukarıdaki "Bakiye Ekle" butonunu kullanarak ekleyebilirsiniz</p>
+                                    <p className="text-xs mt-1">"Bakiye Ekle" butonunu kullanarak işlem ekleyebilirsiniz</p>
                                   </div>
                                 )}
                               </div>

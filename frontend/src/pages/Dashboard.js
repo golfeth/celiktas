@@ -19,7 +19,9 @@ import {
   ArrowUpRight,
   ArrowDownRight,
   Plus,
-  Minus
+  Minus,
+  ChevronLeft,
+  ChevronRight
 } from 'lucide-react';
 import { customersAPI, productsAPI, dashboardAPI, salesAPI } from '../utils/api';
 import { supabase } from '../config/supabase';
@@ -122,6 +124,23 @@ const Dashboard = () => {
     setEndDate(date);
   };
 
+  // Haftanın başını ve sonunu hesaplayan yardımcı fonksiyon
+  const getWeekRange = (date) => {
+    const current = new Date(date);
+    const day = current.getDay(); // 0 = Pazar, 1 = Pazartesi, ..., 6 = Cumartesi
+    
+    // Pazartesi'yi bulmak için: Pazar ise 6 gün geri, diğerleri (day-1) gün geri
+    const mondayOffset = day === 0 ? 6 : day - 1;
+    
+    const monday = new Date(current);
+    monday.setDate(current.getDate() - mondayOffset);
+    
+    const sunday = new Date(monday);
+    sunday.setDate(monday.getDate() + 6);
+    
+    return { start: monday, end: sunday };
+  };
+
   const handleDateFilterChange = (filter) => {
     setDateFilter(filter);
     const today = new Date();
@@ -133,10 +152,9 @@ const Dashboard = () => {
         setEndDate(today);
         break;
       case 'week':
-        const weekStart = new Date(today);
-        weekStart.setDate(today.getDate() - 6);
-        setStartDate(weekStart);
-        setEndDate(today);
+        const weekRange = getWeekRange(today);
+        setStartDate(weekRange.start);
+        setEndDate(weekRange.end);
         break;
       case 'month':
         const monthStart = new Date(today.getFullYear(), today.getMonth(), 1);
@@ -147,6 +165,84 @@ const Dashboard = () => {
       default:
         setStartDate(today);
         setEndDate(today);
+    }
+  };
+
+  // Tarih değiştirme fonksiyonları
+  const handleDateChange = (direction) => {
+    const currentDate = new Date(selectedDate);
+    
+    switch (dateFilter) {
+      case 'today':
+        currentDate.setDate(currentDate.getDate() + direction);
+        setSelectedDate(currentDate);
+        setStartDate(currentDate);
+        setEndDate(currentDate);
+        break;
+      case 'week':
+        // Hafta değiştirirken, seçili tarihi 7 gün ileri/geri al
+        currentDate.setDate(currentDate.getDate() + (direction * 7));
+        // Yeni haftanın Pazartesi-Pazar aralığını hesapla
+        const newWeekRange = getWeekRange(currentDate);
+        setSelectedDate(currentDate);
+        setStartDate(newWeekRange.start);
+        setEndDate(newWeekRange.end);
+        break;
+      case 'month':
+        currentDate.setMonth(currentDate.getMonth() + direction);
+        const newMonthStart = new Date(currentDate.getFullYear(), currentDate.getMonth(), 1);
+        const newMonthEnd = new Date(currentDate.getFullYear(), currentDate.getMonth() + 1, 0);
+        setSelectedDate(currentDate);
+        setStartDate(newMonthStart);
+        setEndDate(newMonthEnd);
+        break;
+    }
+  };
+
+  // Klavye event handler'ı
+  useEffect(() => {
+    const handleKeyDown = (event) => {
+      if (event.target.tagName === 'INPUT' || event.target.tagName === 'TEXTAREA') {
+        return; // Input alanlarındayken çalışmasın
+      }
+      
+      if (event.key === 'ArrowLeft') {
+        event.preventDefault();
+        handleDateChange(-1);
+      } else if (event.key === 'ArrowRight') {
+        event.preventDefault();
+        handleDateChange(1);
+      }
+    };
+
+    document.addEventListener('keydown', handleKeyDown);
+    return () => document.removeEventListener('keydown', handleKeyDown);
+  }, [dateFilter, selectedDate]);
+
+  // Tarih formatı
+  const formatDate = (date) => {
+    return date.toLocaleDateString('tr-TR', {
+      day: 'numeric',
+      month: 'long',
+      year: 'numeric'
+    });
+  };
+
+  const getDateRangeText = () => {
+    switch (dateFilter) {
+      case 'today':
+        return formatDate(selectedDate);
+      case 'week':
+        return `${formatDate(startDate)} - ${formatDate(endDate)}`;
+      case 'month':
+        return selectedDate.toLocaleDateString('tr-TR', { 
+          month: 'long', 
+          year: 'numeric' 
+        });
+      case 'custom':
+        return `${formatDate(startDate)} - ${formatDate(endDate)}`;
+      default:
+        return formatDate(selectedDate);
     }
   };
   
@@ -744,75 +840,6 @@ const Dashboard = () => {
       case 'admin':
         return (
           <div className="space-y-6">
-            {/* Tarih Filtreleme */}
-            <div className="flex justify-between items-center">
-              <div className="flex items-center space-x-4">
-                <div className="flex bg-gray-100 rounded-lg p-1">
-                  {[
-                    { key: 'today', label: 'Bugün' },
-                    { key: 'week', label: 'Bu Hafta' },
-                    { key: 'month', label: 'Bu Ay' },
-                    { key: 'custom', label: 'Özel' }
-                  ].map((filter) => (
-                    <button
-                      key={filter.key}
-                      onClick={() => handleDateFilterChange(filter.key)}
-                      className={`px-3 py-1 text-sm font-medium rounded-md transition-colors ${
-                        dateFilter === filter.key
-                          ? 'bg-white text-blue-600 shadow-sm'
-                          : 'text-gray-600 hover:text-gray-900'
-                      }`}
-                    >
-                      {filter.label}
-                    </button>
-                  ))}
-                </div>
-                {dateFilter === 'custom' && (
-                  <div className="flex items-center space-x-3">
-                    <div className="flex items-center space-x-2">
-                      <label className="text-sm font-medium text-gray-700">Başlangıç:</label>
-                      <DatePicker
-                        selected={startDate}
-                        onChange={handleStartDateChange}
-                        maxDate={endDate}
-                        dateFormat="dd/MM/yyyy"
-                        locale={tr}
-                        className="px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-                        showMonthDropdown
-                        showYearDropdown
-                        dropdownMode="select"
-                      />
-                    </div>
-                    <div className="flex items-center space-x-2">
-                      <label className="text-sm font-medium text-gray-700">Bitiş:</label>
-                      <DatePicker
-                        selected={endDate}
-                        onChange={handleEndDateChange}
-                        minDate={startDate}
-                        dateFormat="dd/MM/yyyy"
-                        locale={tr}
-                        className="px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-                        showMonthDropdown
-                        showYearDropdown
-                        dropdownMode="select"
-                      />
-                    </div>
-                  </div>
-                )}
-              </div>
-              <div className="text-sm text-gray-600">
-                <span className="font-medium">
-                  {dateFilter === 'today' 
-                    ? `Bugün - ${selectedDate.toLocaleDateString('tr-TR')}`
-                    : dateFilter === 'week'
-                    ? `Bu Hafta - ${startDate.toLocaleDateString('tr-TR')} - ${endDate.toLocaleDateString('tr-TR')}`
-                    : dateFilter === 'month'
-                    ? `Bu Ay - ${selectedDate.toLocaleDateString('tr-TR', { month: 'long', year: 'numeric' })}`
-                    : `Özel - ${startDate.toLocaleDateString('tr-TR')} - ${endDate.toLocaleDateString('tr-TR')}`
-                  }
-                </span>
-              </div>
-            </div>
 
             {/* Ana İstatistik Kartları */}
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
@@ -1180,18 +1207,118 @@ const Dashboard = () => {
 
   return (
     <div className="space-y-6">
-      {/* Refresh Button - Sadece admin için */}
-      {userRole === 'admin' && (
-        <div className="flex justify-end">
-          <button
-            onClick={handleRefresh}
-            className="flex items-center px-4 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-md hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-blue-500"
-          >
-            <RefreshCw className="w-4 h-4 mr-2" />
-            Yenile
-          </button>
+      {/* Başlık ve Tarih Kontrolü */}
+      <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-6">
+        <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+          {/* Sol taraf - Başlık */}
+          <div>
+            <h1 className="text-2xl font-bold text-gray-900">Dashboard</h1>
+            <p className="text-sm text-gray-600 mt-1">
+              {userRole === 'admin' ? 'Sistem Yönetimi' : userRole === 'reception' ? 'Müşteri Temsilcisi' : 'Depo Sorumlusu'}
+            </p>
+          </div>
+          
+          {/* Sağ taraf - Tarih Kontrolleri */}
+          <div className="flex flex-col sm:flex-row items-center gap-4">
+            {/* Tarih Filtreleri */}
+            <div className="flex bg-gray-100 rounded-lg p-1">
+              {[
+                { key: 'today', label: 'Bugün' },
+                { key: 'week', label: 'Hafta' },
+                { key: 'month', label: 'Ay' },
+                { key: 'custom', label: 'Özel' }
+              ].map((filter) => (
+                <button
+                  key={filter.key}
+                  onClick={() => handleDateFilterChange(filter.key)}
+                  className={`px-3 py-1 text-sm font-medium rounded-md transition-colors ${
+                    dateFilter === filter.key
+                      ? 'bg-white text-blue-600 shadow-sm'
+                      : 'text-gray-600 hover:text-gray-900'
+                  }`}
+                >
+                  {filter.label}
+                </button>
+              ))}
+            </div>
+            
+            {/* Tarih Navigasyon Kontrolleri */}
+            {dateFilter !== 'custom' && (
+              <div className="flex items-center bg-white border border-gray-300 rounded-lg">
+                <button
+                  onClick={() => handleDateChange(-1)}
+                  className="p-2 text-gray-600 hover:text-gray-900 hover:bg-gray-50 rounded-l-lg transition-colors"
+                  title="Önceki tarih (Sol ok tuşu)"
+                >
+                  <ChevronLeft className="w-5 h-5" />
+                </button>
+                
+                <div className="px-4 py-2 text-center border-l border-r border-gray-300 min-w-[200px]">
+                  <div className="text-sm font-semibold text-gray-900">
+                    {getDateRangeText()}
+                  </div>
+                  <div className="text-xs text-gray-500 mt-1">
+                    Ok tuşları ile değiştirin
+                  </div>
+                </div>
+                
+                <button
+                  onClick={() => handleDateChange(1)}
+                  className="p-2 text-gray-600 hover:text-gray-900 hover:bg-gray-50 rounded-r-lg transition-colors"
+                  title="Sonraki tarih (Sağ ok tuşu)"
+                >
+                  <ChevronRight className="w-5 h-5" />
+                </button>
+              </div>
+            )}
+            
+            {/* Özel Tarih Seçicileri */}
+            {dateFilter === 'custom' && (
+              <div className="flex items-center space-x-2">
+                <div className="flex items-center space-x-1">
+                  <label className="text-xs font-medium text-gray-700">Başlangıç:</label>
+                  <DatePicker
+                    selected={startDate}
+                    onChange={handleStartDateChange}
+                    maxDate={endDate}
+                    dateFormat="dd/MM/yyyy"
+                    locale={tr}
+                    className="px-2 py-1 text-sm border border-gray-300 rounded focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                    showMonthDropdown
+                    showYearDropdown
+                    dropdownMode="select"
+                  />
+                </div>
+                <div className="flex items-center space-x-1">
+                  <label className="text-xs font-medium text-gray-700">Bitiş:</label>
+                  <DatePicker
+                    selected={endDate}
+                    onChange={handleEndDateChange}
+                    minDate={startDate}
+                    dateFormat="dd/MM/yyyy"
+                    locale={tr}
+                    className="px-2 py-1 text-sm border border-gray-300 rounded focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                    showMonthDropdown
+                    showYearDropdown
+                    dropdownMode="select"
+                  />
+                </div>
+              </div>
+            )}
+            
+            {/* Refresh Button - Sadece admin için */}
+            {userRole === 'admin' && (
+              <button
+                onClick={handleRefresh}
+                className="flex items-center px-3 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-md hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-blue-500"
+              >
+                <RefreshCw className="w-4 h-4 mr-2" />
+                Yenile
+              </button>
+            )}
+          </div>
         </div>
-      )}
+      </div>
 
       {/* Rol bazlı dashboard içeriği */}
       {getDashboardContent()}

@@ -623,3 +623,73 @@ $$ LANGUAGE plpgsql;
 
 -- Note: You'll need to create a user first through Supabase Auth, then you can insert products and customers
 -- The created_by field should reference actual user IDs from auth.users table
+
+-- Employees Table (Çalışanlar)
+CREATE TABLE IF NOT EXISTS employees (
+    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    first_name VARCHAR(100) NOT NULL,
+    last_name VARCHAR(100) NOT NULL,
+    phone VARCHAR(20),
+    email VARCHAR(255),
+    hire_date DATE,
+    is_active BOOLEAN DEFAULT true,
+    created_at TIMESTAMPTZ DEFAULT NOW(),
+    updated_at TIMESTAMPTZ DEFAULT NOW(),
+    created_by UUID REFERENCES auth.users(id),
+    updated_by UUID REFERENCES auth.users(id)
+);
+
+-- Employee Bonuses Table (Çalışan Primleri)
+CREATE TABLE IF NOT EXISTS employee_bonuses (
+    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    employee_id UUID REFERENCES employees(id) ON DELETE CASCADE,
+    amount DECIMAL(10,2) NOT NULL,
+    bonus_date DATE NOT NULL,
+    bonus_type VARCHAR(100), -- Satış primi, performans primi, vb.
+    created_at TIMESTAMPTZ DEFAULT NOW(),
+    created_by UUID REFERENCES auth.users(id)
+);
+
+-- Indexes for employees
+CREATE INDEX IF NOT EXISTS idx_employees_name ON employees(first_name, last_name);
+CREATE INDEX IF NOT EXISTS idx_employees_is_active ON employees(is_active);
+CREATE INDEX IF NOT EXISTS idx_employees_created_at ON employees(created_at);
+
+-- Indexes for employee_bonuses
+CREATE INDEX IF NOT EXISTS idx_employee_bonuses_employee_id ON employee_bonuses(employee_id);
+CREATE INDEX IF NOT EXISTS idx_employee_bonuses_bonus_date ON employee_bonuses(bonus_date);
+CREATE INDEX IF NOT EXISTS idx_employee_bonuses_created_at ON employee_bonuses(created_at);
+CREATE INDEX IF NOT EXISTS idx_employee_bonuses_bonus_type ON employee_bonuses(bonus_type);
+
+-- RLS for employees and employee_bonuses
+ALTER TABLE employees ENABLE ROW LEVEL SECURITY;
+ALTER TABLE employee_bonuses ENABLE ROW LEVEL SECURITY;
+
+-- Policies for employees
+DO $$ 
+BEGIN
+    IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE tablename = 'employees' AND policyname = 'Enable read access for authenticated users') THEN
+        CREATE POLICY "Enable read access for authenticated users" ON employees FOR SELECT USING (auth.role() = 'authenticated');
+    END IF;
+    
+    IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE tablename = 'employees' AND policyname = 'Enable all access for authenticated users') THEN
+        CREATE POLICY "Enable all access for authenticated users" ON employees FOR ALL USING (auth.role() = 'authenticated');
+    END IF;
+    
+    -- Employee Bonuses policies
+    IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE tablename = 'employee_bonuses' AND policyname = 'Enable read access for authenticated users') THEN
+        CREATE POLICY "Enable read access for authenticated users" ON employee_bonuses FOR SELECT USING (auth.role() = 'authenticated');
+    END IF;
+    
+    IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE tablename = 'employee_bonuses' AND policyname = 'Enable all access for authenticated users') THEN
+        CREATE POLICY "Enable all access for authenticated users" ON employee_bonuses FOR ALL USING (auth.role() = 'authenticated');
+    END IF;
+END $$;
+
+-- Create triggers for updated_at on employees
+DO $$ 
+BEGIN
+    IF NOT EXISTS (SELECT 1 FROM pg_trigger WHERE tgname = 'update_employees_updated_at') THEN
+        CREATE TRIGGER update_employees_updated_at BEFORE UPDATE ON employees FOR EACH ROW EXECUTE FUNCTION update_updated_at_column();
+    END IF;
+END $$;
