@@ -239,11 +239,32 @@ CREATE TABLE IF NOT EXISTS product_operation_details (
     updated_by UUID REFERENCES auth.users(id)
 );
 
+-- Stock Movements Table
+CREATE TABLE IF NOT EXISTS stock_movements (
+    id SERIAL PRIMARY KEY,
+    product_id UUID NOT NULL REFERENCES products(id) ON DELETE CASCADE,
+    movement_type VARCHAR(20) NOT NULL CHECK (movement_type IN ('in', 'out', 'adjustment', 'transfer_in', 'transfer_out')),
+    quantity INTEGER NOT NULL,
+    previous_stock INTEGER NOT NULL,
+    new_stock INTEGER NOT NULL,
+    reference_type VARCHAR(50), -- 'sale', 'transfer', 'manual_adjustment', 'car_transfer'
+    reference_id INTEGER, -- ID of the related record (sale_id, transfer_id, etc.)
+    notes TEXT,
+    created_by UUID REFERENCES auth.users(id),
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
+);
+
+-- Indexes for stock_movements
+CREATE INDEX IF NOT EXISTS idx_stock_movements_product_id ON stock_movements(product_id);
+CREATE INDEX IF NOT EXISTS idx_stock_movements_created_at ON stock_movements(created_at);
+CREATE INDEX IF NOT EXISTS idx_stock_movements_movement_type ON stock_movements(movement_type);
+CREATE INDEX IF NOT EXISTS idx_stock_movements_reference ON stock_movements(reference_type, reference_id);
 
 -- RLS for new tables
 ALTER TABLE balance_transactions ENABLE ROW LEVEL SECURITY;
 ALTER TABLE product_operations ENABLE ROW LEVEL SECURITY;
 ALTER TABLE product_operation_details ENABLE ROW LEVEL SECURITY;
+ALTER TABLE stock_movements ENABLE ROW LEVEL SECURITY;
 
 -- Policies for new tables
 DO $$ 
@@ -270,6 +291,14 @@ BEGIN
     
     IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE tablename = 'product_operation_details' AND policyname = 'Enable all access for authenticated users') THEN
         CREATE POLICY "Enable all access for authenticated users" ON product_operation_details FOR ALL USING (auth.role() = 'authenticated');
+    END IF;
+    
+    IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE tablename = 'stock_movements' AND policyname = 'Enable read access for authenticated users') THEN
+        CREATE POLICY "Enable read access for authenticated users" ON stock_movements FOR SELECT USING (auth.role() = 'authenticated');
+    END IF;
+    
+    IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE tablename = 'stock_movements' AND policyname = 'Enable all access for authenticated users') THEN
+        CREATE POLICY "Enable all access for authenticated users" ON stock_movements FOR ALL USING (auth.role() = 'authenticated');
     END IF;
 END $$;
 
@@ -316,5 +345,351 @@ BEGIN
     END IF;
 END $$;
 
+-- Cars Table (Araçlar)
+CREATE TABLE IF NOT EXISTS cars (
+    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    plate VARCHAR(20) NOT NULL UNIQUE,
+    product_id UUID REFERENCES products(id), -- Nullable, araç ekleme sadece plaka ile
+    created_at TIMESTAMPTZ DEFAULT NOW(),
+    updated_at TIMESTAMPTZ DEFAULT NOW(),
+    created_by UUID REFERENCES auth.users(id),
+    updated_by UUID REFERENCES auth.users(id)
+);
+
+-- Make product_id nullable for existing cars table
+ALTER TABLE cars ALTER COLUMN product_id DROP NOT NULL;
+
+-- Car Transfers Table (Araçlara Transfer Edilen Ürünler)
+CREATE TABLE IF NOT EXISTS car_transfers (
+    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    car_id UUID REFERENCES cars(id) ON DELETE CASCADE,
+    product_id UUID REFERENCES products(id) NOT NULL,
+    quantity INTEGER NOT NULL DEFAULT 1,
+    transfer_date TIMESTAMPTZ DEFAULT NOW(),
+    notes TEXT,
+    created_at TIMESTAMPTZ DEFAULT NOW(),
+    created_by UUID REFERENCES auth.users(id)
+);
+
+-- Car Sales Table (Araçlardan Yapılan Satışlar)
+CREATE TABLE IF NOT EXISTS car_sales (
+    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    car_id UUID REFERENCES cars(id) ON DELETE CASCADE,
+    product_id UUID REFERENCES products(id) NOT NULL,
+    quantity INTEGER NOT NULL,
+    unit_price DECIMAL(10,2) NOT NULL,
+    total_price DECIMAL(10,2) NOT NULL,
+    sale_date TIMESTAMPTZ DEFAULT NOW(),
+    notes TEXT,
+    created_at TIMESTAMPTZ DEFAULT NOW(),
+    created_by UUID REFERENCES auth.users(id)
+);
+
+-- Indexes for new tables
+CREATE INDEX IF NOT EXISTS idx_cars_plate ON cars(plate);
+CREATE INDEX IF NOT EXISTS idx_cars_product_id ON cars(product_id);
+CREATE INDEX IF NOT EXISTS idx_cars_created_at ON cars(created_at);
+
+CREATE INDEX IF NOT EXISTS idx_car_transfers_car_id ON car_transfers(car_id);
+CREATE INDEX IF NOT EXISTS idx_car_transfers_product_id ON car_transfers(product_id);
+CREATE INDEX IF NOT EXISTS idx_car_transfers_transfer_date ON car_transfers(transfer_date);
+CREATE INDEX IF NOT EXISTS idx_car_transfers_created_at ON car_transfers(created_at);
+
+-- Indexes for car_sales
+CREATE INDEX IF NOT EXISTS idx_car_sales_car_id ON car_sales(car_id);
+CREATE INDEX IF NOT EXISTS idx_car_sales_product_id ON car_sales(product_id);
+CREATE INDEX IF NOT EXISTS idx_car_sales_sale_date ON car_sales(sale_date);
+CREATE INDEX IF NOT EXISTS idx_car_sales_created_at ON car_sales(created_at);
+
+-- RLS for new tables
+ALTER TABLE cars ENABLE ROW LEVEL SECURITY;
+ALTER TABLE car_transfers ENABLE ROW LEVEL SECURITY;
+ALTER TABLE car_sales ENABLE ROW LEVEL SECURITY;
+
+-- Policies for new tables
+DO $$ 
+BEGIN
+    IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE tablename = 'cars' AND policyname = 'Enable read access for authenticated users') THEN
+        CREATE POLICY "Enable read access for authenticated users" ON cars FOR SELECT USING (auth.role() = 'authenticated');
+    END IF;
+    
+    IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE tablename = 'cars' AND policyname = 'Enable all access for authenticated users') THEN
+        CREATE POLICY "Enable all access for authenticated users" ON cars FOR ALL USING (auth.role() = 'authenticated');
+    END IF;
+    
+    IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE tablename = 'car_transfers' AND policyname = 'Enable read access for authenticated users') THEN
+        CREATE POLICY "Enable read access for authenticated users" ON car_transfers FOR SELECT USING (auth.role() = 'authenticated');
+    END IF;
+    
+    IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE tablename = 'car_transfers' AND policyname = 'Enable all access for authenticated users') THEN
+        CREATE POLICY "Enable all access for authenticated users" ON car_transfers FOR ALL USING (auth.role() = 'authenticated');
+    END IF;
+
+    IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE tablename = 'car_sales' AND policyname = 'Enable read access for authenticated users') THEN
+        CREATE POLICY "Enable read access for authenticated users" ON car_sales FOR SELECT USING (auth.role() = 'authenticated');
+    END IF;
+    
+    IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE tablename = 'car_sales' AND policyname = 'Enable all access for authenticated users') THEN
+        CREATE POLICY "Enable all access for authenticated users" ON car_sales FOR ALL USING (auth.role() = 'authenticated');
+    END IF;
+END $$;
+
+-- Create triggers for updated_at
+DO $$ 
+BEGIN
+    IF NOT EXISTS (SELECT 1 FROM pg_trigger WHERE tgname = 'update_cars_updated_at') THEN
+        CREATE TRIGGER update_cars_updated_at BEFORE UPDATE ON cars FOR EACH ROW EXECUTE FUNCTION update_updated_at_column();
+    END IF;
+END $$;
+
+-- Dashboard Analytics Tables
+-- Drop expense_categories table if it exists (for existing installations)
+DROP TABLE IF EXISTS expense_categories CASCADE;
+
+-- Daily Revenue Tracking
+CREATE TABLE IF NOT EXISTS daily_revenue (
+    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    date DATE NOT NULL UNIQUE,
+    total_sales DECIMAL(12,2) DEFAULT 0,
+    total_payments DECIMAL(12,2) DEFAULT 0,
+    total_revenue DECIMAL(12,2) DEFAULT 0,
+    total_expenses DECIMAL(12,2) DEFAULT 0,
+    net_flow DECIMAL(12,2) DEFAULT 0,
+    created_at TIMESTAMPTZ DEFAULT NOW(),
+    updated_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+-- Daily Expenses
+CREATE TABLE IF NOT EXISTS daily_expenses (
+    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    date DATE NOT NULL,
+    description TEXT NOT NULL,
+    amount DECIMAL(10,2) NOT NULL,
+    notes TEXT,
+    created_at TIMESTAMPTZ DEFAULT NOW(),
+    created_by UUID REFERENCES auth.users(id)
+);
+
+-- Service Income/Expense Tracking
+CREATE TABLE IF NOT EXISTS service_transactions (
+    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    date DATE NOT NULL,
+    type VARCHAR(20) NOT NULL CHECK (type IN ('income', 'expense')),
+    name VARCHAR(255) NOT NULL,
+    amount DECIMAL(10,2) NOT NULL,
+    description TEXT,
+    created_at TIMESTAMPTZ DEFAULT NOW(),
+    created_by UUID REFERENCES auth.users(id)
+);
+
+-- Dashboard Settings
+CREATE TABLE IF NOT EXISTS dashboard_settings (
+    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    user_id UUID REFERENCES auth.users(id) UNIQUE,
+    date_range VARCHAR(20) DEFAULT 'today',
+    refresh_interval INTEGER DEFAULT 300, -- seconds
+    show_analytics BOOLEAN DEFAULT true,
+    show_cash_flow BOOLEAN DEFAULT true,
+    show_profits BOOLEAN DEFAULT true,
+    created_at TIMESTAMPTZ DEFAULT NOW(),
+    updated_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+-- Indexes for new tables
+CREATE INDEX IF NOT EXISTS idx_daily_revenue_date ON daily_revenue(date);
+CREATE INDEX IF NOT EXISTS idx_daily_expenses_date ON daily_expenses(date);
+CREATE INDEX IF NOT EXISTS idx_service_transactions_date ON service_transactions(date);
+CREATE INDEX IF NOT EXISTS idx_service_transactions_type ON service_transactions(type);
+CREATE INDEX IF NOT EXISTS idx_dashboard_settings_user ON dashboard_settings(user_id);
+
+-- RLS for new tables
+ALTER TABLE daily_revenue ENABLE ROW LEVEL SECURITY;
+ALTER TABLE daily_expenses ENABLE ROW LEVEL SECURITY;
+ALTER TABLE service_transactions ENABLE ROW LEVEL SECURITY;
+ALTER TABLE dashboard_settings ENABLE ROW LEVEL SECURITY;
+
+-- Policies for new tables
+DO $$ 
+BEGIN
+    -- Daily Revenue policies
+    IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE tablename = 'daily_revenue' AND policyname = 'Enable read access for authenticated users') THEN
+        CREATE POLICY "Enable read access for authenticated users" ON daily_revenue FOR SELECT USING (auth.role() = 'authenticated');
+    END IF;
+    
+    IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE tablename = 'daily_revenue' AND policyname = 'Enable all access for authenticated users') THEN
+        CREATE POLICY "Enable all access for authenticated users" ON daily_revenue FOR ALL USING (auth.role() = 'authenticated');
+    END IF;
+    
+    -- Daily Expenses policies
+    IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE tablename = 'daily_expenses' AND policyname = 'Enable read access for authenticated users') THEN
+        CREATE POLICY "Enable read access for authenticated users" ON daily_expenses FOR SELECT USING (auth.role() = 'authenticated');
+    END IF;
+    
+    IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE tablename = 'daily_expenses' AND policyname = 'Enable all access for authenticated users') THEN
+        CREATE POLICY "Enable all access for authenticated users" ON daily_expenses FOR ALL USING (auth.role() = 'authenticated');
+    END IF;
+    
+    -- Service Transactions policies
+    IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE tablename = 'service_transactions' AND policyname = 'Enable read access for authenticated users') THEN
+        CREATE POLICY "Enable read access for authenticated users" ON service_transactions FOR SELECT USING (auth.role() = 'authenticated');
+    END IF;
+    
+    IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE tablename = 'service_transactions' AND policyname = 'Enable all access for authenticated users') THEN
+        CREATE POLICY "Enable all access for authenticated users" ON service_transactions FOR ALL USING (auth.role() = 'authenticated');
+    END IF;
+    
+    -- Dashboard Settings policies
+    IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE tablename = 'dashboard_settings' AND policyname = 'Enable read access for authenticated users') THEN
+        CREATE POLICY "Enable read access for authenticated users" ON dashboard_settings FOR SELECT USING (auth.role() = 'authenticated');
+    END IF;
+    
+    IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE tablename = 'dashboard_settings' AND policyname = 'Enable all access for authenticated users') THEN
+        CREATE POLICY "Enable all access for authenticated users" ON dashboard_settings FOR ALL USING (auth.role() = 'authenticated');
+    END IF;
+END $$;
+
+-- Create triggers for updated_at on new tables
+DO $$ 
+BEGIN
+    IF NOT EXISTS (SELECT 1 FROM pg_trigger WHERE tgname = 'update_daily_revenue_updated_at') THEN
+        CREATE TRIGGER update_daily_revenue_updated_at BEFORE UPDATE ON daily_revenue FOR EACH ROW EXECUTE FUNCTION update_updated_at_column();
+    END IF;
+    
+    
+    IF NOT EXISTS (SELECT 1 FROM pg_trigger WHERE tgname = 'update_dashboard_settings_updated_at') THEN
+        CREATE TRIGGER update_dashboard_settings_updated_at BEFORE UPDATE ON dashboard_settings FOR EACH ROW EXECUTE FUNCTION update_updated_at_column();
+    END IF;
+END $$;
+
+
+-- Function to update daily revenue
+CREATE OR REPLACE FUNCTION update_daily_revenue(target_date DATE)
+RETURNS VOID AS $$
+DECLARE
+    sales_total DECIMAL(12,2) := 0;
+    payments_total DECIMAL(12,2) := 0;
+    expenses_total DECIMAL(12,2) := 0;
+    service_income DECIMAL(12,2) := 0;
+    service_expenses DECIMAL(12,2) := 0;
+BEGIN
+    -- Get sales total for the date (stock and car sales)
+    SELECT COALESCE(SUM(total_price), 0) INTO sales_total
+    FROM (
+        SELECT total_price, sale_date FROM sales
+        UNION ALL
+        SELECT total_price, sale_date FROM car_sales
+    ) s
+    WHERE DATE(s.sale_date) = target_date;
+    
+    -- Get payments total for the date (treat positive amounts as cash income)
+    SELECT COALESCE(SUM(amount), 0) INTO payments_total
+    FROM balance_transactions 
+    WHERE transaction_date = target_date AND (type = 'payment' OR amount > 0);
+    
+    -- Get expenses total for the date
+    SELECT COALESCE(SUM(amount), 0) INTO expenses_total
+    FROM daily_expenses 
+    WHERE date = target_date;
+    
+    -- Get service income for the date
+    SELECT COALESCE(SUM(amount), 0) INTO service_income
+    FROM service_transactions 
+    WHERE date = target_date AND type = 'income';
+    
+    -- Get service expenses for the date
+    SELECT COALESCE(SUM(amount), 0) INTO service_expenses
+    FROM service_transactions 
+    WHERE date = target_date AND type = 'expense';
+    
+    -- Calculate totals
+    DECLARE
+        total_revenue DECIMAL(12,2) := sales_total + payments_total + service_income;
+        total_expenses DECIMAL(12,2) := expenses_total + service_expenses;
+        net_flow DECIMAL(12,2) := total_revenue - total_expenses;
+    BEGIN
+        -- Insert or update daily revenue
+        INSERT INTO daily_revenue (date, total_sales, total_payments, total_revenue, total_expenses, net_flow)
+        VALUES (target_date, sales_total, payments_total, total_revenue, total_expenses, net_flow)
+        ON CONFLICT (date) DO UPDATE SET
+            total_sales = EXCLUDED.total_sales,
+            total_payments = EXCLUDED.total_payments,
+            total_revenue = EXCLUDED.total_revenue,
+            total_expenses = EXCLUDED.total_expenses,
+            net_flow = EXCLUDED.net_flow,
+            updated_at = NOW();
+    END;
+END;
+$$ LANGUAGE plpgsql;
+
 -- Note: You'll need to create a user first through Supabase Auth, then you can insert products and customers
 -- The created_by field should reference actual user IDs from auth.users table
+
+-- Employees Table (Çalışanlar)
+CREATE TABLE IF NOT EXISTS employees (
+    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    first_name VARCHAR(100) NOT NULL,
+    last_name VARCHAR(100) NOT NULL,
+    phone VARCHAR(20),
+    email VARCHAR(255),
+    hire_date DATE,
+    is_active BOOLEAN DEFAULT true,
+    created_at TIMESTAMPTZ DEFAULT NOW(),
+    updated_at TIMESTAMPTZ DEFAULT NOW(),
+    created_by UUID REFERENCES auth.users(id),
+    updated_by UUID REFERENCES auth.users(id)
+);
+
+-- Employee Bonuses Table (Çalışan Primleri)
+CREATE TABLE IF NOT EXISTS employee_bonuses (
+    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    employee_id UUID REFERENCES employees(id) ON DELETE CASCADE,
+    amount DECIMAL(10,2) NOT NULL,
+    bonus_date DATE NOT NULL,
+    bonus_type VARCHAR(100), -- Satış primi, performans primi, vb.
+    created_at TIMESTAMPTZ DEFAULT NOW(),
+    created_by UUID REFERENCES auth.users(id)
+);
+
+-- Indexes for employees
+CREATE INDEX IF NOT EXISTS idx_employees_name ON employees(first_name, last_name);
+CREATE INDEX IF NOT EXISTS idx_employees_is_active ON employees(is_active);
+CREATE INDEX IF NOT EXISTS idx_employees_created_at ON employees(created_at);
+
+-- Indexes for employee_bonuses
+CREATE INDEX IF NOT EXISTS idx_employee_bonuses_employee_id ON employee_bonuses(employee_id);
+CREATE INDEX IF NOT EXISTS idx_employee_bonuses_bonus_date ON employee_bonuses(bonus_date);
+CREATE INDEX IF NOT EXISTS idx_employee_bonuses_created_at ON employee_bonuses(created_at);
+CREATE INDEX IF NOT EXISTS idx_employee_bonuses_bonus_type ON employee_bonuses(bonus_type);
+
+-- RLS for employees and employee_bonuses
+ALTER TABLE employees ENABLE ROW LEVEL SECURITY;
+ALTER TABLE employee_bonuses ENABLE ROW LEVEL SECURITY;
+
+-- Policies for employees
+DO $$ 
+BEGIN
+    IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE tablename = 'employees' AND policyname = 'Enable read access for authenticated users') THEN
+        CREATE POLICY "Enable read access for authenticated users" ON employees FOR SELECT USING (auth.role() = 'authenticated');
+    END IF;
+    
+    IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE tablename = 'employees' AND policyname = 'Enable all access for authenticated users') THEN
+        CREATE POLICY "Enable all access for authenticated users" ON employees FOR ALL USING (auth.role() = 'authenticated');
+    END IF;
+    
+    -- Employee Bonuses policies
+    IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE tablename = 'employee_bonuses' AND policyname = 'Enable read access for authenticated users') THEN
+        CREATE POLICY "Enable read access for authenticated users" ON employee_bonuses FOR SELECT USING (auth.role() = 'authenticated');
+    END IF;
+    
+    IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE tablename = 'employee_bonuses' AND policyname = 'Enable all access for authenticated users') THEN
+        CREATE POLICY "Enable all access for authenticated users" ON employee_bonuses FOR ALL USING (auth.role() = 'authenticated');
+    END IF;
+END $$;
+
+-- Create triggers for updated_at on employees
+DO $$ 
+BEGIN
+    IF NOT EXISTS (SELECT 1 FROM pg_trigger WHERE tgname = 'update_employees_updated_at') THEN
+        CREATE TRIGGER update_employees_updated_at BEFORE UPDATE ON employees FOR EACH ROW EXECUTE FUNCTION update_updated_at_column();
+    END IF;
+END $$;
