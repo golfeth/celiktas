@@ -1,5 +1,7 @@
 const express = require('express');
 const { connectDB, checkDatabaseHealth } = require('./config/database');
+const { requireAuth, requireAdmin } = require('./middleware/authMiddleware');
+const { auditLog, AUDIT_ACTIONS, AUDIT_RESOURCES } = require('./middleware/auditLogger');
 const cors = require('cors');
 const helmet = require('helmet');
 const morgan = require('morgan');
@@ -86,8 +88,8 @@ app.get('/api/health', async (req, res) => {
   }
 });
 
-// User Management API endpoints
-app.post('/api/users', async (req, res) => {
+// User Management API endpoints (Admin only)
+app.post('/api/users', requireAuth, requireAdmin, async (req, res) => {
   try {
     const { email, password, role } = req.body;
     
@@ -116,6 +118,12 @@ app.post('/api/users', async (req, res) => {
       });
     }
 
+    // Log user creation
+    await auditLog(req, AUDIT_ACTIONS.CREATE, AUDIT_RESOURCES.USER, data.user.id, {
+      email: data.user.email,
+      role: role
+    });
+
     res.json({
       success: true,
       message: 'User created successfully',
@@ -136,7 +144,7 @@ app.post('/api/users', async (req, res) => {
   }
 });
 
-app.get('/api/users', async (req, res) => {
+app.get('/api/users', requireAuth, requireAdmin, async (req, res) => {
   try {
     // Get all users with admin SDK
     const { data, error } = await supabaseAdmin.auth.admin.listUsers();
@@ -174,7 +182,7 @@ app.get('/api/users', async (req, res) => {
   }
 });
 
-app.put('/api/users/:userId/role', async (req, res) => {
+app.put('/api/users/:userId/role', requireAuth, requireAdmin, async (req, res) => {
   try {
     const { userId } = req.params;
     const { role } = req.body;
@@ -201,6 +209,13 @@ app.put('/api/users/:userId/role', async (req, res) => {
       });
     }
 
+    // Log role change
+    await auditLog(req, AUDIT_ACTIONS.ROLE_CHANGE, AUDIT_RESOURCES.USER, userId, {
+      oldRole: data.user.user_metadata?.role,
+      newRole: role,
+      email: data.user.email
+    });
+
     res.json({
       success: true,
       message: 'Role updated successfully',
@@ -220,9 +235,13 @@ app.put('/api/users/:userId/role', async (req, res) => {
   }
 });
 
-app.delete('/api/users/:userId', async (req, res) => {
+app.delete('/api/users/:userId', requireAuth, requireAdmin, async (req, res) => {
   try {
     const { userId } = req.params;
+
+    // Get user info before deletion for audit log
+    const { data: userData } = await supabaseAdmin.auth.admin.getUserById(userId);
+    const userEmail = userData?.user?.email || 'unknown';
 
     // Delete user with admin SDK
     const { error } = await supabaseAdmin.auth.admin.deleteUser(userId);
@@ -234,6 +253,11 @@ app.delete('/api/users/:userId', async (req, res) => {
         message: error.message
       });
     }
+
+    // Log user deletion
+    await auditLog(req, AUDIT_ACTIONS.DELETE, AUDIT_RESOURCES.USER, userId, {
+      email: userEmail
+    });
 
     res.json({
       success: true,

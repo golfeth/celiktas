@@ -166,7 +166,7 @@ const AppRoutes = () => {
       <Route
         path="/transactions"
         element={
-          <PermissionRoute permission="dashboard">
+          <PermissionRoute permission="transactions">
             <Layout pageTitle="Günlük İşlemler">
               <TransactionTracking />
             </Layout>

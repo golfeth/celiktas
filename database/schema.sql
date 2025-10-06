@@ -5,28 +5,28 @@
 CREATE EXTENSION IF NOT EXISTS "uuid-ossp";
 
 -- First, add the product_code column to existing products table
-ALTER TABLE products ADD COLUMN IF NOT EXISTS product_code VARCHAR(100) UNIQUE;
+ALTER TABLE IF EXISTS products ADD COLUMN IF NOT EXISTS product_code VARCHAR(100) UNIQUE;
 
 -- Remove old barcode column if it exists
-ALTER TABLE products DROP COLUMN IF EXISTS barcode;
+ALTER TABLE IF EXISTS products DROP COLUMN IF EXISTS barcode;
 
 -- Drop old barcode index if it exists
 DROP INDEX IF EXISTS idx_products_barcode;
 
 -- Ensure updated_by column exists in customers table (for existing installations)
-ALTER TABLE customers ADD COLUMN IF NOT EXISTS updated_by UUID REFERENCES auth.users(id);
+ALTER TABLE IF EXISTS customers ADD COLUMN IF NOT EXISTS updated_by UUID REFERENCES auth.users(id);
 
 -- Remove customer_code column completely (for existing installations)
-ALTER TABLE customers DROP COLUMN IF EXISTS customer_code;
+ALTER TABLE IF EXISTS customers DROP COLUMN IF EXISTS customer_code;
 
 -- Ensure updated_by column exists in products table (for existing installations)
-ALTER TABLE products ADD COLUMN IF NOT EXISTS updated_by UUID REFERENCES auth.users(id);
+ALTER TABLE IF EXISTS products ADD COLUMN IF NOT EXISTS updated_by UUID REFERENCES auth.users(id);
 
 -- Ensure is_active column exists in product_operation_details table (for existing installations)
-ALTER TABLE product_operation_details ADD COLUMN IF NOT EXISTS is_active BOOLEAN DEFAULT true;
+ALTER TABLE IF EXISTS product_operation_details ADD COLUMN IF NOT EXISTS is_active BOOLEAN DEFAULT true;
 
 -- Make operation_description nullable in product_operation_details table
-ALTER TABLE product_operation_details ALTER COLUMN operation_description DROP NOT NULL;
+ALTER TABLE IF EXISTS product_operation_details ALTER COLUMN operation_description DROP NOT NULL;
 
 
 -- Products Table (for new installations)
@@ -190,7 +190,7 @@ END $$;
 CREATE TABLE IF NOT EXISTS balance_transactions (
     id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
     customer_id UUID REFERENCES customers(id) ON DELETE CASCADE,
-    detail_id UUID REFERENCES product_operation_details(id) ON DELETE CASCADE,
+    detail_id UUID,
     type VARCHAR(100) NOT NULL,
     amount DECIMAL(10,2) NOT NULL,
     description TEXT NOT NULL,
@@ -238,6 +238,16 @@ CREATE TABLE IF NOT EXISTS product_operation_details (
     created_by UUID REFERENCES auth.users(id),
     updated_by UUID REFERENCES auth.users(id)
 );
+
+-- Add foreign key for balance_transactions.detail_id after product_operation_details exists
+-- Using Supabase's expected naming convention: balance_transactions_detail_id_fkey
+ALTER TABLE IF EXISTS balance_transactions DROP CONSTRAINT IF EXISTS fk_balance_transactions_detail;
+ALTER TABLE IF EXISTS balance_transactions DROP CONSTRAINT IF EXISTS balance_transactions_detail_id_fkey;
+ALTER TABLE IF EXISTS balance_transactions
+  ADD CONSTRAINT balance_transactions_detail_id_fkey
+  FOREIGN KEY (detail_id)
+  REFERENCES product_operation_details(id)
+  ON DELETE CASCADE;
 
 -- Stock Movements Table
 CREATE TABLE IF NOT EXISTS stock_movements (

@@ -1,6 +1,4 @@
 import React, { useState, useEffect } from 'react';
-import DatePicker from 'react-datepicker';
-import { tr } from 'date-fns/locale';
 import 'react-datepicker/dist/react-datepicker.css';
 import { 
   Users, 
@@ -22,7 +20,6 @@ const Bonuses = () => {
 
   // State
   const [employees, setEmployees] = useState([]);
-  const [bonuses, setBonuses] = useState([]);
   const [filteredBonuses, setFilteredBonuses] = useState([]);
   const [loading, setLoading] = useState(true);
   const [bonusStats, setBonusStats] = useState({
@@ -136,6 +133,8 @@ const Bonuses = () => {
         setStartDate(newMonthStart);
         setEndDate(newMonthEnd);
         break;
+      default:
+        break;
     }
   };
 
@@ -170,7 +169,6 @@ const Bonuses = () => {
       });
       
       const bonusData = response.data.bonuses || [];
-      setBonuses(bonusData);
       setFilteredBonuses(bonusData);
 
       // Calculate stats
@@ -192,10 +190,12 @@ const Bonuses = () => {
 
   // Initial load
   useEffect(() => {
-    if (userRole === 'admin') {
-      fetchEmployees();
-      fetchBonuses();
-    }
+    if (userRole !== 'admin') return;
+    fetchEmployees();
+    fetchBonuses();
+    // fetchEmployees and fetchBonuses are stable within this component scope
+    // and only depend on startDate/endDate via captured values
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [userRole, startDate, endDate]);
 
   // Employee form handlers

@@ -274,9 +274,9 @@ const Customers = () => {
   const handleSubmit = async (e) => {
     e.preventDefault();
     
-    const token = localStorage.getItem('token');
-    if (!token) {
-      console.error('Session expired. Please login again.');
+    if (!user) {
+      console.error('You must be logged in to perform this action.');
+      showError('Oturum bulunamadı. Lütfen tekrar giriş yapın.');
       return;
     }
     

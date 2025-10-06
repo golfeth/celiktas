@@ -43,6 +43,7 @@ const verifyUserSession = async (accessToken) => {
 
 module.exports = {
   supabase,
+  supabaseAdmin: supabase, // Admin client for server-side operations
   getUserFromToken,
   verifyUserSession
 };

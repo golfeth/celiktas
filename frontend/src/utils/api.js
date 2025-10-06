@@ -129,17 +129,43 @@ export const productsAPI = {
       desiredCode = uniqueCode;
     }
 
-    const dataWithUser = {
-      ...productData,
-      product_code: desiredCode, // null allowed; unique constraint ignores nulls
-      created_by: userId
+    const toDecimalOrNull = (value) => {
+      if (value === undefined || value === null || String(value).trim() === '') return null;
+      const normalized = String(value).replace(',', '.');
+      const num = Number(normalized);
+      return Number.isFinite(num) ? num : null;
     };
 
-    console.log('Creating product with data:', { ...dataWithUser, product_code: dataWithUser.product_code });
+    const toIntegerOrZero = (value) => {
+      if (value === undefined || value === null || String(value).trim() === '') return 0;
+      const num = parseInt(String(value), 10);
+      return Number.isFinite(num) ? num : 0;
+    };
+
+    // Build explicit payload mapped to DB columns and sanitize numerics
+    const supabaseData = {
+      name: productData.name,
+      description: productData.description,
+      product_code: desiredCode, // null allowed; unique constraint ignores nulls
+      brand: productData.brand,
+      season: productData.season,
+      size: productData.size,
+      color: productData.color,
+      supplier: productData.supplier,
+      image_url: productData.image_url,
+      is_active: productData.is_active !== false,
+      cost: toDecimalOrNull(productData.cost),
+      price: toDecimalOrNull(productData.price),
+      stock: toIntegerOrZero(productData.stock),
+      min_stock: toIntegerOrZero(productData.min_stock),
+      created_by: userId || null
+    };
+
+    console.log('Creating product with data:', { ...supabaseData });
     
     const { data, error } = await supabase
       .from('products')
-      .insert([dataWithUser])
+      .insert([supabaseData])
       .select()
       .single();
 
@@ -184,15 +210,40 @@ export const productsAPI = {
       desiredCode = uniqueCode;
     }
 
-    const dataWithUser = {
-      ...productData,
+    const toDecimalOrNull = (value) => {
+      if (value === undefined || value === null || String(value).trim() === '') return null;
+      const normalized = String(value).replace(',', '.');
+      const num = Number(normalized);
+      return Number.isFinite(num) ? num : null;
+    };
+
+    const toIntegerOrZero = (value) => {
+      if (value === undefined || value === null || String(value).trim() === '') return 0;
+      const num = parseInt(String(value), 10);
+      return Number.isFinite(num) ? num : 0;
+    };
+
+    const supabaseData = {
+      name: productData.name,
+      description: productData.description,
       product_code: desiredCode,
-      updated_by: userId
+      brand: productData.brand,
+      season: productData.season,
+      size: productData.size,
+      color: productData.color,
+      supplier: productData.supplier,
+      image_url: productData.image_url,
+      is_active: productData.is_active !== false,
+      cost: toDecimalOrNull(productData.cost),
+      price: toDecimalOrNull(productData.price),
+      stock: toIntegerOrZero(productData.stock),
+      min_stock: toIntegerOrZero(productData.min_stock),
+      updated_by: userId || null
     };
     
     const { data, error } = await supabase
       .from('products')
-      .update(dataWithUser)
+      .update(supabaseData)
       .eq('id', id)
       .select()
       .single();
@@ -1696,9 +1747,9 @@ export const salesAPI = {
       ]);
 
       const { data: stockPeriod = [], error: stockPeriodError } = stockPeriodRes;
-      const { data: carPeriod = [], error: carPeriodError } = carPeriodRes;
+      const { error: carPeriodError } = carPeriodRes;
       const { count: stockTotalCount = 0, error: stockCountError } = stockCountRes;
-      const { count: carTotalCount = 0, error: carCountError } = carCountRes;
+      const { error: carCountError } = carCountRes;
 
       if (stockPeriodError) throw stockPeriodError;
       if (carPeriodError) throw carPeriodError;
@@ -1995,23 +2046,15 @@ export const transactionAPI = {
   // Get balance transactions (only paid ones) for a specific period
   getBalanceTransactions: async (params = {}) => {
     try {
+      // Fetch balance transactions with customers only (avoid LEFT JOIN issue)
       let query = supabase
         .from('balance_transactions')
         .select(`
           *,
-          customers!inner(
+          customers(
             id,
             first_name,
             last_name
-          ),
-          product_operation_details!inner(
-            id,
-            product_operations!inner(
-              id,
-              product_name,
-              model,
-              brand
-            )
           )
         `)
         .eq('type', 'payment') // Only paid transactions
@@ -2029,9 +2072,9 @@ export const transactionAPI = {
         query = query.lte('created_at', endDate.toISOString());
       }
 
-      // Apply search filter
+      // Apply search filter (simplified - only on direct fields and customers)
       if (params.search) {
-        query = query.or(`description.ilike.%${params.search}%, customers.first_name.ilike.%${params.search}%, customers.last_name.ilike.%${params.search}%, product_operation_details.product_operations.product_name.ilike.%${params.search}%, product_operation_details.product_operations.model.ilike.%${params.search}%, product_operation_details.product_operations.brand.ilike.%${params.search}%`);
+        query = query.or(`description.ilike.%${params.search}%, customers.first_name.ilike.%${params.search}%, customers.last_name.ilike.%${params.search}%`);
       }
 
       // Pagination
@@ -2043,19 +2086,52 @@ export const transactionAPI = {
 
       if (error) throw error;
 
+      // Fetch product operation details separately if needed
+      let productOperationsMap = {};
+      if (data && data.length > 0) {
+        const detailIds = data
+          .filter(tx => tx.detail_id)
+          .map(tx => tx.detail_id);
+        
+        if (detailIds.length > 0) {
+          const { data: operationDetails } = await supabase
+            .from('product_operation_details')
+            .select(`
+              id,
+              product_operations(
+                id,
+                product_name,
+                model,
+                brand
+              )
+            `)
+            .in('id', detailIds);
+          
+          if (operationDetails) {
+            productOperationsMap = operationDetails.reduce((acc, detail) => {
+              acc[detail.id] = detail;
+              return acc;
+            }, {});
+          }
+        }
+      }
+
       // Transform data for frontend
-      const transactions = data?.map(transaction => ({
-        id: transaction.id,
-        customerName: `${transaction.customers.first_name} ${transaction.customers.last_name}`.trim(),
-        productName: transaction.product_operation_details?.product_operations?.product_name || transaction.description,
-        model: transaction.product_operation_details?.product_operations?.model || '',
-        brand: transaction.product_operation_details?.product_operations?.brand || '',
-        transactionType: transaction.description,
-        amount: parseFloat(transaction.amount),
-        date: transaction.transaction_date,
-        isPayment: transaction.type === 'payment',
-        notes: transaction.notes
-      })) || [];
+      const transactions = data?.map(transaction => {
+        const operationDetail = transaction.detail_id ? productOperationsMap[transaction.detail_id] : null;
+        return {
+          id: transaction.id,
+          customerName: `${transaction.customers.first_name} ${transaction.customers.last_name}`.trim(),
+          productName: operationDetail?.product_operations?.product_name || transaction.description,
+          model: operationDetail?.product_operations?.model || '',
+          brand: operationDetail?.product_operations?.brand || '',
+          transactionType: transaction.description,
+          amount: parseFloat(transaction.amount),
+          date: transaction.transaction_date,
+          isPayment: transaction.type === 'payment',
+          notes: transaction.notes
+        };
+      }) || [];
 
       return { data: { transactions } };
     } catch (error) {
@@ -2820,23 +2896,15 @@ export const dashboardAPI = {
       const totalCustomerBalance = (customersForBalance || []).reduce((s, c) => s + parseFloat(c.balance || 0), 0);
 
       // Fetch detailed payments from balance_transactions for transactions list
+      // Split the query to avoid LEFT JOIN issues with product_operation_details
       const { data: paymentsData, error: paymentsError } = await supabase
         .from('balance_transactions')
         .select(`
           *,
-          customers!inner(
+          customers(
             id,
             first_name,
             last_name
-          ),
-          product_operation_details!left(
-            id,
-            product_operations!left(
-              id,
-              product_name,
-              model,
-              brand
-            )
           )
         `)
         .gte('transaction_date', startDate.toISOString().split('T')[0])
@@ -2849,18 +2917,51 @@ export const dashboardAPI = {
         console.error('Error fetching payments for dashboard transactions:', paymentsError);
       }
 
-      const paymentTransactions = (paymentsData || []).map(tx => ({
-        id: tx.id,
-        customerName: `${tx.customers?.first_name || ''} ${tx.customers?.last_name || ''}`.trim(),
-        productName: tx.product_operation_details?.product_operations?.product_name || tx.description,
-        model: tx.product_operation_details?.product_operations?.model || '',
-        brand: tx.product_operation_details?.product_operations?.brand || '',
-        transactionType: tx.description,
-        amount: parseFloat(tx.amount),
-        date: tx.transaction_date,
-        isPayment: (tx.type === 'payment') || parseFloat(tx.amount) > 0,
-        notes: tx.notes
-      }));
+      // Fetch product operation details separately if needed
+      let productOperationsMap = {};
+      if (paymentsData && paymentsData.length > 0) {
+        const detailIds = paymentsData
+          .filter(tx => tx.detail_id)
+          .map(tx => tx.detail_id);
+        
+        if (detailIds.length > 0) {
+          const { data: operationDetails } = await supabase
+            .from('product_operation_details')
+            .select(`
+              id,
+              product_operations(
+                id,
+                product_name,
+                model,
+                brand
+              )
+            `)
+            .in('id', detailIds);
+          
+          if (operationDetails) {
+            productOperationsMap = operationDetails.reduce((acc, detail) => {
+              acc[detail.id] = detail;
+              return acc;
+            }, {});
+          }
+        }
+      }
+
+      const paymentTransactions = (paymentsData || []).map(tx => {
+        const operationDetail = tx.detail_id ? productOperationsMap[tx.detail_id] : null;
+        return {
+          id: tx.id,
+          customerName: `${tx.customers?.first_name || ''} ${tx.customers?.last_name || ''}`.trim(),
+          productName: operationDetail?.product_operations?.product_name || tx.description,
+          model: operationDetail?.product_operations?.model || '',
+          brand: operationDetail?.product_operations?.brand || '',
+          transactionType: tx.description,
+          amount: parseFloat(tx.amount),
+          date: tx.transaction_date,
+          isPayment: (tx.type === 'payment') || parseFloat(tx.amount) > 0,
+          notes: tx.notes
+        };
+      });
 
       // Build car sales transactions list (for separate car sales section)
       const carSalesTransactions = (carSalesData || []).map(sale => ({

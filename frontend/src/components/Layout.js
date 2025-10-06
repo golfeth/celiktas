@@ -29,7 +29,7 @@ const Layout = ({ children, pageTitle }) => {
   ].filter(item => hasPermission(item.permission));
 
   const mainNavigationAfterStock = [
-    { name: 'Günlük İşlemler', href: '/transactions', icon: TrendingUp, permission: 'dashboard' },
+    { name: 'Günlük İşlemler', href: '/transactions', icon: TrendingUp, permission: 'transactions' },
     { name: 'Çalışan Primleri', href: '/bonuses', icon: Wallet, permission: 'settings' },
   ].filter(item => hasPermission(item.permission));
 

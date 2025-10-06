@@ -196,6 +196,8 @@ const Dashboard = () => {
         setStartDate(newMonthStart);
         setEndDate(newMonthEnd);
         break;
+      default:
+        break;
     }
   };
 

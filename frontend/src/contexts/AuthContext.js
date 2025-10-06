@@ -175,7 +175,7 @@ export const AuthProvider = ({ children }) => {
     
     const permissions = {
       admin: [
-        'dashboard', 'customers', 'products', 'settings', 'users', 'reports',
+        'dashboard', 'customers', 'products', 'settings', 'users', 'reports', 'transactions',
         'customers:create', 'customers:read', 'customers:update', 'customers:delete',
         'products:create', 'products:read', 'products:update', 'products:delete',
         'products:view_prices', 'products:edit_prices',
@@ -183,7 +183,7 @@ export const AuthProvider = ({ children }) => {
         'reports:view', 'reports:export'
       ],
       warehouse: [
-        'dashboard', 'products',
+        'dashboard', 'products', 'transactions',
         'products:create', 'products:read', 'products:update', 'products:delete',
         'products:view_prices' // Depo sadece fiyatları görebilir, düzenleyemez
       ],

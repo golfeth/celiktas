@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useAuth } from '../contexts/AuthContext';
+import { supabase } from '../config/supabase';
 
 const Settings = () => {
   const { user, isAdmin } = useAuth();
@@ -21,16 +22,18 @@ const Settings = () => {
   const loadUsers = async () => {
     try {
       setLoading(true);
+      setError(null);
       
-      // Backend API'den kullanıcıları yükle
-      const response = await fetch('http://localhost:5050/api/users');
-      if (!response.ok) {
-        throw new Error('Failed to fetch users');
+      // Call Supabase Edge Function to get all users (requires admin privileges)
+      const { data, error: fnError } = await supabase.functions.invoke('admin-get-users');
+      
+      if (fnError) {
+        console.error('Error loading users:', fnError);
+        throw new Error(fnError.message || 'Kullanıcılar yüklenemedi');
       }
       
-      const users = await response.json();
-      console.log('Users loaded from backend:', users);
-      setUsers(users);
+      console.log('Users loaded from Supabase:', data);
+      setUsers(data.users || []);
       
     } catch (err) {
       console.error('Error loading users:', err);
@@ -44,25 +47,18 @@ const Settings = () => {
   const handleRoleChange = async (userId, newRole) => {
     try {
       console.log('Changing role for user:', userId, 'to:', newRole);
+      setError(null);
       
-      // Backend API'ye rol değiştirme isteği gönder
-      const response = await fetch(`http://localhost:5050/api/users/${userId}/role`, {
-        method: 'PUT',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          role: newRole
-        })
+      // Call Supabase Edge Function to update user role
+      const { data, error: fnError } = await supabase.functions.invoke('admin-update-user-role', {
+        body: { userId, role: newRole }
       });
       
-      if (!response.ok) {
-        const errorData = await response.json();
-        throw new Error(errorData.message || 'Failed to update role');
+      if (fnError) {
+        throw new Error(fnError.message || 'Rol güncellenemedi');
       }
       
-      const result = await response.json();
-      console.log('Role changed successfully:', result);
+      console.log('Role changed successfully:', data);
       
       // Kendi rolünü değiştiriyorsa sayfa yenile
       if (userId === user.id) {
@@ -86,26 +82,20 @@ const Settings = () => {
       
       console.log('Creating user with data:', newUser);
       
-      // Backend API'ye kullanıcı oluşturma isteği gönder
-      const response = await fetch('http://localhost:5050/api/users', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
+      // Call Supabase Edge Function to create user
+      const { data, error: fnError } = await supabase.functions.invoke('admin-create-user', {
+        body: {
           email: newUser.email,
           password: newUser.password,
           role: newUser.role
-        })
+        }
       });
       
-      if (!response.ok) {
-        const errorData = await response.json();
-        throw new Error(errorData.message || 'Failed to create user');
+      if (fnError) {
+        throw new Error(fnError.message || 'Kullanıcı oluşturulamadı');
       }
       
-      const result = await response.json();
-      console.log('User created successfully:', result);
+      console.log('User created successfully:', data);
       
       // Reset form and close modal
       setNewUser({ email: '', password: '', role: 'reception' });
@@ -128,18 +118,16 @@ const Settings = () => {
         setError(null);
         setLoading(true);
         
-        // Backend API'ye kullanıcı silme isteği gönder
-        const response = await fetch(`http://localhost:5050/api/users/${userId}`, {
-          method: 'DELETE'
+        // Call Supabase Edge Function to delete user
+        const { data, error: fnError } = await supabase.functions.invoke('admin-delete-user', {
+          body: { userId }
         });
         
-        if (!response.ok) {
-          const errorData = await response.json();
-          throw new Error(errorData.message || 'Failed to delete user');
+        if (fnError) {
+          throw new Error(fnError.message || 'Kullanıcı silinemedi');
         }
         
-        const result = await response.json();
-        console.log('User deleted successfully:', result);
+        console.log('User deleted successfully:', data);
         
         // Kullanıcı listesini yenile
         await loadUsers();
