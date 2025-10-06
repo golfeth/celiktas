@@ -41,7 +41,10 @@ if (!supabaseUrl || !supabaseAnonKey) {
     auth: {
       autoRefreshToken: true,
       persistSession: true,
-      detectSessionInUrl: true
+      detectSessionInUrl: true,
+      storage: typeof window !== 'undefined' ? window.localStorage : undefined,
+      storageKey: 'celiktas-auth-token',
+      flowType: 'pkce'
     }
   });
 }
