@@ -219,7 +219,7 @@ const Dashboard = () => {
 
     document.addEventListener('keydown', handleKeyDown);
     return () => document.removeEventListener('keydown', handleKeyDown);
-  }, [dateFilter, selectedDate]);
+  }, [dateFilter, selectedDate, handleDateChange]);
 
   // Tarih formatı
   const formatDate = (date) => {
