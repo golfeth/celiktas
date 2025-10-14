@@ -169,7 +169,7 @@ const Dashboard = () => {
   };
 
   // Tarih değiştirme fonksiyonları
-  const handleDateChange = (direction) => {
+  const handleDateChange = useCallback((direction) => {
     const currentDate = new Date(selectedDate);
     
     switch (dateFilter) {
@@ -199,7 +199,7 @@ const Dashboard = () => {
       default:
         break;
     }
-  };
+  }, [dateFilter, selectedDate]);
 
   // Klavye event handler'ı
   useEffect(() => {
