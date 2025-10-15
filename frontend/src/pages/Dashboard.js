@@ -1,5 +1,5 @@
 // Dashboard component - Updated to remove expense categories
-import React, { useState, useEffect, useCallback, useRef } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import DatePicker from 'react-datepicker';
 import { tr } from 'date-fns/locale';
 import 'react-datepicker/dist/react-datepicker.css';
@@ -101,12 +101,21 @@ const Dashboard = () => {
     ]
   });
 
+  const [serviceFormDraft, setServiceFormDraft] = useState({ income: [], expenses: [] });
+  const [serviceFormRemoved, setServiceFormRemoved] = useState({ income: [], expenses: [] });
+  const [serviceFormDirty, setServiceFormDirty] = useState(false);
+  const [savingServiceForm, setSavingServiceForm] = useState(false);
+
+  const [cashExpenseDraft, setCashExpenseDraft] = useState([]);
+  const [cashExpenseRemoved, setCashExpenseRemoved] = useState([]);
+  const [cashExpenseDirty, setCashExpenseDirty] = useState(false);
+  const [savingCashExpenses, setSavingCashExpenses] = useState(false);
+  const [cashExpenseModalLoading, setCashExpenseModalLoading] = useState(false);
+
   const [loading, setLoading] = useState(true);
   const [showActiveCustomersModal, setShowActiveCustomersModal] = useState(false);
   const [activeCustomers, setActiveCustomers] = useState([]);
   const [loadingActiveCustomers, setLoadingActiveCustomers] = useState(false);
-  const [loadingExpense, setLoadingExpense] = useState(false);
-  const [loadingService, setLoadingService] = useState(false);
   
   // Tarih filtreleme
   const [dateFilter, setDateFilter] = useState('today');
@@ -412,94 +421,9 @@ const Dashboard = () => {
     }
   }, [showError, userRole, dateFilter, selectedDate, startDate, endDate, fetchAdminDashboardData_]);
 
-  // Admin dashboard için özel veri çekme fonksiyonu (alt kopya kaldırıldı)
-  const fetchAdminDashboardData = useCallback(async () => {
-    try {
-      // Dashboard summary verilerini çek
-      const dashboardResponse = await dashboardAPI.getDashboardSummary({
-        dateRange: dateFilter,
-        selectedDate: selectedDate,
-        startDate: startDate,
-        endDate: endDate
-      });
-
-      const dashboardSummary = dashboardResponse.data;
-
-      // Dashboard verilerini güncelle
-      
-      setDashboardData({
-        dailyCashFlow: {
-          income: dashboardSummary.dailyCashFlow.income,
-          expenses: dashboardSummary.dailyCashFlow.expenses,
-          netFlow: dashboardSummary.dailyCashFlow.netFlow,
-          transactions: dashboardSummary.dailyCashFlow.transactions,
-          cashIncome: dashboardSummary.dailyCashFlow.cashIncome,
-          cashPaymentsIncome: dashboardSummary.dailyCashFlow.cashPaymentsIncome,
-          cashSalesIncome: dashboardSummary.dailyCashFlow.cashSalesIncome,
-        },
-        carSalesFlow: dashboardSummary.carSalesFlow,
-        salesSummary: {
-          totalSalesAmount: dashboardSummary.salesSummary?.totalSalesAmount || 0,
-          totalCustomerBalance: dashboardSummary.salesSummary?.totalCustomerBalance || 0
-        },
-        productProfits: {
-          totalProfit: dashboardSummary.productProfits.totalProfit,
-          profitMargin: dashboardSummary.productProfits.profitMargin,
-          topProducts: dashboardSummary.productProfits.topProducts
-        },
-        revenue: {
-          daily: dashboardSummary.revenue.daily,
-          weekly: dashboardSummary.revenue.weekly,
-          monthly: dashboardSummary.revenue.monthly,
-          growth: dashboardSummary.revenue.growth
-        },
-        expenses: {
-          daily: dashboardSummary.expenses.daily,
-          weekly: dashboardSummary.expenses.weekly,
-          monthly: dashboardSummary.expenses.monthly,
-          categories: dashboardSummary.expenses.categories
-        },
-        systemFlows: {
-          sales: dashboardSummary.systemFlows.sales,
-          payments: dashboardSummary.systemFlows.payments,
-          transfers: dashboardSummary.systemFlows.transfers,
-          returns: dashboardSummary.systemFlows.returns
-        }
-      });
-
-      // Servis verilerini güncelle
-      setServiceData({
-        income: dashboardSummary.serviceData.income.map(item => ({
-          id: item.id,
-          name: item.name,
-          amount: parseFloat(item.amount)
-        })),
-        expenses: dashboardSummary.serviceData.expenses.map(item => ({
-          id: item.id,
-          name: item.name,
-          amount: parseFloat(item.amount)
-        }))
-      });
-
-    } catch (error) {
-      console.error('Admin dashboard data fetch error:', error);
-      showError('Admin dashboard verileri yüklenemedi: ' + (error.message || 'Bilinmeyen hata'));
-    }
-  }, [showError, dateFilter, selectedDate, startDate, endDate]);
-
   useEffect(() => {
     fetchDashboardData();
   }, [fetchDashboardData]);
-
-  // Cleanup timeouts on unmount
-  useEffect(() => {
-    const timeouts = { ...serviceUpdateTimeouts.current };
-    return () => {
-      Object.values(timeouts).forEach(timeout => {
-        clearTimeout(timeout);
-      });
-    };
-  }, []);
 
   // Auto-refresh for admin dashboard
   useEffect(() => {
@@ -511,6 +435,31 @@ const Dashboard = () => {
       return () => clearInterval(interval);
     }
   }, [userRole, fetchAdminDashboardData_]);
+
+  useEffect(() => {
+    if (showServiceDataModal) {
+      setServiceFormDraft({
+        income: serviceData.income.map(item => ({ ...item, isNew: false })),
+        expenses: serviceData.expenses.map(item => ({ ...item, isNew: false }))
+      });
+      setServiceFormRemoved({ income: [], expenses: [] });
+      setServiceFormDirty(false);
+    }
+  }, [showServiceDataModal, serviceData]);
+
+  useEffect(() => {
+    if (showExpenseListModal) {
+      setCashExpenseDraft(
+        cashExpenses.map(expense => ({
+          ...expense,
+          amount: expense.amount,
+          isNew: false
+        }))
+      );
+      setCashExpenseRemoved([]);
+      setCashExpenseDirty(false);
+    }
+  }, [showExpenseListModal, cashExpenses]);
 
   // Realtime updates: refresh dashboard on sales changes
   useEffect(() => {
@@ -562,159 +511,168 @@ const Dashboard = () => {
     }
   };
 
-  // Servis verilerini güncelleme fonksiyonları
-  // Debounce timer for service updates
-  const serviceUpdateTimeouts = useRef({});
+  // Servis verilerini düzenleme fonksiyonları
+  const parseDraftAmount = (value) => {
+    if (typeof value === 'number') return value;
+    if (value === null || value === undefined || value === '') return 0;
+    const normalized = String(value).replace(',', '.');
+    const parsed = parseFloat(normalized);
+    return Number.isFinite(parsed) ? parsed : 0;
+  };
 
-  const handleServiceDataUpdate = async (type, id, field, value) => {
+  const addServiceDraftItem = (type) => {
+    setServiceFormDraft(prev => ({
+      ...prev,
+      [type]: [
+        ...prev[type],
+        {
+          id: `temp-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+          name: '',
+          amount: '',
+          description: '',
+          isNew: true
+        }
+      ]
+    }));
+    setServiceFormDirty(true);
+  };
+
+  const handleServiceDraftChange = (type, id, field, value) => {
+    setServiceFormDraft(prev => ({
+      ...prev,
+      [type]: prev[type].map(item =>
+        item.id === id ? { ...item, [field]: field === 'amount' ? value : value } : item
+      )
+    }));
+    setServiceFormDirty(true);
+  };
+
+  const removeServiceDraftItem = (type, id) => {
+    setServiceFormDraft(prev => ({
+      ...prev,
+      [type]: prev[type].filter(item => item.id !== id)
+    }));
+
+    if (serviceData[type].some(item => item.id === id)) {
+      setServiceFormRemoved(prev => ({
+        ...prev,
+        [type]: prev[type].includes(id) ? prev[type] : [...prev[type], id]
+      }));
+    }
+
+    setServiceFormDirty(true);
+  };
+
+  const validateServiceDraft = () => {
+    for (const type of ['income', 'expenses']) {
+      for (const item of serviceFormDraft[type]) {
+        const name = (item.name || '').trim();
+        const amount = parseDraftAmount(item.amount);
+
+        if (!name) {
+          return {
+            valid: false,
+            message: `${type === 'income' ? 'Gelir' : 'Gider'} kayıtlarında boş açıklama bulunuyor.`
+          };
+        }
+
+        if (!Number.isFinite(amount) || amount <= 0) {
+          return {
+            valid: false,
+            message: `${type === 'income' ? 'Gelir' : 'Gider'} kayıtlarında geçersiz tutar var.`
+          };
+        }
+      }
+    }
+    return { valid: true };
+  };
+
+  const handleSaveServiceData = async () => {
+    if (savingServiceForm) return;
+
+    const validation = validateServiceDraft();
+    if (!validation.valid) {
+      showError(validation.message);
+      return;
+    }
+
+    if (
+      !serviceFormDirty &&
+      serviceFormRemoved.income.length === 0 &&
+      serviceFormRemoved.expenses.length === 0
+    ) {
+      setShowServiceDataModal(false);
+      return;
+    }
+
+    setSavingServiceForm(true);
+
     try {
-      const updatedValue = field === 'amount' ? parseFloat(value) || 0 : value;
-      
-      // Map type to correct state key
-      const stateKey = type === 'income' ? 'income' : 'expenses';
-      
-      // Get current item data
-      const currentItem = serviceData[stateKey].find(item => item.id === id);
-      if (!currentItem) {
-        showError('Güncellenecek öğe bulunamadı');
+      const operations = [];
+      const targetDate = selectedDate.toISOString().split('T')[0];
+
+      const originalMaps = {
+        income: new Map(serviceData.income.map(item => [item.id, item])),
+        expenses: new Map(serviceData.expenses.map(item => [item.id, item]))
+      };
+
+      const buildPayload = (item, type) => ({
+        date: targetDate,
+        type: type === 'income' ? 'income' : 'expense',
+        name: (item.name || '').trim(),
+        amount: parseDraftAmount(item.amount),
+        description: item.description || ''
+      });
+
+      for (const type of ['income', 'expenses']) {
+        for (const removedId of serviceFormRemoved[type]) {
+          operations.push(dashboardAPI.deleteServiceTransaction(removedId));
+        }
+
+        for (const item of serviceFormDraft[type]) {
+          const payload = buildPayload(item, type);
+          const original = originalMaps[type].get(item.id);
+
+          if (item.isNew || !original) {
+            operations.push(dashboardAPI.addServiceTransaction(payload));
+          } else {
+            const originalAmount = parseDraftAmount(original.amount);
+            const hasChanged =
+              original.name !== payload.name ||
+              originalAmount !== payload.amount;
+
+            if (hasChanged) {
+              operations.push(dashboardAPI.updateServiceTransaction(item.id, payload));
+            }
+          }
+        }
+      }
+
+      if (operations.length === 0) {
+        setShowServiceDataModal(false);
         return;
       }
 
-      // Update local state immediately for better UX
-      setServiceData(prev => ({
-        ...prev,
-        [stateKey]: prev[stateKey].map(item => 
-          item.id === id 
-            ? { ...item, [field]: updatedValue }
-            : item
-        )
-      }));
-
-      // Clear existing timeout for this item
-      if (serviceUpdateTimeouts.current[id]) {
-        clearTimeout(serviceUpdateTimeouts.current[id]);
-      }
-
-      // Prepare update data
-      const updateData = {
-        [field]: updatedValue,
-        date: selectedDate.toISOString().split('T')[0],
-        type: type === 'income' ? 'income' : 'expense',
-        name: field === 'name' ? value : currentItem.name,
-        description: currentItem.description || ''
-      };
-
-      // Update in database (debounced with proper cleanup)
-      serviceUpdateTimeouts.current[id] = setTimeout(async () => {
-        try {
-          await dashboardAPI.updateServiceTransaction(id, updateData);
-          // Clear the timeout reference
-          delete serviceUpdateTimeouts.current[id];
-        } catch (error) {
-          console.error('Service data update error:', error);
-          showError('Servis verisi güncellenemedi: ' + (error.message || 'Bilinmeyen hata'));
-          // Clear the timeout reference even on error
-          delete serviceUpdateTimeouts.current[id];
-        }
-      }, 1000); // Increased debounce time to 1 second
-
-    } catch (error) {
-      console.error('Service data update error:', error);
-      showError('Servis verisi güncellenemedi: ' + (error.message || 'Bilinmeyen hata'));
-    }
-  };
-
-  const addServiceItem = async (type) => {
-    setLoadingService(true);
-    try {
-      // Validate type parameter
-      const validType = type === 'income' ? 'income' : 'expense';
-      const stateKey = type === 'income' ? 'income' : 'expenses';
-      
-      const newItem = {
-        name: '',
-        amount: 0,
-        type: validType,
-        date: selectedDate.toISOString().split('T')[0],
-        description: ''
-      };
-
-      const response = await dashboardAPI.addServiceTransaction(newItem);
-      
-      // Update local state with correct key mapping
-      setServiceData(prev => ({
-        ...prev,
-        [stateKey]: [...prev[stateKey], {
-          id: response.data.id,
-          name: response.data.name,
-          amount: parseFloat(response.data.amount),
-          description: response.data.description || ''
-        }]
-      }));
-
-      showSuccess('Servis verisi eklendi');
-    } catch (error) {
-      console.error('Add service item error:', error);
-      showError('Servis verisi eklenemedi: ' + (error.message || 'Bilinmeyen hata'));
-    } finally {
-      setLoadingService(false);
-    }
-  };
-
-  const addCashExpense = async () => {
-    setLoadingExpense(true);
-    try {
-      const newExpense = {
-        description: '',
-        amount: 0,
-        date: selectedDate.toISOString().split('T')[0],
-        notes: ''
-      };
-
-      const response = await dashboardAPI.addCashExpense(newExpense);
-      
-      setCashExpenses(prev => [...prev, {
-        id: response.data.id,
-        description: response.data.description,
-        amount: parseFloat(response.data.amount),
-        notes: response.data.notes || ''
-      }]);
-
-      // Refresh dashboard summary so Kasa Giden toplamı anında güncellensin
+      await Promise.all(operations);
       await fetchAdminDashboardData_();
 
-      showSuccess('Kasa gideri eklendi');
+      setShowServiceDataModal(false);
+      showSuccess('Servis verileri kaydedildi');
     } catch (error) {
-      console.error('Add cash expense error:', error);
-      showError('Kasa gideri eklenemedi: ' + (error.message || 'Bilinmeyen hata'));
+      console.error('Service data save error:', error);
+      showError('Servis verileri kaydedilirken hata oluştu: ' + (error.message || 'Bilinmeyen hata'));
     } finally {
-      setLoadingExpense(false);
-    }
-  };
-
-  const removeServiceItem = async (type, id) => {
-    try {
-      // Validate type parameter
-      const stateKey = type === 'income' ? 'income' : 'expenses';
-      
-      await dashboardAPI.deleteServiceTransaction(id);
-      
-      // Update local state with correct key mapping
-      setServiceData(prev => ({
-        ...prev,
-        [stateKey]: prev[stateKey].filter(item => item.id !== id)
-      }));
-
-      showSuccess('Servis verisi silindi');
-    } catch (error) {
-      console.error('Remove service item error:', error);
-      showError('Servis verisi silinemedi: ' + (error.message || 'Bilinmeyen hata'));
+      setSavingServiceForm(false);
     }
   };
 
   // Toplam hesaplama fonksiyonları
   const getTotalAmount = (items) => {
-    return items.reduce((sum, item) => sum + (item.amount || 0), 0);
+    return items.reduce((sum, item) => {
+      const normalized = typeof item.amount === 'string' ? item.amount.replace(',', '.') : item.amount;
+      const value = parseFloat(normalized);
+      return sum + (Number.isFinite(value) ? value : 0);
+    }, 0);
   };
 
 
@@ -724,80 +682,132 @@ const Dashboard = () => {
       const response = await dashboardAPI.getCashExpenses({
         date: selectedDate.toISOString().split('T')[0]
       });
-      setCashExpenses(response.data || []);
+      const list = response.data || [];
+      setCashExpenses(list);
+      return list;
     } catch (error) {
       console.error('Error fetching cash expenses:', error);
       showError('Kasa giderleri yüklenemedi');
+      return [];
     }
   };
 
+  const addCashExpenseDraft = () => {
+    setCashExpenseDraft(prev => ([
+      ...prev,
+      {
+        id: `temp-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+        description: '',
+        amount: '',
+        notes: '',
+        isNew: true
+      }
+    ]));
+    setCashExpenseDirty(true);
+  };
 
-  // removed unused handleDeleteExpense
+  const handleCashExpenseDraftChange = (expenseId, field, value) => {
+    setCashExpenseDraft(prev => prev.map(expense =>
+      expense.id === expenseId ? { ...expense, [field]: field === 'amount' ? value : value } : expense
+    ));
+    setCashExpenseDirty(true);
+  };
 
+  const removeCashExpenseDraft = (expenseId) => {
+    setCashExpenseDraft(prev => prev.filter(expense => expense.id !== expenseId));
 
-  // Cash expense inline update function
-  const handleCashExpenseUpdate = async (expenseId, field, value) => {
-    try {
-      const updatedValue = field === 'amount' ? parseFloat(value) || 0 : value;
-      
-      // Get current expense data
-      const currentExpense = cashExpenses.find(expense => expense.id === expenseId);
-      if (!currentExpense) {
-        showError('Güncellenecek kasa gideri bulunamadı');
-        return;
+    if (cashExpenses.some(expense => expense.id === expenseId)) {
+      setCashExpenseRemoved(prev => prev.includes(expenseId) ? prev : [...prev, expenseId]);
+    }
+
+    setCashExpenseDirty(true);
+  };
+
+  const validateCashExpenseDraft = () => {
+    for (const expense of cashExpenseDraft) {
+      const description = (expense.description || '').trim();
+      const amount = parseDraftAmount(expense.amount);
+
+      if (!description) {
+        return { valid: false, message: 'Kasa gideri açıklamaları boş bırakılamaz.' };
       }
 
-      // Update local state immediately for better UX
-      setCashExpenses(prev => 
-        prev.map(expense => 
-          expense.id === expenseId 
-            ? { ...expense, [field]: updatedValue }
-            : expense
-        )
-      );
-
-      // Prepare update data
-      const updateData = {
-        date: selectedDate.toISOString().split('T')[0],
-        description: field === 'description' ? value : currentExpense.description,
-        amount: field === 'amount' ? updatedValue : currentExpense.amount,
-        notes: field === 'notes' ? value : currentExpense.notes
-      };
-
-      // Update in database (debounced)
-      setTimeout(async () => {
-        try {
-          await dashboardAPI.updateCashExpense(expenseId, updateData);
-        } catch (error) {
-          console.error('Cash expense update error:', error);
-          showError('Kasa gideri güncellenemedi: ' + (error.message || 'Bilinmeyen hata'));
-        }
-      }, 500);
-
-    } catch (error) {
-      console.error('Cash expense update error:', error);
-      showError('Kasa gideri güncellenemedi: ' + (error.message || 'Bilinmeyen hata'));
+      if (!Number.isFinite(amount) || amount <= 0) {
+        return { valid: false, message: 'Kasa giderleri için geçerli bir tutar girin.' };
+      }
     }
+
+    return { valid: true };
   };
 
-  // Cash expense delete function
-  const handleDeleteCashExpense = async (expenseId) => {
-    if (!window.confirm('Bu kasa giderini silmek istediğinizden emin misiniz?')) {
+  const handleSaveCashExpenses = async () => {
+    if (savingCashExpenses) return;
+
+    const validation = validateCashExpenseDraft();
+    if (!validation.valid) {
+      showError(validation.message);
       return;
     }
 
+    if (!cashExpenseDirty && cashExpenseRemoved.length === 0) {
+      setShowExpenseListModal(false);
+      return;
+    }
+
+    setSavingCashExpenses(true);
+
     try {
-      await dashboardAPI.deleteCashExpense(expenseId);
-      
-      // Update local state immediately
-      setCashExpenses(prev => prev.filter(expense => expense.id !== expenseId));
-      
-      // Refresh dashboard data
-      await fetchAdminDashboardData();
-      showSuccess('Kasa gideri başarıyla silindi');
+      const targetDate = selectedDate.toISOString().split('T')[0];
+      const originalMap = new Map(cashExpenses.map(expense => [expense.id, expense]));
+      const operations = [];
+
+      cashExpenseRemoved.forEach(expenseId => {
+        operations.push(dashboardAPI.deleteCashExpense(expenseId));
+      });
+
+      const buildPayload = (expense) => ({
+        description: (expense.description || '').trim(),
+        amount: parseDraftAmount(expense.amount),
+        date: targetDate,
+        notes: expense.notes || ''
+      });
+
+      cashExpenseDraft.forEach(expense => {
+        const payload = buildPayload(expense);
+        const original = originalMap.get(expense.id);
+
+        if (expense.isNew || !original) {
+          operations.push(dashboardAPI.addCashExpense(payload));
+        } else {
+          const originalAmount = parseDraftAmount(original.amount);
+          const hasChanged =
+            original.description !== payload.description ||
+            originalAmount !== payload.amount;
+
+          if (hasChanged) {
+            operations.push(dashboardAPI.updateCashExpense(expense.id, payload));
+          }
+        }
+      });
+
+      if (operations.length === 0) {
+        setShowExpenseListModal(false);
+        return;
+      }
+
+      await Promise.all(operations);
+      await fetchCashExpenses();
+      await fetchAdminDashboardData_();
+
+      setShowExpenseListModal(false);
+      showSuccess('Kasa giderleri kaydedildi');
     } catch (error) {
-      console.error('Delete cash expense error:', error);
-      showError('Kasa gideri silinemedi: ' + (error.message || 'Bilinmeyen hata'));
+      console.error('Cash expenses save error:', error);
+      showError('Kasa giderleri kaydedilirken hata oluştu: ' + (error.message || 'Bilinmeyen hata'));
+    } finally {
+      setSavingCashExpenses(false);
+      setCashExpenseRemoved([]);
+      setCashExpenseDirty(false);
     }
   };
 
@@ -988,9 +998,14 @@ const Dashboard = () => {
                             Servis Verisi Düzenle
                           </button>
                           <button
-                            onClick={() => {
-                              fetchCashExpenses();
+                            onClick={async () => {
+                              setCashExpenseModalLoading(true);
                               setShowExpenseListModal(true);
+                              try {
+                                await fetchCashExpenses();
+                              } finally {
+                                setCashExpenseModalLoading(false);
+                              }
                             }}
                             className="flex items-center px-4 py-2 bg-red-600 text-white rounded-md hover:bg-red-700 text-sm font-medium"
                           >
@@ -1569,110 +1584,154 @@ const Dashboard = () => {
 
       {/* Unified Gider Yönetimi Modal */}
       {showExpenseListModal && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
-          <div className="bg-white rounded-lg shadow-xl w-full max-w-2xl">
-            <div className="px-6 py-4 border-b border-gray-200">
-              <div className="flex justify-between items-center">
-                <h2 className="text-xl font-semibold text-gray-900 flex items-center">
-                  <ArrowDownRight className="w-6 h-6 mr-2 text-red-600" />
-                  Gider Yönetimi
-                </h2>
+        <div className="fixed inset-0 bg-black bg-opacity-60 flex items-center justify-center z-50 p-4 md:p-8">
+          <div className="bg-white rounded-2xl shadow-2xl w-full max-w-4xl max-h-[90vh] overflow-hidden flex flex-col">
+            <div className="px-8 py-6 border-b border-gray-200 bg-white">
+              <div className="flex flex-col md:flex-row md:items-start md:justify-between gap-4">
+                <div>
+                  <h2 className="text-2xl font-semibold text-gray-900 flex items-center gap-3">
+                    <ArrowDownRight className="w-7 h-7 text-red-600" />
+                    Kasa Giderleri
+                  </h2>
+                  <p className="text-sm text-gray-500 mt-1">
+                    {getDateRangeText()} dönemine ait kasa giderlerini elle girin ve kaydedin.
+                  </p>
+                </div>
                 <button
                   onClick={() => setShowExpenseListModal(false)}
-                  className="text-gray-400 hover:text-gray-600 transition-colors"
+                  className="self-start inline-flex items-center justify-center rounded-full border border-gray-200 bg-white p-2 text-gray-500 hover:text-gray-700 hover:border-gray-300 transition-colors"
+                  aria-label="Kapat"
+                  disabled={savingCashExpenses}
                 >
-                  <X className="w-6 h-6" />
+                  <X className="w-5 h-5" />
                 </button>
               </div>
             </div>
-            
-            <div className="p-6">
-              <div className="space-y-4">
-                <div className="flex items-center justify-between">
-                  <h3 className="text-lg font-semibold text-red-900 flex items-center">
-                    <ArrowDownRight className="w-5 h-5 mr-2 text-red-600" />
-                    Kasa Giderleri
-                  </h3>
-                  <button
-                    onClick={() => addCashExpense()}
-                    disabled={loadingExpense}
-                    className="flex items-center px-3 py-1 bg-red-600 text-white rounded-md hover:bg-red-700 text-sm disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
-                  >
-                    <Plus className="w-4 h-4 mr-1" />
-                    {loadingExpense ? 'Ekleniyor...' : 'Ekle'}
-                  </button>
-                </div>
-                
-                <div className="space-y-3">
-                  {cashExpenses.length === 0 ? (
-                    <div className="text-center py-8 text-gray-500 bg-gray-50 rounded-lg">
-                      <ArrowDownRight className="h-8 w-8 mx-auto mb-2 text-gray-300" />
-                      <p className="text-sm">Henüz kasa gideri bulunmuyor</p>
-                    </div>
-                  ) : (
-                    cashExpenses.map((expense, index) => (
-                      <div key={expense.id} className="bg-white rounded-lg border-2 border-red-200 shadow-sm hover:shadow-md transition-shadow">
-                        <div className="p-4">
-                          <div className="flex items-center space-x-4">
-                            <div className="flex-1">
-                              <label className="block text-xs font-medium text-gray-700 mb-1">
-                                Gider Açıklaması
-                              </label>
-                              <input
-                                type="text"
-                                value={expense.description || ''}
-                                onChange={(e) => {
-                                  const value = e.target.value.trim();
-                                  if (value.length <= 100) {
-                                    handleCashExpenseUpdate(expense.id, 'description', value);
-                                  }
-                                }}
-                                className="w-full px-3 py-2 text-sm border-2 border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-red-500 focus:border-red-500 transition-colors"
-                                placeholder={`Gider ${index + 1}`}
-                                maxLength={100}
-                              />
-                            </div>
-                            <div className="w-32">
-                              <label className="block text-xs font-medium text-gray-700 mb-1">
-                                Tutar (₺)
-                              </label>
-                              <input
-                                type="number"
-                                step="0.01"
-                                min="0"
-                                value={expense.amount || ''}
-                                onChange={(e) => {
-                                  const value = e.target.value;
-                                  if (value === '' || (!isNaN(value) && parseFloat(value) >= 0)) {
-                                    handleCashExpenseUpdate(expense.id, 'amount', value);
-                                  }
-                                }}
-                                className="w-full px-3 py-2 text-sm font-semibold text-right border-2 border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-red-500 focus:border-red-500 transition-colors"
-                                placeholder="0.00"
-                              />
-                            </div>
-                            <button
-                              onClick={() => handleDeleteCashExpense(expense.id)}
-                              className="flex items-center px-3 py-2 text-red-600 hover:bg-red-50 hover:text-red-700 rounded-lg transition-colors border border-red-200 hover:border-red-300"
-                              title="Bu gideri sil"
-                            >
-                              <X className="w-4 h-4 mr-1" />
-                              <span className="text-sm font-medium">Sil</span>
-                            </button>
-                          </div>
-                        </div>
-                      </div>
-                    ))
-                  )}
-                </div>
-                
-                <div className="p-3 bg-red-50 rounded-lg border-2 border-red-200">
-                  <div className="flex justify-between items-center">
-                    <span className="font-medium text-gray-800">Toplam Gider</span>
-                    <span className="text-lg font-bold text-red-700">
-                      {cashExpenses.reduce((total, expense) => total + (parseFloat(expense.amount) || 0), 0).toLocaleString('tr-TR', { minimumFractionDigits: 2 })} ₺
-                    </span>
+
+            <div className="flex-1 overflow-y-auto bg-gray-50 px-6 py-6">
+              {cashExpenseModalLoading ? (
+                <div className="flex h-full items-center justify-center">
+                  <div className="flex flex-col items-center text-gray-500">
+                    <div className="h-10 w-10 animate-spin rounded-full border-b-2 border-red-500"></div>
+                    <span className="mt-3 text-sm">Kasa giderleri yükleniyor...</span>
                   </div>
+                </div>
+              ) : (
+                <div className="space-y-6">
+                  <section className="rounded-2xl border border-red-100 bg-white shadow-sm">
+                    <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 px-6 py-5 border-b border-red-100 bg-red-50">
+                      <div className="flex items-center gap-2">
+                        <ArrowDownRight className="w-5 h-5 text-red-600" />
+                        <h3 className="text-lg font-semibold text-red-900">Gider Listesi</h3>
+                      </div>
+                      <button
+                        onClick={addCashExpenseDraft}
+                        disabled={savingCashExpenses}
+                        className="inline-flex items-center gap-2 rounded-lg bg-red-600 px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-60"
+                      >
+                        <Plus className="w-4 h-4" />
+                        Yeni Gider
+                      </button>
+                    </div>
+                    <div className="px-6 py-5 space-y-4">
+                      {cashExpenseDraft.length === 0 ? (
+                        <div className="rounded-xl border border-dashed border-red-200 bg-red-50 py-10 text-center text-sm text-red-700">
+                          Henüz gider eklenmemiş. İlk kaydı ekleyin.
+                        </div>
+                      ) : (
+                        cashExpenseDraft.map((expense, index) => (
+                          <div key={expense.id} className="rounded-xl border border-red-100 bg-white shadow-sm transition-shadow hover:shadow-md">
+                            <div className="grid gap-4 md:grid-cols-[minmax(0,1fr)_180px_auto] items-start p-5">
+                              <div className="space-y-2">
+                                <label className="text-sm font-medium text-gray-700">Gider Açıklaması</label>
+                                <input
+                                  type="text"
+                                  value={expense.description || ''}
+                                  onChange={(e) => {
+                                    const value = e.target.value;
+                                    if (value.length <= 100) {
+                                      handleCashExpenseDraftChange(expense.id, 'description', value);
+                                    }
+                                  }}
+                                  className="w-full rounded-lg border border-gray-300 px-4 py-3 text-base focus:border-red-500 focus:outline-none focus:ring-2 focus:ring-red-500"
+                                  placeholder={`Gider ${index + 1}`}
+                                  maxLength={100}
+                                />
+                              </div>
+                              <div className="space-y-2">
+                                <label className="text-sm font-medium text-gray-700">Tutar (₺)</label>
+                                <input
+                                  type="number"
+                                  step="0.01"
+                                  min="0"
+                                  value={expense.amount === 0 ? 0 : expense.amount || ''}
+                                  onChange={(e) => {
+                                    const value = e.target.value;
+                                    if (value === '' || (!isNaN(value) && parseFloat(value) >= 0)) {
+                                      handleCashExpenseDraftChange(expense.id, 'amount', value);
+                                    }
+                                  }}
+                                  className="w-full rounded-lg border border-gray-300 px-4 py-3 text-right text-base font-semibold focus:border-red-500 focus:outline-none focus:ring-2 focus:ring-red-500"
+                                  placeholder="0.00"
+                                />
+                              </div>
+                              <button
+                                onClick={() => removeCashExpenseDraft(expense.id)}
+                                className="inline-flex items-center justify-center gap-2 rounded-lg border border-red-200 px-4 py-3 text-sm font-medium text-red-600 transition-colors hover:border-red-300 hover:bg-red-50 hover:text-red-700"
+                                disabled={savingCashExpenses}
+                                title="Bu gideri sil"
+                              >
+                                <X className="w-4 h-4" />
+                                Sil
+                              </button>
+                            </div>
+                          </div>
+                        ))
+                      )}
+                    </div>
+                    <div className="flex items-center justify-between rounded-b-2xl border-t border-red-100 bg-red-50 px-6 py-4">
+                      <span className="text-sm font-medium text-gray-700">Toplam Gider</span>
+                      <span className="text-xl font-semibold text-red-700">
+                        {getTotalAmount(cashExpenseDraft).toLocaleString('tr-TR', { minimumFractionDigits: 2 })} ₺
+                      </span>
+                    </div>
+                  </section>
+
+                  <section className="rounded-2xl border border-gray-200 bg-white p-5 shadow-sm">
+                    <h4 className="text-sm font-semibold text-gray-900">İpucu</h4>
+                    <p className="mt-2 text-sm text-gray-600">
+                      Giderleri kaydetmeden önce açıklamaların dolu ve tutarların sıfırdan büyük olduğundan emin olun. Değişiklikler yalnızca <span className="font-medium text-gray-800">Kaydet</span> butonuyla uygulanır.
+                    </p>
+                  </section>
+                </div>
+              )}
+            </div>
+
+            <div className="px-8 py-5 border-t border-gray-200 bg-white">
+              <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+                <div className="flex flex-wrap gap-6 text-sm text-gray-600">
+                  <span>
+                    <span className="font-medium text-gray-900">Toplam Gider:</span> {getTotalAmount(cashExpenseDraft).toLocaleString('tr-TR', { minimumFractionDigits: 2 })} ₺
+                  </span>
+                  <span>
+                    <span className="font-medium text-gray-900">Kayıt Sayısı:</span> {cashExpenseDraft.length}
+                  </span>
+                </div>
+                <div className="flex items-center gap-3">
+                  <button
+                    onClick={() => setShowExpenseListModal(false)}
+                    disabled={savingCashExpenses}
+                    className="inline-flex items-center justify-center rounded-lg border border-gray-300 px-5 py-2.5 text-sm font-medium text-gray-700 transition-colors hover:bg-gray-100 disabled:cursor-not-allowed disabled:opacity-60"
+                  >
+                    Kapat
+                  </button>
+                  <button
+                    onClick={handleSaveCashExpenses}
+                    disabled={savingCashExpenses}
+                    className="inline-flex items-center justify-center rounded-lg bg-blue-600 px-6 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-60"
+                  >
+                    {savingCashExpenses ? 'Kaydediliyor...' : 'Kaydet'}
+                  </button>
                 </div>
               </div>
             </div>
@@ -1683,223 +1742,256 @@ const Dashboard = () => {
 
       {/* Servis Verisi Düzenleme Modal */}
       {showServiceDataModal && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
-          <div className="bg-white rounded-lg shadow-xl w-full max-w-2xl">
-            <div className="px-6 py-4 border-b border-gray-200">
-              <div className="flex justify-between items-center">
-                <h2 className="text-xl font-semibold text-gray-900 flex items-center">
-                  <Activity className="w-6 h-6 mr-2 text-blue-600" />
-                  Servis Verisi Düzenle
-                </h2>
+        <div className="fixed inset-0 bg-black bg-opacity-60 flex items-center justify-center z-50 p-4 md:p-8">
+          <div className="bg-white rounded-2xl shadow-2xl w-full max-w-5xl max-h-[90vh] overflow-hidden flex flex-col">
+            <div className="px-8 py-6 border-b border-gray-200 bg-white">
+              <div className="flex flex-col md:flex-row md:items-start md:justify-between gap-4">
+                <div>
+                  <h2 className="text-2xl font-semibold text-gray-900 flex items-center gap-3">
+                    <Activity className="w-7 h-7 text-blue-600" />
+                    Servis Verisi Düzenle
+                  </h2>
+                  <p className="text-sm text-gray-500 mt-1">
+                    {getDateRangeText()} dönemindeki servis gelir ve giderlerini yönetin.
+                  </p>
+                </div>
                 <button
                   onClick={() => setShowServiceDataModal(false)}
-                  className="text-gray-400 hover:text-gray-600 transition-colors"
+                  className="self-start inline-flex items-center justify-center rounded-full border border-gray-200 bg-white p-2 text-gray-500 hover:text-gray-700 hover:border-gray-300 transition-colors"
+                  aria-label="Kapat"
                 >
-                  <X className="w-6 h-6" />
+                  <X className="w-5 h-5" />
                 </button>
               </div>
             </div>
-            
-            <div className="p-6">
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                {/* Gelir Bölümü */}
-                <div className="space-y-4">
-                  <div className="flex items-center justify-between">
-                    <h3 className="text-lg font-semibold text-green-900 flex items-center">
-                      <ArrowUpRight className="w-5 h-5 mr-2 text-green-600" />
-                      Gelirler
-                    </h3>
-                    <button
-                      onClick={() => addServiceItem('income')}
-                      disabled={loadingService}
-                      className="flex items-center px-3 py-1 bg-green-600 text-white rounded-md hover:bg-green-700 text-sm disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
-                    >
-                      <Plus className="w-4 h-4 mr-1" />
-                      {loadingService ? 'Ekleniyor...' : 'Ekle'}
-                    </button>
-                  </div>
-                  
-                  <div className="space-y-3">
-                    {serviceData.income.map((item, index) => (
-                      <div key={item.id} className="bg-white rounded-lg border-2 border-green-200 shadow-sm hover:shadow-md transition-shadow">
-                        <div className="p-4">
-                          <div className="flex items-center space-x-4">
-                            <div className="flex-1">
-                              <label className="block text-xs font-medium text-gray-700 mb-1">
-                                Gelir Açıklaması
-                              </label>
-                              <input
-                                type="text"
-                                value={item.name || ''}
-                                onChange={(e) => {
-                                  const value = e.target.value.trim();
-                                  if (value.length <= 100) {
-                                    handleServiceDataUpdate('income', item.id, 'name', value);
-                                  }
-                                }}
-                                className="w-full px-3 py-2 text-sm border-2 border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-green-500 focus:border-green-500 transition-colors"
-                                placeholder={`Gelir ${index + 1}`}
-                                maxLength={100}
-                              />
-                            </div>
-                            <div className="w-32">
-                              <label className="block text-xs font-medium text-gray-700 mb-1">
-                                Tutar (₺)
-                              </label>
-                              <input
-                                type="number"
-                                step="0.01"
-                                min="0"
-                                value={item.amount || ''}
-                                onChange={(e) => {
-                                  const value = e.target.value;
-                                  if (value === '' || (!isNaN(value) && parseFloat(value) >= 0)) {
-                                    handleServiceDataUpdate('income', item.id, 'amount', value);
-                                  }
-                                }}
-                                className="w-full px-3 py-2 text-sm font-semibold text-right border-2 border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-green-500 focus:border-green-500 transition-colors"
-                                placeholder="0.00"
-                              />
-                            </div>
-                            <button
-                              onClick={() => removeServiceItem('income', item.id)}
-                              className="flex items-center px-3 py-2 text-red-600 hover:bg-red-50 hover:text-red-700 rounded-lg transition-colors border border-red-200 hover:border-red-300"
-                              title="Bu geliri sil"
-                            >
-                              <X className="w-4 h-4 mr-1" />
-                              <span className="text-sm font-medium">Sil</span>
-                            </button>
-                          </div>
-                        </div>
+
+            <div className="flex-1 overflow-y-auto bg-gray-50 px-6 py-6 lg:px-8">
+              <div className="flex flex-col lg:flex-row gap-8">
+                <div className="flex-1 space-y-8">
+                  <section className="rounded-2xl border border-green-100 bg-white shadow-sm">
+                    <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 px-6 py-5 border-b border-green-100 bg-green-50">
+                      <div className="flex items-center gap-2">
+                        <ArrowUpRight className="w-5 h-5 text-green-600" />
+                        <h3 className="text-lg font-semibold text-green-900">Gelirler</h3>
                       </div>
-                    ))}
-                  </div>
-                  
-                  <div className="p-3 bg-green-50 rounded-lg border-2 border-green-200">
-                    <div className="flex justify-between items-center">
-                      <span className="font-medium text-gray-800">Toplam Gelir</span>
-                      <span className="text-lg font-bold text-green-700">
-                        {getTotalAmount(serviceData.income).toLocaleString('tr-TR', { minimumFractionDigits: 2 })} ₺
+                      <button
+                        onClick={() => addServiceDraftItem('income')}
+                        disabled={savingServiceForm}
+                        className="inline-flex items-center gap-2 rounded-lg bg-green-600 px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-green-700 disabled:cursor-not-allowed disabled:opacity-60"
+                      >
+                        <Plus className="w-4 h-4" />
+                        Yeni Gelir
+                      </button>
+                    </div>
+                    <div className="px-6 py-5 space-y-4">
+                      {serviceFormDraft.income.length === 0 ? (
+                        <div className="rounded-xl border border-dashed border-green-200 bg-green-50 py-10 text-center text-sm text-green-700">
+                          Henüz gelir eklenmemiş. İlk kaydı ekleyin.
+                        </div>
+                      ) : (
+                        serviceFormDraft.income.map((item, index) => (
+                          <div key={item.id} className="rounded-xl border border-green-100 bg-white shadow-sm transition-shadow hover:shadow-md">
+                            <div className="grid gap-4 md:grid-cols-[minmax(0,1fr)_180px_auto] items-start p-5">
+                              <div className="space-y-2">
+                                <label className="text-sm font-medium text-gray-700">Gelir Açıklaması</label>
+                                <input
+                                  type="text"
+                                  value={item.name || ''}
+                                  onChange={(e) => {
+                                    const value = e.target.value;
+                                    if (value.length <= 100) {
+                                      handleServiceDraftChange('income', item.id, 'name', value);
+                                    }
+                                  }}
+                                  className="w-full rounded-lg border border-gray-300 px-4 py-3 text-base focus:border-green-500 focus:outline-none focus:ring-2 focus:ring-green-500"
+                                  placeholder={`Gelir ${index + 1}`}
+                                  maxLength={100}
+                                />
+                              </div>
+                              <div className="space-y-2">
+                                <label className="text-sm font-medium text-gray-700">Tutar (₺)</label>
+                                <input
+                                  type="number"
+                                  step="0.01"
+                                  min="0"
+                                  value={item.amount === 0 ? 0 : item.amount || ''}
+                                  onChange={(e) => {
+                                    const value = e.target.value;
+                                    if (value === '' || (!isNaN(value) && parseFloat(value) >= 0)) {
+                                      handleServiceDraftChange('income', item.id, 'amount', value);
+                                    }
+                                  }}
+                                  className="w-full rounded-lg border border-gray-300 px-4 py-3 text-right text-base font-semibold focus:border-green-500 focus:outline-none focus:ring-2 focus:ring-green-500"
+                                  placeholder="0.00"
+                                />
+                              </div>
+                              <button
+                                onClick={() => removeServiceDraftItem('income', item.id)}
+                                className="inline-flex items-center justify-center gap-2 rounded-lg border border-red-200 px-4 py-3 text-sm font-medium text-red-600 transition-colors hover:border-red-300 hover:bg-red-50 hover:text-red-700"
+                                title="Bu geliri sil"
+                              >
+                                <X className="w-4 h-4" />
+                                Sil
+                              </button>
+                            </div>
+                          </div>
+                        ))
+                      )}
+                    </div>
+                    <div className="flex items-center justify-between rounded-b-2xl border-t border-green-100 bg-green-50 px-6 py-4">
+                      <span className="text-sm font-medium text-gray-700">Toplam Gelir</span>
+                      <span className="text-xl font-semibold text-green-700">
+                        {getTotalAmount(serviceFormDraft.income).toLocaleString('tr-TR', { minimumFractionDigits: 2 })} ₺
                       </span>
                     </div>
-                  </div>
-                </div>
+                  </section>
 
-                {/* Gider Bölümü */}
-                <div className="space-y-4">
-                  <div className="flex items-center justify-between">
-                    <h3 className="text-lg font-semibold text-red-900 flex items-center">
-                      <ArrowDownRight className="w-5 h-5 mr-2 text-red-600" />
-                      Giderler
-                    </h3>
-                    <button
-                      onClick={() => addServiceItem('expenses')}
-                      disabled={loadingService}
-                      className="flex items-center px-3 py-1 bg-red-600 text-white rounded-md hover:bg-red-700 text-sm disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
-                    >
-                      <Plus className="w-4 h-4 mr-1" />
-                      {loadingService ? 'Ekleniyor...' : 'Ekle'}
-                    </button>
-                  </div>
-                  
-                  <div className="space-y-3">
-                    {serviceData.expenses.map((item, index) => (
-                      <div key={item.id} className="bg-white rounded-lg border-2 border-red-200 shadow-sm hover:shadow-md transition-shadow">
-                        <div className="p-4">
-                          <div className="flex items-center space-x-4">
-                            <div className="flex-1">
-                              <label className="block text-xs font-medium text-gray-700 mb-1">
-                                Gider Açıklaması
-                              </label>
-                              <input
-                                type="text"
-                                value={item.name || ''}
-                                onChange={(e) => {
-                                  const value = e.target.value.trim();
-                                  if (value.length <= 100) {
-                                    handleServiceDataUpdate('expenses', item.id, 'name', value);
-                                  }
-                                }}
-                                className="w-full px-3 py-2 text-sm border-2 border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-red-500 focus:border-red-500 transition-colors"
-                                placeholder={`Gider ${index + 1}`}
-                                maxLength={100}
-                              />
-                            </div>
-                            <div className="w-32">
-                              <label className="block text-xs font-medium text-gray-700 mb-1">
-                                Tutar (₺)
-                              </label>
-                              <input
-                                type="number"
-                                step="0.01"
-                                min="0"
-                                value={item.amount || ''}
-                                onChange={(e) => {
-                                  const value = e.target.value;
-                                  if (value === '' || (!isNaN(value) && parseFloat(value) >= 0)) {
-                                    handleServiceDataUpdate('expenses', item.id, 'amount', value);
-                                  }
-                                }}
-                                className="w-full px-3 py-2 text-sm font-semibold text-right border-2 border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-red-500 focus:border-red-500 transition-colors"
-                                placeholder="0.00"
-                              />
-                            </div>
-                            <button
-                              onClick={() => removeServiceItem('expenses', item.id)}
-                              className="flex items-center px-3 py-2 text-red-600 hover:bg-red-50 hover:text-red-700 rounded-lg transition-colors border border-red-200 hover:border-red-300"
-                              title="Bu gideri sil"
-                            >
-                              <X className="w-4 h-4 mr-1" />
-                              <span className="text-sm font-medium">Sil</span>
-                            </button>
-                          </div>
-                        </div>
+                  <section className="rounded-2xl border border-red-100 bg-white shadow-sm">
+                    <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 px-6 py-5 border-b border-red-100 bg-red-50">
+                      <div className="flex items-center gap-2">
+                        <ArrowDownRight className="w-5 h-5 text-red-600" />
+                        <h3 className="text-lg font-semibold text-red-900">Giderler</h3>
                       </div>
-                    ))}
-                  </div>
-                  
-                  <div className="p-3 bg-red-50 rounded-lg border-2 border-red-200">
-                    <div className="flex justify-between items-center">
-                      <span className="font-medium text-gray-800">Toplam Gider</span>
-                      <span className="text-lg font-bold text-red-700">
-                        {getTotalAmount(serviceData.expenses).toLocaleString('tr-TR', { minimumFractionDigits: 2 })} ₺
+                      <button
+                        onClick={() => addServiceDraftItem('expenses')}
+                        disabled={savingServiceForm}
+                        className="inline-flex items-center gap-2 rounded-lg bg-red-600 px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-60"
+                      >
+                        <Plus className="w-4 h-4" />
+                        Yeni Gider
+                      </button>
+                    </div>
+                    <div className="px-6 py-5 space-y-4">
+                      {serviceFormDraft.expenses.length === 0 ? (
+                        <div className="rounded-xl border border-dashed border-red-200 bg-red-50 py-10 text-center text-sm text-red-700">
+                          Henüz gider eklenmemiş. İlk kaydı ekleyin.
+                        </div>
+                      ) : (
+                        serviceFormDraft.expenses.map((item, index) => (
+                          <div key={item.id} className="rounded-xl border border-red-100 bg-white shadow-sm transition-shadow hover:shadow-md">
+                            <div className="grid gap-4 md:grid-cols-[minmax(0,1fr)_180px_auto] items-start p-5">
+                              <div className="space-y-2">
+                                <label className="text-sm font-medium text-gray-700">Gider Açıklaması</label>
+                                <input
+                                  type="text"
+                                  value={item.name || ''}
+                                  onChange={(e) => {
+                                    const value = e.target.value;
+                                    if (value.length <= 100) {
+                                      handleServiceDraftChange('expenses', item.id, 'name', value);
+                                    }
+                                  }}
+                                  className="w-full rounded-lg border border-gray-300 px-4 py-3 text-base focus:border-red-500 focus:outline-none focus:ring-2 focus:ring-red-500"
+                                  placeholder={`Gider ${index + 1}`}
+                                  maxLength={100}
+                                />
+                              </div>
+                              <div className="space-y-2">
+                                <label className="text-sm font-medium text-gray-700">Tutar (₺)</label>
+                                <input
+                                  type="number"
+                                  step="0.01"
+                                  min="0"
+                                  value={item.amount === 0 ? 0 : item.amount || ''}
+                                  onChange={(e) => {
+                                    const value = e.target.value;
+                                    if (value === '' || (!isNaN(value) && parseFloat(value) >= 0)) {
+                                      handleServiceDraftChange('expenses', item.id, 'amount', value);
+                                    }
+                                  }}
+                                  className="w-full rounded-lg border border-gray-300 px-4 py-3 text-right text-base font-semibold focus:border-red-500 focus:outline-none focus:ring-2 focus:ring-red-500"
+                                  placeholder="0.00"
+                                />
+                              </div>
+                              <button
+                                onClick={() => removeServiceDraftItem('expenses', item.id)}
+                                className="inline-flex items-center justify-center gap-2 rounded-lg border border-red-200 px-4 py-3 text-sm font-medium text-red-600 transition-colors hover:border-red-300 hover:bg-red-50 hover:text-red-700"
+                                title="Bu gideri sil"
+                              >
+                                <X className="w-4 h-4" />
+                                Sil
+                              </button>
+                            </div>
+                          </div>
+                        ))
+                      )}
+                    </div>
+                    <div className="flex items-center justify-between rounded-b-2xl border-t border-red-100 bg-red-50 px-6 py-4">
+                      <span className="text-sm font-medium text-gray-700">Toplam Gider</span>
+                      <span className="text-xl font-semibold text-red-700">
+                        {getTotalAmount(serviceFormDraft.expenses).toLocaleString('tr-TR', { minimumFractionDigits: 2 })} ₺
                       </span>
                     </div>
-                  </div>
+                  </section>
                 </div>
-              </div>
 
-              {/* Net Akış Özeti */}
-              <div className="mt-6 p-4 bg-gray-50 rounded-lg border-2 border-gray-300">
-                <div className="text-center">
-                  <div className={`text-3xl font-bold ${(getTotalAmount(serviceData.income) - getTotalAmount(serviceData.expenses)) >= 0 ? 'text-green-600' : 'text-red-600'}`}>
-                    {(getTotalAmount(serviceData.income) - getTotalAmount(serviceData.expenses)).toLocaleString('tr-TR', { minimumFractionDigits: 2 })} ₺
+                <aside className="w-full lg:w-80 space-y-5">
+                  <div className="rounded-2xl border border-blue-100 bg-white p-6 shadow-sm space-y-4">
+                    <div>
+                      <p className="text-xs font-semibold uppercase tracking-wide text-blue-600">Seçili Dönem</p>
+                      <p className="text-base font-medium text-gray-900 mt-1">{getDateRangeText()}</p>
+                    </div>
+                    <div className="space-y-3">
+                      <div className="flex items-center justify-between">
+                        <span className="text-sm text-gray-600">Toplam Gelir</span>
+                        <span className="text-lg font-semibold text-green-600">
+                          {getTotalAmount(serviceFormDraft.income).toLocaleString('tr-TR', { minimumFractionDigits: 2 })} ₺
+                        </span>
+                      </div>
+                      <div className="flex items-center justify-between">
+                        <span className="text-sm text-gray-600">Toplam Gider</span>
+                        <span className="text-lg font-semibold text-red-600">
+                          {getTotalAmount(serviceFormDraft.expenses).toLocaleString('tr-TR', { minimumFractionDigits: 2 })} ₺
+                        </span>
+                      </div>
+                      <div className="flex items-center justify-between">
+                        <span className="text-sm text-gray-600">Net Servis Akışı</span>
+                        <span className={`text-lg font-semibold ${getTotalAmount(serviceFormDraft.income) - getTotalAmount(serviceFormDraft.expenses) >= 0 ? 'text-green-600' : 'text-red-600'}`}>
+                          {(getTotalAmount(serviceFormDraft.income) - getTotalAmount(serviceFormDraft.expenses)).toLocaleString('tr-TR', { minimumFractionDigits: 2 })} ₺
+                        </span>
+                      </div>
+                    </div>
                   </div>
-                  <div className="text-sm text-gray-600">Servis Net Akışı</div>
-                </div>
-              </div>
 
-              <div className="flex justify-end space-x-3 pt-6">
-                <button
-                  onClick={() => setShowServiceDataModal(false)}
-                  className="px-4 py-2 text-gray-700 bg-gray-100 rounded-md hover:bg-gray-200"
-                >
-                  Kapat
-                </button>
-                <button
-                  onClick={async () => {
-                    try {
-                      await fetchAdminDashboardData();
-                      showSuccess('Servis verileri güncellendi');
-                      setShowServiceDataModal(false);
-                    } catch (error) {
-                      showError('Veriler güncellenirken hata oluştu');
-                    }
-                  }}
-                  className="px-4 py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700"
-                >
-                  Kaydet
-                </button>
+                  <div className="rounded-2xl border border-gray-200 bg-white p-5 shadow-sm">
+                    <h4 className="text-sm font-semibold text-gray-900">İpucu</h4>
+                    <p className="mt-2 text-sm text-gray-600">
+                      Tüm değişiklikler sadece <span className="font-medium text-gray-800">Kaydet</span> butonuna bastığınızda uygulanır. Boş açıklama ya da geçersiz tutar içeren kayıtlar kaydedilmez.
+                    </p>
+                  </div>
+                </aside>
+              </div>
+            </div>
+
+            <div className="px-8 py-5 border-t border-gray-200 bg-white">
+              <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+                <div className="flex flex-wrap gap-6 text-sm text-gray-600">
+                  <span>
+                    <span className="font-medium text-gray-900">Toplam Gelir:</span> {getTotalAmount(serviceFormDraft.income).toLocaleString('tr-TR', { minimumFractionDigits: 2 })} ₺
+                  </span>
+                  <span>
+                    <span className="font-medium text-gray-900">Toplam Gider:</span> {getTotalAmount(serviceFormDraft.expenses).toLocaleString('tr-TR', { minimumFractionDigits: 2 })} ₺
+                  </span>
+                  <span>
+                    <span className="font-medium text-gray-900">Net:</span> {(getTotalAmount(serviceFormDraft.income) - getTotalAmount(serviceFormDraft.expenses)).toLocaleString('tr-TR', { minimumFractionDigits: 2 })} ₺
+                  </span>
+                </div>
+                <div className="flex items-center gap-3">
+                  <button
+                    onClick={() => setShowServiceDataModal(false)}
+                    disabled={savingServiceForm}
+                    className="inline-flex items-center justify-center rounded-lg border border-gray-300 px-5 py-2.5 text-sm font-medium text-gray-700 transition-colors hover:bg-gray-100 disabled:cursor-not-allowed disabled:opacity-60"
+                  >
+                    Kapat
+                  </button>
+                  <button
+                    onClick={handleSaveServiceData}
+                    disabled={savingServiceForm}
+                    className="inline-flex items-center justify-center rounded-lg bg-blue-600 px-6 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-60"
+                  >
+                    {savingServiceForm ? 'Kaydediliyor...' : 'Kaydet'}
+                  </button>
+                </div>
               </div>
             </div>
           </div>
