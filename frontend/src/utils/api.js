@@ -2783,6 +2783,30 @@ export const dashboardAPI = {
         }
       }
 
+      const startTime = startDate.getTime();
+      const endTime = endDate.getTime();
+
+      const parseToDate = (value) => {
+        if (!value) return null;
+        if (value instanceof Date) return value;
+        if (typeof value === 'string') {
+          if (/^\d{4}-\d{2}-\d{2}$/.test(value)) {
+            return new Date(`${value}T00:00:00`);
+          }
+          const parsed = new Date(value);
+          return Number.isNaN(parsed.getTime()) ? null : parsed;
+        }
+        const parsed = new Date(value);
+        return Number.isNaN(parsed.getTime()) ? null : parsed;
+      };
+
+      const isWithinRange = (value) => {
+        const parsed = parseToDate(value);
+        if (!parsed) return false;
+        const time = parsed.getTime();
+        return time >= startTime && time <= endTime;
+      };
+
       // (Removed: daily_revenue aggregation not used in cards to avoid drift)
 
       // Get service transactions
@@ -2794,6 +2818,12 @@ export const dashboardAPI = {
         .order('date', { ascending: false });
 
       if (serviceError) throw serviceError;
+
+      const filteredServiceTransactions = (serviceData || []).filter(transaction =>
+        isWithinRange(transaction?.date)
+      );
+      const serviceIncomeTransactions = filteredServiceTransactions.filter(transaction => transaction.type === 'income');
+      const serviceExpenseTransactions = filteredServiceTransactions.filter(transaction => transaction.type === 'expense');
 
       // Get daily expenses
       const { data: expenses, error: expensesError } = await supabase
@@ -2807,8 +2837,15 @@ export const dashboardAPI = {
 
       // (Removed: products profit prefetch not needed for this card set)
 
+      const filteredExpenseRows = (expenses || []).filter(expense =>
+        isWithinRange(expense?.date)
+      );
+
       // Calculate expenses from daily_expenses (used as cash expenses)
-      const totalExpensesFromExpenses = expenses?.reduce((sum, expense) => sum + parseFloat(expense.amount || 0), 0) || 0;
+      const totalExpensesFromExpenses = filteredExpenseRows.reduce(
+        (sum, expense) => sum + parseFloat(expense.amount || 0),
+        0
+      );
 
       // Calculate product profits based on actual sales (stock + car sales)
       // Fetch stock sales and car sales for the period and merge
@@ -2853,7 +2890,13 @@ export const dashboardAPI = {
       if (carSalesRes?.error) {
         console.error('Error fetching car sales data:', carSalesRes.error);
       }
-      const salesData = [...stockSalesData, ...carSalesData];
+      const filteredStockSalesData = stockSalesData.filter(sale =>
+        isWithinRange(sale?.sale_date || sale?.created_at)
+      );
+      const filteredCarSalesData = carSalesData.filter(sale =>
+        isWithinRange(sale?.sale_date || sale?.created_at)
+      );
+      const salesData = [...filteredStockSalesData, ...filteredCarSalesData];
 
       // Calculate actual profits from sales
       const productProfits = salesData?.map(sale => {
@@ -2882,8 +2925,14 @@ export const dashboardAPI = {
 
       // Sales total for selected period
       // Split sales income: stock vs car
-      const stockSalesIncomeTotal = (stockSalesData || []).reduce((sum, sale) => sum + parseFloat(sale.total_price || 0), 0);
-      const carSalesIncomeTotal = (carSalesData || []).reduce((sum, sale) => sum + parseFloat(sale.total_price || 0), 0);
+      const stockSalesIncomeTotal = filteredStockSalesData.reduce(
+        (sum, sale) => sum + parseFloat(sale.total_price || 0),
+        0
+      );
+      const carSalesIncomeTotal = filteredCarSalesData.reduce(
+        (sum, sale) => sum + parseFloat(sale.total_price || 0),
+        0
+      );
 
       // Aggregate sales totals for cards: only within selected range
       const totalSalesAmount = (salesData || []).reduce((sum, sale) => sum + parseFloat(sale.total_price || 0), 0);
@@ -2919,8 +2968,13 @@ export const dashboardAPI = {
 
       // Fetch product operation details separately if needed
       let productOperationsMap = {};
-      if (paymentsData && paymentsData.length > 0) {
-        const detailIds = paymentsData
+      const paymentsRows = paymentsData || [];
+      const filteredPaymentsData = paymentsRows.filter(tx =>
+        isWithinRange(tx?.transaction_date) || isWithinRange(tx?.created_at)
+      );
+
+      if (filteredPaymentsData.length > 0) {
+        const detailIds = filteredPaymentsData
           .filter(tx => tx.detail_id)
           .map(tx => tx.detail_id);
         
@@ -2947,7 +3001,7 @@ export const dashboardAPI = {
         }
       }
 
-      const paymentTransactions = (paymentsData || []).map(tx => {
+      const paymentTransactions = filteredPaymentsData.map(tx => {
         const operationDetail = tx.detail_id ? productOperationsMap[tx.detail_id] : null;
         return {
           id: tx.id,
@@ -2957,21 +3011,28 @@ export const dashboardAPI = {
           brand: operationDetail?.product_operations?.brand || '',
           transactionType: tx.description,
           amount: parseFloat(tx.amount),
-          date: tx.transaction_date,
+          date: tx.transaction_date || tx.created_at,
           isPayment: (tx.type === 'payment') || parseFloat(tx.amount) > 0,
           notes: tx.notes
         };
+      }).sort((a, b) => {
+        const dateA = parseToDate(a.date);
+        const dateB = parseToDate(b.date);
+        if (!dateA && !dateB) return 0;
+        if (!dateA) return 1;
+        if (!dateB) return -1;
+        return dateB.getTime() - dateA.getTime();
       });
 
       // Build car sales transactions list (for separate car sales section)
-      const carSalesTransactions = (carSalesData || []).map(sale => ({
+      const carSalesTransactions = filteredCarSalesData.map(sale => ({
         id: sale.id,
         carPlate: sale.cars?.plate || '',
         productName: sale.products?.name || '',
         brand: sale.products?.brand || '',
         quantity: sale.quantity,
         amount: parseFloat(sale.total_price || 0),
-        date: sale.sale_date
+        date: sale.sale_date || sale.created_at
       }));
 
       // Totals aligned with transaction list
@@ -2980,8 +3041,14 @@ export const dashboardAPI = {
         .reduce((sum, t) => sum + (t.amount > 0 ? t.amount : 0), 0);
       const cashExpensesTotal = totalExpensesFromExpenses; // from daily_expenses
 
-      const totalServiceIncome2 = serviceData?.filter(t => t.type === 'income')?.reduce((s, t) => s + parseFloat(t.amount || 0), 0) || 0;
-      const totalServiceExpenses2 = serviceData?.filter(t => t.type === 'expense')?.reduce((s, t) => s + parseFloat(t.amount || 0), 0) || 0;
+      const totalServiceIncome2 = serviceIncomeTransactions.reduce(
+        (sum, transaction) => sum + parseFloat(transaction.amount || 0),
+        0
+      );
+      const totalServiceExpenses2 = serviceExpenseTransactions.reduce(
+        (sum, transaction) => sum + parseFloat(transaction.amount || 0),
+        0
+      );
 
       // Nakit Akışı Yönetimi: satış geliri = stok + araç satışları (birlikte)
       const combinedSalesIncomeTotal = stockSalesIncomeTotal + carSalesIncomeTotal;
@@ -3035,10 +3102,10 @@ export const dashboardAPI = {
             returns: [] // TODO: Get actual returns data
           },
           serviceData: {
-            income: (serviceData || []).filter(t => t.type === 'income'),
-            expenses: (serviceData || []).filter(t => t.type === 'expense')
+            income: serviceIncomeTransactions,
+            expenses: serviceExpenseTransactions
           },
-          expenseData: expenses || []
+          expenseData: filteredExpenseRows
         }
       };
     } catch (error) {
