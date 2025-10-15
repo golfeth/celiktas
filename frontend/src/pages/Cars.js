@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { 
   Car, 
   Plus, 
@@ -83,56 +83,87 @@ const Cars = () => {
 
   // Fetch stock for all cars
   const fetchCarStocks = useCallback(async () => {
+    if (!cars.length) {
+      setCarStocks({});
+      return;
+    }
+
     try {
-      const stocks = {};
-      for (const car of cars) {
-        const response = await carTransfersAPI.getByCarId(car.id);
-        const transfers = response.data.transfers || [];
+      const stockEntries = await Promise.all(
+        cars.map(async (car) => {
+          const [transfersResponse, salesResponse] = await Promise.all([
+            carTransfersAPI.getByCarId(car.id),
+            carSalesAPI.getByCarId(car.id)
+          ]);
 
-        // Fetch car sales to subtract
-        const salesResponse = await carSalesAPI.getByCarId(car.id);
-        const sales = salesResponse.data.sales || [];
-        
-        // Group transfers by product and sum quantities
-        const productStocks = {};
-        transfers.forEach(transfer => {
-          const key = `${transfer.productId}`;
-          if (productStocks[key]) {
+          const transfers = transfersResponse.data.transfers || [];
+          const sales = salesResponse.data.sales || [];
+
+          const productStocks = {};
+
+          transfers.forEach((transfer) => {
+            const key = `${transfer.productId}`;
+            if (!productStocks[key]) {
+              productStocks[key] = {
+                productId: transfer.productId,
+                productName: transfer.productName,
+                productBrand: transfer.productBrand,
+                quantity: 0
+              };
+            }
             productStocks[key].quantity += transfer.quantity;
-          } else {
-            productStocks[key] = {
-              productId: transfer.productId,
-              productName: transfer.productName,
-              productBrand: transfer.productBrand,
-              quantity: transfer.quantity
-            };
-          }
-        });
+          });
 
-        // Subtract car sales from the grouped quantities
-        sales.forEach(sale => {
-          const key = `${sale.productId}`;
-          if (!productStocks[key]) {
-            productStocks[key] = {
-              productId: sale.productId,
-              productName: sale.productName,
-              productBrand: sale.productBrand,
-              quantity: 0
-            };
-          }
-          productStocks[key].quantity -= sale.quantity;
-        });
-        
-        stocks[car.id] = Object.values(productStocks).filter(p => p.quantity > 0);
-      }
-      setCarStocks(stocks);
+          sales.forEach((sale) => {
+            const key = `${sale.productId}`;
+            if (!productStocks[key]) {
+              productStocks[key] = {
+                productId: sale.productId,
+                productName: sale.productName,
+                productBrand: sale.productBrand,
+                quantity: 0
+              };
+            }
+            productStocks[key].quantity -= sale.quantity;
+          });
+
+          const stockList = Object.values(productStocks).filter((p) => p.quantity > 0);
+          return [car.id, stockList];
+        })
+      );
+
+      const nextStocks = stockEntries.reduce((acc, [carId, stockList]) => {
+        acc[carId] = stockList;
+        return acc;
+      }, {});
+
+      setCarStocks(nextStocks);
     } catch (error) {
       console.error('Error fetching car stocks:', error);
+      showError('Araç stokları alınırken hata oluştu');
     }
-  }, [cars]);
+  }, [cars, showError]);
 
   // Cars are already filtered by API, so use them directly
   const filteredCars = cars;
+
+  const fleetSummary = useMemo(() => {
+    const productSet = new Set();
+    let totalQuantity = 0;
+
+    Object.values(carStocks).forEach((stockList) => {
+      stockList.forEach((stock) => {
+        productSet.add(stock.productId);
+        totalQuantity += stock.quantity || 0;
+      });
+    });
+
+    return {
+      totalCars: cars.length,
+      distinctProducts: productSet.size,
+      totalQuantity
+    };
+  }, [cars, carStocks]);
 
   // Handle adding car
   const handleAddCar = async () => {
@@ -272,11 +303,7 @@ const Cars = () => {
       // Refresh data
       fetchData();
       fetchProducts();
-      
-      // Refresh car stocks after a short delay
-      setTimeout(() => {
-        fetchCarStocks();
-      }, 500);
+      fetchCarStocks();
       
       showSuccess('Transfer başarıyla yapıldı');
     } catch (error) {
@@ -435,11 +462,7 @@ const Cars = () => {
       // Refresh data
       fetchData();
       fetchProducts();
-      
-      // Refresh car stocks after a short delay
-      setTimeout(() => {
-        fetchCarStocks();
-      }, 500);
+      fetchCarStocks();
       
       showSuccess('Stok başarıyla güncellendi');
     } catch (error) {
@@ -455,9 +478,7 @@ const Cars = () => {
 
   // Fetch car stocks when cars change
   useEffect(() => {
-    if (cars.length > 0) {
-      fetchCarStocks();
-    }
+    fetchCarStocks();
   }, [cars, fetchCarStocks]);
 
   // Search effect
@@ -470,150 +491,201 @@ const Cars = () => {
   }, [searchTerm, fetchData]);
 
   return (
-    <div className="h-full flex flex-col">
-      {/* Header */}
-      <div className="flex items-center justify-between mb-6">
-        <h1 className="text-2xl font-bold text-gray-900">Araçlar</h1>
-        <button
-          onClick={() => setShowAddModal(true)}
-          className="flex items-center space-x-2 bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700 transition-colors"
-        >
-          <Plus className="w-4 h-4" />
-          <span>Araç Ekle</span>
-        </button>
-      </div>
-
-      {/* Search */}
-      <div className="mb-6">
-        <div className="relative">
-          <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 w-4 h-4" />
-          <input
-            type="text"
-            placeholder="Plaka veya ürün adı ile ara..."
-            className="w-full pl-9 pr-3 py-2 text-sm border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-            value={searchTerm}
-            onChange={(e) => setSearchTerm(e.target.value)}
-          />
+    <div className="flex h-full flex-col bg-gray-50">
+      <div className="border-b bg-white px-6 py-4">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <h1 className="text-2xl font-semibold text-gray-900">Araç Stok Yönetimi</h1>
+            <p className="text-sm text-gray-500">Araçlara dağıtılan ürünleri yönetin, stok hareketlerini takip edin.</p>
+          </div>
+          <button
+            onClick={() => setShowAddModal(true)}
+            className="inline-flex items-center gap-2 rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white shadow-sm transition-colors hover:bg-indigo-700"
+          >
+            <Plus className="h-4 w-4" />
+            Araç Ekle
+          </button>
         </div>
       </div>
 
-      {/* Cars Grid */}
-      <div className="flex-1 overflow-y-auto">
-        {loading ? (
-          <div className="text-center py-8 text-gray-500">
-            <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600 mx-auto mb-4"></div>
-            <p>Veriler yükleniyor...</p>
+      <div className="border-b bg-white px-6 py-3">
+        <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
+          <div className="relative w-full md:max-w-sm">
+            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" />
+            <input
+              type="text"
+              value={searchTerm}
+              onChange={(e) => setSearchTerm(e.target.value)}
+              placeholder="Plaka veya araç bilgisi ara"
+              className="w-full rounded-lg border border-gray-200 bg-gray-50 py-2 pl-9 pr-3 text-sm text-gray-700 placeholder-gray-400 focus:border-indigo-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-200"
+            />
           </div>
-        ) : filteredCars.length > 0 ? (
-          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">
-            {filteredCars.map((car) => (
-              <div
-                key={car.id}
-                className="bg-white border border-gray-200 rounded-xl p-6 hover:shadow-xl transition-all duration-300 flex flex-col min-h-[400px]"
-              >
-                {/* Car Header */}
-                <div className="flex items-center justify-between mb-4">
-                  <div className="flex items-center space-x-3">
-                    <div className="w-10 h-10 bg-blue-100 rounded-lg flex items-center justify-center">
-                      <Car className="w-6 h-6 text-blue-600" />
-                    </div>
-                    <div>
-                      <h3 className="font-bold text-xl text-gray-900">{car.plate}</h3>
-                    </div>
-                  </div>
-                  <div className="flex items-center space-x-1">
-                    <button
-                      onClick={() => handleEditCar(car)}
-                      className="p-2 text-gray-400 hover:text-blue-600 hover:bg-blue-50 rounded-lg transition-colors"
-                      title="Düzenle"
-                    >
-                      <Edit className="w-4 h-4" />
-                    </button>
-                    <button
-                      onClick={() => handleDeleteCar(car.id)}
-                      className="p-2 text-gray-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors"
-                      title="Sil"
-                    >
-                      <Trash2 className="w-4 h-4" />
-                    </button>
-                  </div>
-                </div>
+          <div className="text-sm text-gray-500 md:text-right">
+            {filteredCars.length} araç listeleniyor
+          </div>
+        </div>
+      </div>
 
-                {/* Stock Status Section */}
-                <div className="flex-1 mb-4">
-                  <div className="bg-gray-50 rounded-lg p-3 h-full">
-                    <h4 className="font-semibold text-base text-gray-900 mb-3 flex items-center">
-                      <Package className="w-4 h-4 mr-2 text-purple-600" />
-                      Araç Stok Durumu
-                    </h4>
-                    {carStocks[car.id] && carStocks[car.id].length > 0 ? (
-                      <div className="space-y-2 max-h-32 overflow-y-auto">
-                        {carStocks[car.id].map((stock, index) => (
-                          <div
-                            key={index}
-                            className="flex items-center justify-between bg-white rounded-lg p-2 border border-gray-200 hover:bg-gray-50 transition-colors"
+      <div className="border-b bg-gray-50 px-6 py-4">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+          <div className="rounded-xl border border-gray-200 bg-white px-4 py-3 shadow-sm">
+            <div className="flex items-center justify-between">
+              <div>
+                <p className="text-xs font-medium uppercase tracking-wide text-gray-500">Toplam Araç</p>
+                <p className="mt-2 text-2xl font-semibold text-gray-900">{fleetSummary.totalCars}</p>
+              </div>
+              <div className="rounded-full bg-indigo-100 p-2 text-indigo-600">
+                <Car className="h-5 w-5" />
+              </div>
+            </div>
+          </div>
+          <div className="rounded-xl border border-gray-200 bg-white px-4 py-3 shadow-sm">
+            <div className="flex items-center justify-between">
+              <div>
+                <p className="text-xs font-medium uppercase tracking-wide text-gray-500">Ürün Çeşidi</p>
+                <p className="mt-2 text-2xl font-semibold text-gray-900">{fleetSummary.distinctProducts}</p>
+              </div>
+              <div className="rounded-full bg-emerald-100 p-2 text-emerald-600">
+                <Package className="h-5 w-5" />
+              </div>
+            </div>
+          </div>
+          <div className="rounded-xl border border-gray-200 bg-white px-4 py-3 shadow-sm">
+            <div className="flex items-center justify-between">
+              <div>
+                <p className="text-xs font-medium uppercase tracking-wide text-gray-500">Toplam Araç Stoğu</p>
+                <p className="mt-2 text-2xl font-semibold text-gray-900">{fleetSummary.totalQuantity}</p>
+              </div>
+              <div className="rounded-full bg-amber-100 p-2 text-amber-600">
+                <ArrowRight className="h-5 w-5" />
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div className="flex-1 overflow-hidden px-6 py-4">
+        {loading ? (
+          <div className="flex h-full flex-col items-center justify-center text-sm text-gray-500">
+            <div className="mb-3 h-10 w-10 animate-spin rounded-full border-2 border-indigo-200 border-t-indigo-600"></div>
+            Araç bilgileri yükleniyor...
+          </div>
+        ) : filteredCars.length === 0 ? (
+          <div className="flex h-full flex-col items-center justify-center text-center text-sm text-gray-500">
+            <Car className="mb-3 h-10 w-10 text-gray-300" />
+            Henüz araç eklenmemiş. Yeni araç eklemek için üstteki butonu kullanın.
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 gap-4 lg:grid-cols-2 xl:grid-cols-3">
+            {filteredCars.map((car) => {
+              const carStockList = carStocks[car.id] || [];
+              const totalQuantity = carStockList.reduce((sum, item) => sum + (item.quantity || 0), 0);
+
+              return (
+                <div
+                  key={car.id}
+                  className="flex h-full flex-col rounded-xl border border-gray-200 bg-white shadow-sm transition hover:border-indigo-200 hover:shadow-md"
+                >
+                  <div className="flex items-start justify-between gap-3 border-b border-gray-100 px-4 py-3">
+                    <div>
+                      <div className="flex items-center gap-2 text-gray-900">
+                        <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-indigo-50 text-indigo-600">
+                          <Car className="h-5 w-5" />
+                        </div>
+                        <div>
+                          <h3 className="text-lg font-semibold">{car.plate}</h3>
+                          <span className="inline-flex items-center gap-1 rounded-full bg-indigo-50 px-2 py-0.5 text-xs font-medium text-indigo-600">
+                            <Package className="h-3 w-3" /> {totalQuantity} adet stok
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-1">
+                      <button
+                        onClick={() => handleEditCar(car)}
+                        className="rounded-lg p-2 text-gray-400 transition-colors hover:bg-indigo-50 hover:text-indigo-600"
+                        title="Araç bilgilerini düzenle"
+                      >
+                        <Edit className="h-4 w-4" />
+                      </button>
+                      <button
+                        onClick={() => handleDeleteCar(car.id)}
+                        className="rounded-lg p-2 text-gray-400 transition-colors hover:bg-red-50 hover:text-red-600"
+                        title="Aracı sil"
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className="flex-1 overflow-hidden px-4 py-3">
+                    <h4 className="mb-2 text-sm font-medium text-gray-700">Araçtaki Ürünler</h4>
+                    {carStockList.length === 0 ? (
+                      <div className="flex h-full flex-col items-center justify-center rounded-lg border border-dashed border-gray-200 bg-gray-50 py-6 text-xs text-gray-500">
+                        Bu araç için stok transferi yapılmamış.
+                      </div>
+                    ) : (
+                      <ul className="space-y-2 overflow-y-auto pr-1 text-sm max-h-40">
+                        {carStockList.map((stock) => (
+                          <li
+                            key={`${car.id}-${stock.productId}`}
+                            className="flex items-center justify-between rounded-lg border border-gray-100 bg-white px-3 py-2 text-gray-700 shadow-sm"
                           >
-                            <div className="flex-1 min-w-0">
-                              <p className="font-medium text-gray-900 text-sm truncate">{stock.productBrand} {stock.productName}</p>
+                            <div className="mr-2 min-w-0 flex-1">
+                              <p className="truncate font-medium text-gray-900">
+                                {stock.productBrand} {stock.productName}
+                              </p>
                             </div>
-                            <div className="flex items-center space-x-1">
-                              <span className="bg-green-100 text-green-800 text-xs font-medium px-2 py-1 rounded-full">
+                            <div className="flex items-center gap-2">
+                              <span className="inline-flex min-w-[36px] justify-center rounded-full bg-emerald-50 px-2 py-0.5 text-xs font-semibold text-emerald-600">
                                 {stock.quantity}
                               </span>
                               <button
                                 onClick={() => handleEditStockModal(car, stock)}
-                                className="p-1 text-gray-400 hover:text-blue-600 hover:bg-blue-50 rounded transition-colors"
-                                title="Stok Düzenle"
+                                className="rounded-md p-1 text-gray-400 transition-colors hover:bg-indigo-50 hover:text-indigo-600"
+                                title="Stok miktarını düzenle"
                               >
-                                <Edit className="w-3 h-3" />
+                                <Edit className="h-3.5 w-3.5" />
                               </button>
                             </div>
-                          </div>
+                          </li>
                         ))}
-                      </div>
-                    ) : (
-                      <div className="text-center py-4 text-gray-500">
-                        <Package className="w-8 h-8 mx-auto mb-2 text-gray-300" />
-                        <p className="text-xs">Henüz stok transferi yapılmamış</p>
-                      </div>
+                      </ul>
                     )}
                   </div>
-                </div>
 
-                {/* Action Buttons */}
-                <div className="space-y-2">
-                  <button
-                    onClick={() => handleTransferModal(car)}
-                    className="w-full flex items-center justify-center space-x-2 bg-green-600 text-white px-4 py-2 rounded-lg hover:bg-green-700 transition-colors font-medium text-sm"
-                  >
-                    <ArrowRight className="w-4 h-4" />
-                    <span>Stok Transfer Et</span>
-                  </button>
-                  
-                  <button
-                    onClick={() => { setSelectedCar(car); setShowSalesModal(true); setSaleProductId(''); setSaleQuantity(''); }}
-                    className="w-full flex items-center justify-center space-x-2 bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700 transition-colors font-medium text-sm"
-                  >
-                    <Package className="w-4 h-4" />
-                    <span>Araçtan Satış Yap</span>
-                  </button>
-
-                  <button
-                    onClick={() => handleShowTransfers(car)}
-                    className="w-full flex items-center justify-center space-x-2 bg-purple-600 text-white px-4 py-2 rounded-lg hover:bg-purple-700 transition-colors font-medium text-sm"
-                  >
-                    <Package className="w-4 h-4" />
-                    <span>Transferleri Görüntüle</span>
-                  </button>
+                  <div className="border-t border-gray-100 px-4 py-3">
+                    <div className="grid gap-2 sm:grid-cols-2">
+                      <button
+                        onClick={() => handleTransferModal(car)}
+                        className="inline-flex items-center justify-center gap-2 rounded-lg bg-green-600 px-3 py-2 text-sm font-medium text-white transition-colors hover:bg-green-700"
+                      >
+                        <ArrowRight className="h-4 w-4" />
+                        Stok Transferi
+                      </button>
+                      <button
+                        onClick={() => {
+                          setSelectedCar(car);
+                          setShowSalesModal(true);
+                          setSaleProductId('');
+                          setSaleQuantity('');
+                        }}
+                        className="inline-flex items-center justify-center gap-2 rounded-lg bg-blue-600 px-3 py-2 text-sm font-medium text-white transition-colors hover:bg-blue-700"
+                      >
+                        <Package className="h-4 w-4" />
+                        Araçtan Satış
+                      </button>
+                      <button
+                        onClick={() => handleShowTransfers(car)}
+                        className="inline-flex items-center justify-center gap-2 rounded-lg border border-purple-200 bg-purple-50 px-3 py-2 text-sm font-medium text-purple-700 transition-colors hover:border-purple-300 hover:bg-purple-100 sm:col-span-2"
+                      >
+                        Transfer Geçmişi
+                      </button>
+                    </div>
+                  </div>
                 </div>
-              </div>
-            ))}
-          </div>
-        ) : (
-          <div className="text-center py-8 text-gray-500">
-            <Car className="w-12 h-12 mx-auto mb-4 text-gray-300" />
-            <p>Henüz araç eklenmemiş</p>
-            <p className="text-sm mt-1">Yeni araç eklemek için yukarıdaki butonu kullanın</p>
+              );
+            })}
           </div>
         )}
       </div>

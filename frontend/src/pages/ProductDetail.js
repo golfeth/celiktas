@@ -9,9 +9,11 @@ import {
   TrendingUp,
   Calendar,
   Edit,
-  Trash2
+  Trash2,
+  ArrowLeftRight,
+  X
 } from 'lucide-react';
-import { productsAPI, salesAPI } from '../utils/api';
+import { productsAPI, salesAPI, carTransfersAPI } from '../utils/api';
 import { useAuth } from '../contexts/AuthContext';
 import { useNotification } from '../contexts/NotificationContext';
 import { useNavigate, useParams } from 'react-router-dom';
@@ -53,6 +55,14 @@ const ProductDetail = () => {
     unitPrice: '',
     totalPrice: ''
   });
+
+  const [showReturnModal, setShowReturnModal] = useState(false);
+  const [carReturnOptions, setCarReturnOptions] = useState([]);
+  const [selectedReturnCarId, setSelectedReturnCarId] = useState('');
+  const [returnQuantity, setReturnQuantity] = useState('');
+  const [returnLoading, setReturnLoading] = useState(false);
+  const [carStockSummary, setCarStockSummary] = useState(0);
+  const [carStockLoading, setCarStockLoading] = useState(false);
 
   // Reset sales form
   const resetSalesForm = useCallback(() => {
@@ -122,6 +132,28 @@ const ProductDetail = () => {
       setSalesLoading(false);
     }
   }, [startDate, endDate, productId, showError]);
+
+  const refreshCarStocks = useCallback(async () => {
+    if (!productId) return [];
+
+    try {
+      setCarStockLoading(true);
+      const response = await carTransfersAPI.getProductStocks(productId);
+      const stocks = response.data?.stocks || [];
+      const total = response.data?.total ?? stocks.reduce((sum, entry) => sum + (entry.quantity || 0), 0);
+      setCarReturnOptions(stocks);
+      setCarStockSummary(total);
+      return stocks;
+    } catch (error) {
+      console.error('Araç stok bilgisi alınırken hata oluştu:', error);
+      setCarReturnOptions([]);
+      setCarStockSummary(0);
+      showError('Araç stok bilgileri alınamadı');
+      return [];
+    } finally {
+      setCarStockLoading(false);
+    }
+  }, [productId, showError]);
 
   // Handle filter change without page refresh
   const handleFilterChange = (newFilter) => {
@@ -341,6 +373,69 @@ const ProductDetail = () => {
     }
   };
 
+  const handleOpenReturnModal = useCallback(async () => {
+    setShowReturnModal(true);
+    const stocks = await refreshCarStocks();
+    if (stocks.length > 0) {
+      setSelectedReturnCarId(stocks[0].carId);
+      setReturnQuantity('');
+    } else {
+      setSelectedReturnCarId('');
+      setReturnQuantity('');
+    }
+  }, [refreshCarStocks]);
+
+  const handleReturnModalClose = useCallback(() => {
+    setShowReturnModal(false);
+    setReturnQuantity('');
+    setSelectedReturnCarId('');
+  }, []);
+
+  const handleReturnSubmit = async (e) => {
+    if (e) {
+      e.preventDefault();
+    }
+
+    if (!selectedReturnCarId) {
+      showError('Lütfen araç seçin');
+      return;
+    }
+
+    const selectedCar = carReturnOptions.find(option => option.carId === selectedReturnCarId);
+    const available = selectedCar ? selectedCar.quantity : 0;
+    const amount = parseInt(returnQuantity, 10);
+
+    if (!Number.isFinite(amount) || amount <= 0) {
+      showError('Transfer miktarı 0\'dan büyük olmalıdır');
+      return;
+    }
+
+    if (amount > available) {
+      showError(`Araçta yeterli stok yok. Maksimum ${available} transfer edebilirsiniz.`);
+      return;
+    }
+
+    try {
+      setReturnLoading(true);
+      await carTransfersAPI.returnToStock({
+        carId: selectedReturnCarId,
+        productId,
+        quantity: amount,
+        createdBy: user?.id
+      });
+
+      showSuccess('Araç stokları başarıyla geri transfer edildi');
+      handleReturnModalClose();
+      await fetchProduct();
+      await refreshCarStocks();
+    } catch (error) {
+      console.error('Return stock error:', error);
+      showError(error.message || 'Geri transfer sırasında hata oluştu');
+    } finally {
+      setReturnLoading(false);
+    }
+  };
+
   useEffect(() => {
     if (productId) {
       fetchProduct();
@@ -353,6 +448,12 @@ const ProductDetail = () => {
       fetchSalesHistory();
     }
   }, [productId, startDate, endDate, fetchSalesHistory]);
+
+  useEffect(() => {
+    if (productId) {
+      refreshCarStocks();
+    }
+  }, [productId, refreshCarStocks]);
 
 
   if (loading) {
@@ -403,13 +504,27 @@ const ProductDetail = () => {
               <p className="text-sm text-gray-500">{product.product_code || 'Ürün Kodu Yok'}</p>
             </div>
           </div>
-          <button
-            onClick={() => setShowSalesModal(true)}
-            className="inline-flex items-center px-4 py-2 border border-transparent text-sm font-medium rounded-lg shadow-sm text-white bg-green-600 hover:bg-green-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-green-500 transition-colors"
-          >
-            <ShoppingCart className="w-4 h-4 mr-2" />
-            Satış Yap
-          </button>
+          <div className="flex items-center gap-2">
+            <button
+              onClick={handleOpenReturnModal}
+              disabled={carStockSummary <= 0 || carStockLoading}
+              className={`inline-flex items-center px-4 py-2 border border-transparent text-sm font-medium rounded-lg shadow-sm text-white transition-colors ${
+                carStockSummary <= 0 || carStockLoading
+                  ? 'bg-gray-400 cursor-not-allowed'
+                  : 'bg-indigo-600 hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500'
+              }`}
+            >
+              <ArrowLeftRight className="w-4 h-4 mr-2" />
+              {carStockLoading ? 'Yükleniyor...' : 'Geri Transfer'}
+            </button>
+            <button
+              onClick={() => setShowSalesModal(true)}
+              className="inline-flex items-center px-4 py-2 border border-transparent text-sm font-medium rounded-lg shadow-sm text-white bg-green-600 hover:bg-green-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-green-500 transition-colors"
+            >
+              <ShoppingCart className="w-4 h-4 mr-2" />
+              Satış Yap
+            </button>
+          </div>
         </div>
       </div>
 
@@ -615,6 +730,108 @@ const ProductDetail = () => {
           </div>
         </div>
       </div>
+
+      {showReturnModal && (
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
+          <div className="bg-white rounded-lg shadow-xl w-full max-w-xl max-h-[90vh] overflow-hidden">
+            <div className="px-6 py-4 border-b border-gray-200 flex items-center justify-between">
+              <h2 className="text-lg font-semibold text-gray-900 flex items-center">
+                <ArrowLeftRight className="w-5 h-5 mr-2 text-indigo-600" />
+                Geri Transfer
+              </h2>
+              <button
+                onClick={handleReturnModalClose}
+                className="text-gray-400 hover:text-gray-600 transition-colors"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+            <div className="p-6 overflow-y-auto max-h-[calc(90vh-120px)]">
+              {carStockLoading ? (
+                <div className="py-12 text-center text-gray-500">
+                  <div className="mx-auto mb-3 h-10 w-10 animate-spin rounded-full border-b-2 border-indigo-600"></div>
+                  Araç stokları yükleniyor...
+                </div>
+              ) : carReturnOptions.length === 0 ? (
+                <div className="py-10 text-center">
+                  <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-gray-100 text-gray-400">
+                    <Package className="w-6 h-6" />
+                  </div>
+                  <p className="text-sm text-gray-600">
+                    Geri transfer yapılabilecek araç stoku bulunmuyor.
+                  </p>
+                </div>
+              ) : (
+                <form onSubmit={handleReturnSubmit} className="space-y-6">
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-2">
+                      Araç Seçin
+                    </label>
+                    <select
+                      value={selectedReturnCarId}
+                      onChange={(e) => {
+                        setSelectedReturnCarId(e.target.value);
+                        setReturnQuantity('');
+                      }}
+                      className="w-full px-3 py-2 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                    >
+                      <option value="">Araç seçin...</option>
+                      {carReturnOptions.map(option => (
+                        <option key={option.carId} value={option.carId}>
+                          {option.plate} — Araç stok: {option.quantity}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-2">
+                      Transfer Miktarı
+                    </label>
+                    <input
+                      type="number"
+                      min="1"
+                      value={returnQuantity}
+                      onChange={(e) => setReturnQuantity(e.target.value)}
+                      disabled={!selectedReturnCarId}
+                      className="w-full px-3 py-2 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500 disabled:bg-gray-100"
+                      placeholder="Miktar girin"
+                    />
+                    {selectedReturnCarId && (
+                      <p className="mt-2 text-sm text-gray-500">
+                        Maksimum transfer miktarı: {carReturnOptions.find(option => option.carId === selectedReturnCarId)?.quantity || 0}
+                      </p>
+                    )}
+                  </div>
+
+                  <div className="flex items-center justify-between rounded-lg border border-gray-200 bg-gray-50 px-4 py-3 text-sm text-gray-600">
+                    <span>Toplam araç stoku:</span>
+                    <span className="font-semibold text-gray-900">{carStockSummary}</span>
+                  </div>
+
+                  <div className="flex justify-end gap-3 pt-4 border-t border-gray-200">
+                    <button
+                      type="button"
+                      onClick={handleReturnModalClose}
+                      className="px-4 py-2 text-gray-700 bg-gray-100 rounded-lg hover:bg-gray-200 transition-colors"
+                      disabled={returnLoading}
+                    >
+                      İptal
+                    </button>
+                    <button
+                      type="submit"
+                      disabled={returnLoading}
+                      className="px-5 py-2 bg-indigo-600 text-white rounded-lg hover:bg-indigo-700 transition-colors disabled:opacity-60 disabled:cursor-not-allowed"
+                    >
+                      {returnLoading ? 'Kaydediliyor...' : 'Geri Transferi Kaydet'}
+                    </button>
+                  </div>
+                </form>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Sales Modal */}
       {showSalesModal && (

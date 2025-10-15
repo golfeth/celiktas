@@ -2732,6 +2732,159 @@ export const carTransfersAPI = {
       console.error('Delete car transfer error:', error);
       throw error;
     }
+  },
+
+  // Get aggregated stock of a product across cars
+  getProductStocks: async (productId) => {
+    try {
+      if (!productId) {
+        throw new Error('Product ID is required');
+      }
+
+      const { data: transferRows, error: transferError } = await supabase
+        .from('car_transfers')
+        .select(`
+          id,
+          car_id,
+          quantity,
+          cars!inner(
+            id,
+            plate
+          )
+        `)
+        .eq('product_id', productId);
+
+      if (transferError) throw transferError;
+
+      const { data: salesRows, error: salesError } = await supabase
+        .from('car_sales')
+        .select('car_id, quantity')
+        .eq('product_id', productId);
+
+      if (salesError) throw salesError;
+
+      const carMap = new Map();
+
+      (transferRows || []).forEach(row => {
+        const carId = row.car_id;
+        if (!carMap.has(carId)) {
+          carMap.set(carId, {
+            carId,
+            plate: row.cars?.plate || 'Bilinmeyen',
+            quantity: 0
+          });
+        }
+        const entry = carMap.get(carId);
+        entry.quantity += parseFloat(row.quantity) || 0;
+      });
+
+      (salesRows || []).forEach(row => {
+        const carId = row.car_id;
+        if (!carMap.has(carId)) {
+          carMap.set(carId, {
+            carId,
+            plate: 'Bilinmeyen',
+            quantity: 0
+          });
+        }
+        const entry = carMap.get(carId);
+        entry.quantity -= parseFloat(row.quantity) || 0;
+      });
+
+      const stocks = Array.from(carMap.values())
+        .filter(entry => (entry.quantity || 0) > 0)
+        .map(entry => ({
+          ...entry,
+          carId: String(entry.carId),
+          quantity: Math.max(0, entry.quantity)
+        }));
+
+      const total = stocks.reduce((sum, entry) => sum + entry.quantity, 0);
+
+      return { data: { stocks, total } };
+    } catch (error) {
+      console.error('Get product stocks in cars error:', error);
+      throw error;
+    }
+  },
+
+  // Transfer product quantity from a car back to main stock
+  returnToStock: async ({ carId, productId, quantity, notes = '', createdBy = null }) => {
+    try {
+      const amount = parseInt(quantity, 10);
+
+      if (!carId || !productId) {
+        throw new Error('Araç ve ürün bilgileri gerekli');
+      }
+
+      if (!Number.isFinite(amount) || amount <= 0) {
+        throw new Error('Geçerli bir miktar girin');
+      }
+
+      const { data: transfers, error: transfersError } = await supabase
+        .from('car_transfers')
+        .select('quantity')
+        .eq('car_id', carId)
+        .eq('product_id', productId);
+
+      if (transfersError) throw transfersError;
+
+      const { data: sales, error: salesError } = await supabase
+        .from('car_sales')
+        .select('quantity')
+        .eq('car_id', carId)
+        .eq('product_id', productId);
+
+      if (salesError) throw salesError;
+
+      const totalTransfers = (transfers || []).reduce((sum, row) => sum + (parseFloat(row.quantity) || 0), 0);
+      const totalSales = (sales || []).reduce((sum, row) => sum + (parseFloat(row.quantity) || 0), 0);
+      const available = totalTransfers - totalSales;
+
+      if (amount > available) {
+        throw new Error(`Araçta yeterli stok yok. Mevcut transfer edilebilir miktar: ${available}`);
+      }
+
+      const { data, error } = await supabase
+        .from('car_transfers')
+        .insert([{
+          car_id: carId,
+          product_id: productId,
+          quantity: -Math.abs(amount),
+          notes: notes || 'Araçtan geri transfer',
+          transfer_date: new Date().toISOString(),
+          created_by: createdBy
+        }])
+        .select(`
+          *,
+          cars(id, plate),
+          products(id, name, brand, product_code)
+        `)
+        .single();
+
+      if (error) throw error;
+
+      try {
+        await productsAPI.updateStock(productId, amount, {
+          movementType: 'transfer_in',
+          referenceType: 'car_transfer_return',
+          referenceId: data.id,
+          notes: `Araçtan geri transfer - ${data.cars?.plate || ''}`,
+          createdBy
+        });
+      } catch (stockError) {
+        await supabase
+          .from('car_transfers')
+          .delete()
+          .eq('id', data.id);
+        throw stockError;
+      }
+
+      return { data };
+    } catch (error) {
+      console.error('Return to stock from car error:', error);
+      throw error;
+    }
   }
 };
 
@@ -3632,7 +3785,10 @@ export const employeeBonusesAPI = {
       let query = supabase
         .from('employee_bonuses')
         .select(`
-          *,
+          id,
+          employee_id,
+          amount,
+          bonus_date,
           employees:employee_id (
             id,
             first_name,
@@ -3648,10 +3804,6 @@ export const employeeBonusesAPI = {
         query = query.gte('bonus_date', params.startDate).lte('bonus_date', params.endDate);
       } else if (params.date) {
         query = query.eq('bonus_date', params.date);
-      }
-
-      if (params.bonusType) {
-        query = query.eq('bonus_type', params.bonusType);
       }
 
       query = query.order('bonus_date', { ascending: false });
@@ -3673,7 +3825,10 @@ export const employeeBonusesAPI = {
       const { data, error } = await supabase
         .from('employee_bonuses')
         .select(`
-          *,
+          id,
+          employee_id,
+          amount,
+          bonus_date,
           employees:employee_id (
             id,
             first_name,
@@ -3707,7 +3862,10 @@ export const employeeBonusesAPI = {
         .from('employee_bonuses')
         .insert([dataWithUser])
         .select(`
-          *,
+          id,
+          employee_id,
+          amount,
+          bonus_date,
           employees:employee_id (
             id,
             first_name,
@@ -3732,7 +3890,10 @@ export const employeeBonusesAPI = {
         .update(bonusData)
         .eq('id', id)
         .select(`
-          *,
+          id,
+          employee_id,
+          amount,
+          bonus_date,
           employees:employee_id (
             id,
             first_name,
@@ -3770,7 +3931,7 @@ export const employeeBonusesAPI = {
     try {
       const { data, error } = await supabase
         .from('employee_bonuses')
-        .select('amount, employee_id, bonus_type')
+        .select('amount, employee_id')
         .gte('bonus_date', startDate)
         .lte('bonus_date', endDate);
 
