@@ -27,6 +27,7 @@ import { customersAPI, productsAPI, dashboardAPI, salesAPI } from '../utils/api'
 import { supabase } from '../config/supabase';
 import { useAuth } from '../contexts/AuthContext';
 import { useNotification } from '../contexts/NotificationContext';
+import PageToolbar from '../components/PageToolbar';
 
 const Dashboard = () => {
   const { userRole } = useAuth();
@@ -1224,20 +1225,9 @@ const Dashboard = () => {
 
   return (
     <div className="space-y-6">
-      {/* Başlık ve Tarih Kontrolü */}
-      <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-6">
-        <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
-          {/* Sol taraf - Başlık */}
-          <div>
-            <h1 className="text-2xl font-bold text-gray-900">Dashboard</h1>
-            <p className="text-sm text-gray-600 mt-1">
-              {userRole === 'admin' ? 'Sistem Yönetimi' : userRole === 'reception' ? 'Müşteri Temsilcisi' : 'Depo Sorumlusu'}
-            </p>
-          </div>
-          
-          {/* Sağ taraf - Tarih Kontrolleri */}
-          <div className="flex flex-col sm:flex-row items-center gap-4">
-            {/* Tarih Filtreleri */}
+      <PageToolbar
+        right={
+          <div className="flex flex-col gap-2 xl:flex-row xl:items-center xl:gap-4">
             <div className="flex bg-gray-100 rounded-lg p-1">
               {[
                 { key: 'today', label: 'Bugün' },
@@ -1258,18 +1248,17 @@ const Dashboard = () => {
                 </button>
               ))}
             </div>
-            
-            {/* Tarih Navigasyon Kontrolleri */}
+
             {dateFilter !== 'custom' && (
               <div className="flex items-center bg-white border border-gray-300 rounded-lg">
                 <button
                   onClick={() => handleDateChange(-1)}
                   className="p-2 text-gray-600 hover:text-gray-900 hover:bg-gray-50 rounded-l-lg transition-colors"
-                  title="Önceki tarih (Sol ok tuşu)"
+                  title="Önceki tarih"
                 >
                   <ChevronLeft className="w-5 h-5" />
                 </button>
-                
+
                 <div className="px-4 py-2 text-center border-l border-r border-gray-300 min-w-[200px]">
                   <div className="text-sm font-semibold text-gray-900">
                     {getDateRangeText()}
@@ -1278,22 +1267,21 @@ const Dashboard = () => {
                     Ok tuşları ile değiştirin
                   </div>
                 </div>
-                
+
                 <button
                   onClick={() => handleDateChange(1)}
                   className="p-2 text-gray-600 hover:text-gray-900 hover:bg-gray-50 rounded-r-lg transition-colors"
-                  title="Sonraki tarih (Sağ ok tuşu)"
+                  title="Sonraki tarih"
                 >
                   <ChevronRight className="w-5 h-5" />
                 </button>
               </div>
             )}
-            
-            {/* Özel Tarih Seçicileri */}
+
             {dateFilter === 'custom' && (
-              <div className="flex items-center space-x-2">
-                <div className="flex items-center space-x-1">
-                  <label className="text-xs font-medium text-gray-700">Başlangıç:</label>
+              <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-3">
+                <div className="flex items-center gap-2">
+                  <span className="text-xs font-medium text-gray-700">Başlangıç</span>
                   <DatePicker
                     selected={startDate}
                     onChange={handleStartDateChange}
@@ -1306,8 +1294,8 @@ const Dashboard = () => {
                     dropdownMode="select"
                   />
                 </div>
-                <div className="flex items-center space-x-1">
-                  <label className="text-xs font-medium text-gray-700">Bitiş:</label>
+                <div className="flex items-center gap-2">
+                  <span className="text-xs font-medium text-gray-700">Bitiş</span>
                   <DatePicker
                     selected={endDate}
                     onChange={handleEndDateChange}
@@ -1322,20 +1310,21 @@ const Dashboard = () => {
                 </div>
               </div>
             )}
-            
-            {/* Refresh Button - Sadece admin için */}
+
             {userRole === 'admin' && (
               <button
                 onClick={handleRefresh}
-                className="flex items-center px-3 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-md hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                className="flex items-center justify-center gap-2 rounded-lg border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-blue-500"
               >
-                <RefreshCw className="w-4 h-4 mr-2" />
+                <RefreshCw className="w-4 h-4" />
                 Yenile
               </button>
             )}
           </div>
-        </div>
-      </div>
+        }
+      >
+        <div></div>
+      </PageToolbar>
 
       {/* Rol bazlı dashboard içeriği */}
       {getDashboardContent()}

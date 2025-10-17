@@ -1,20 +1,21 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { 
+import {
   Plus,
-  Search, 
-  Edit, 
+  Search,
+  Edit,
   Trash2,
   X,
   ChevronUp,
   ChevronDown,
   RotateCcw,
-  UsersIcon,
+  Users as UsersIcon,
   RefreshCw
 } from 'lucide-react';
 import { customersAPI } from '../utils/api';
 import { useAuth } from '../contexts/AuthContext';
 import { useNotification } from '../contexts/NotificationContext';
+import PageToolbar from '../components/PageToolbar';
 
 const Customers = () => {
   const { 
@@ -583,37 +584,23 @@ const Customers = () => {
     <div className="h-screen bg-gray-50 flex flex-col overflow-hidden">
       {/* Main Content Area */}
       <div className="flex-1 flex flex-col min-h-0">
-        {/* Search and Filters with Action Buttons */}
-        <div className="px-4 sm:px-6 py-3 bg-white border-b border-gray-200">
-          <div className="flex flex-col sm:flex-row gap-3 items-start sm:items-center">
-            {/* Search Input */}
-            <div className="flex-1 relative">
-              <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 w-4 h-4" />
-              <input
-                type="text"
-                placeholder="Müşteri adı, telefon veya TC ara..."
-                className="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent bg-gray-50 text-sm"
-                value={searchInput}
-                onChange={(e) => setSearchInput(e.target.value)}
-              />
-            </div>
-
-            {/* Action Buttons Row */}
-            <div className="flex items-center gap-3 w-full sm:w-auto">
+        <PageToolbar
+          right={
+            <div className="flex flex-wrap items-center gap-3">
               <button
                 onClick={() => { fetchCustomers(); }}
-                className="inline-flex items-center px-3 py-2 border border-gray-300 rounded-md shadow-sm text-sm font-medium text-gray-700 bg-white hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 transition-colors"
+                className="inline-flex items-center gap-2 rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm font-medium text-gray-700 shadow-sm transition-colors hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-blue-500"
                 title="Müşteri Listesini Yenile"
               >
-                <RefreshCw className="w-4 h-4 mr-2" />
+                <RefreshCw className="w-4 h-4" />
                 Yenile
               </button>
               <button
                 onClick={() => setShowDeletedCustomers(!showDeletedCustomers)}
-                className={`inline-flex items-center px-3 py-2 border rounded-md shadow-sm text-sm font-medium transition-colors focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 ${
+                className={`inline-flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium transition-colors focus:outline-none focus:ring-2 focus:ring-offset-2 ${
                   showDeletedCustomers
-                    ? 'border-red-300 text-red-700 bg-red-50 hover:bg-red-100 focus:ring-red-500'
-                    : 'border-gray-300 text-gray-700 bg-white hover:bg-gray-50 focus:ring-blue-500'
+                    ? 'border border-red-300 bg-red-50 text-red-700 hover:bg-red-100 focus:ring-red-500'
+                    : 'border border-gray-300 bg-white text-gray-700 hover:bg-gray-50 focus:ring-blue-500'
                 }`}
               >
                 {showDeletedCustomers ? 'Aktif Müşteriler' : 'Silinen Müşteriler'}
@@ -638,15 +625,26 @@ const Customers = () => {
                       notes: ''
                     });
                   }}
-                  className="inline-flex items-center px-4 py-2 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-blue-600 hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 transition-colors"
+                  className="inline-flex items-center gap-2 rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white shadow-sm transition-colors hover:bg-blue-700"
                 >
-                  <Plus className="w-4 h-4 mr-2" />
+                  <Plus className="w-4 h-4" />
                   Yeni Müşteri
                 </button>
               )}
             </div>
+          }
+        >
+          <div className="relative w-full sm:w-80">
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 w-4 h-4" />
+            <input
+              type="text"
+              placeholder="Müşteri adı, telefon veya TC ara..."
+              className="w-full rounded-lg border border-gray-300 bg-gray-50 py-2 pl-9 pr-4 text-sm focus:border-blue-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-200"
+              value={searchInput}
+              onChange={(e) => setSearchInput(e.target.value)}
+            />
           </div>
-        </div>
+        </PageToolbar>
         {/* Customers Table */}
         <div className="flex-1 bg-white laptop-optimized-table">
           {loading ? (

@@ -16,6 +16,7 @@ import {
 import { employeesAPI, employeeBonusesAPI } from '../utils/api';
 import { useAuth } from '../contexts/AuthContext';
 import { useNotification } from '../contexts/NotificationContext';
+import PageToolbar from '../components/PageToolbar';
 
 const Bonuses = () => {
   const { userRole } = useAuth();
@@ -292,84 +293,82 @@ const Bonuses = () => {
 
   return (
     <div className="h-full flex flex-col bg-gray-50">
-      <div className="border-b bg-white px-6 py-4">
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <div className="flex gap-2">
-            <button
-              onClick={() => {
-                resetEmployeeForm();
-                setShowEmployeeModal(true);
-              }}
-              className="inline-flex items-center gap-2 rounded-lg bg-green-600 px-4 py-2 text-sm font-medium text-white shadow-sm transition-colors hover:bg-green-700"
-            >
-              <Plus className="h-4 w-4" />
-              Çalışan Ekle
-            </button>
-            <button
-              onClick={() => {
-                resetBonusForm();
-                setShowBonusModal(true);
-              }}
-              className="inline-flex items-center gap-2 rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white shadow-sm transition-colors hover:bg-indigo-700"
-            >
-              <Plus className="h-4 w-4" />
-              Prim Ekle
-            </button>
-          </div>
+      <PageToolbar
+        right={
+          <>
+            <div className="flex flex-wrap items-center gap-3">
+              <div className="flex items-center gap-2 rounded-lg border border-gray-200 bg-gray-50 px-3 py-2">
+                <CalendarIcon className="h-5 w-5 text-indigo-600" />
+                <span className="text-sm font-medium text-gray-700">Günlük primler</span>
+              </div>
+              <div className="flex items-center gap-1 rounded-lg border border-gray-200 bg-white px-1 py-1">
+                <button
+                  type="button"
+                  onClick={() => shiftSelectedDate(-1)}
+                  className="rounded-md p-2 text-gray-600 transition-colors hover:bg-gray-100 hover:text-gray-900"
+                  aria-label="Önceki gün"
+                >
+                  <ChevronLeft className="h-4 w-4" />
+                </button>
+                <DatePicker
+                  selected={selectedDate}
+                  onChange={(date) => {
+                    if (!date) return;
+                    const normalized = new Date(date);
+                    normalized.setHours(0, 0, 0, 0);
+                    setSelectedDate(normalized);
+                    setBonusFormData(prev => ({
+                      ...prev,
+                      bonus_date: formatDateForAPI(normalized)
+                    }));
+                  }}
+                  dateFormat="dd/MM/yyyy"
+                  locale={tr}
+                  className="w-32 rounded-md border border-transparent px-2 py-1 text-center text-sm focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-200"
+                  maxDate={new Date()}
+                />
+                <button
+                  type="button"
+                  onClick={() => shiftSelectedDate(1)}
+                  className="rounded-md p-2 text-gray-600 transition-colors hover:bg-gray-100 hover:text-gray-900"
+                  aria-label="Sonraki gün"
+                >
+                  <ChevronRight className="h-4 w-4" />
+                </button>
+              </div>
+              <div className="text-sm text-gray-500">
+                {formatDateForDisplay(selectedDate)}
+              </div>
+            </div>
+            <div className="rounded-lg border border-indigo-100 bg-indigo-50 px-4 py-2 text-sm text-indigo-700">
+              Günlük toplam prim: <span className="font-semibold">{dailyTotal.toLocaleString('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ₺</span>
+            </div>
+          </>
+        }
+      >
+        <div className="flex flex-wrap items-center gap-3">
+          <button
+            onClick={() => {
+              resetEmployeeForm();
+              setShowEmployeeModal(true);
+            }}
+            className="inline-flex items-center gap-2 rounded-lg bg-green-600 px-4 py-2 text-sm font-medium text-white shadow-sm transition-colors hover:bg-green-700"
+          >
+            <Plus className="h-4 w-4" />
+            Çalışan Ekle
+          </button>
+          <button
+            onClick={() => {
+              resetBonusForm();
+              setShowBonusModal(true);
+            }}
+            className="inline-flex items-center gap-2 rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white shadow-sm transition-colors hover:bg-indigo-700"
+          >
+            <Plus className="h-4 w-4" />
+            Prim Ekle
+          </button>
         </div>
-      </div>
-
-      <div className="border-b bg-white px-6 py-3">
-        <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-          <div className="flex items-center gap-3">
-            <div className="flex items-center gap-2 rounded-lg border border-gray-200 bg-gray-50 px-3 py-2">
-              <CalendarIcon className="h-5 w-5 text-indigo-600" />
-              <span className="text-sm font-medium text-gray-700">Günlük primler</span>
-            </div>
-            <div className="flex items-center gap-1 rounded-lg border border-gray-200 bg-white px-1 py-1">
-              <button
-                type="button"
-                onClick={() => shiftSelectedDate(-1)}
-                className="rounded-md p-2 text-gray-600 transition-colors hover:bg-gray-100 hover:text-gray-900"
-                aria-label="Önceki gün"
-              >
-                <ChevronLeft className="h-4 w-4" />
-              </button>
-              <DatePicker
-                selected={selectedDate}
-                onChange={(date) => {
-                  if (!date) return;
-                  const normalized = new Date(date);
-                  normalized.setHours(0, 0, 0, 0);
-                  setSelectedDate(normalized);
-                  setBonusFormData(prev => ({
-                    ...prev,
-                    bonus_date: formatDateForAPI(normalized)
-                  }));
-                }}
-                dateFormat="dd/MM/yyyy"
-                locale={tr}
-                className="w-32 rounded-md border border-transparent px-2 py-1 text-center text-sm focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-200"
-                maxDate={new Date()}
-              />
-              <button
-                type="button"
-                onClick={() => shiftSelectedDate(1)}
-                className="rounded-md p-2 text-gray-600 transition-colors hover:bg-gray-100 hover:text-gray-900"
-                aria-label="Sonraki gün"
-              >
-                <ChevronRight className="h-4 w-4" />
-              </button>
-            </div>
-            <div className="text-sm text-gray-500">
-              {formatDateForDisplay(selectedDate)}
-            </div>
-          </div>
-          <div className="rounded-lg border border-indigo-100 bg-indigo-50 px-4 py-2 text-sm text-indigo-700">
-            Günlük toplam prim: <span className="font-semibold">{dailyTotal.toLocaleString('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ₺</span>
-          </div>
-        </div>
-      </div>
+      </PageToolbar>
 
       <div className="flex-1 overflow-hidden px-6 py-4">
         <div className="grid h-full gap-4 lg:grid-cols-[1.15fr_1fr]">

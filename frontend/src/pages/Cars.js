@@ -12,6 +12,7 @@ import {
 import { useAuth } from '../contexts/AuthContext';
 import { useNotification } from '../contexts/NotificationContext';
 import { productsAPI, carsAPI, carTransfersAPI, carSalesAPI } from '../utils/api';
+import PageToolbar from '../components/PageToolbar';
 
 const Cars = () => {
   const { user } = useAuth();
@@ -492,35 +493,33 @@ const Cars = () => {
 
   return (
     <div className="flex h-full flex-col bg-gray-50">
-      <div className="border-b bg-white px-6 py-4">
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
-          <button
-            onClick={() => setShowAddModal(true)}
-            className="inline-flex items-center gap-2 rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white shadow-sm transition-colors hover:bg-indigo-700"
-          >
-            <Plus className="h-4 w-4" />
-            Araç Ekle
-          </button>
-        </div>
-      </div>
-
-      <div className="border-b bg-white px-6 py-3">
-        <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
-          <div className="relative w-full md:max-w-sm">
-            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" />
-            <input
-              type="text"
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-              placeholder="Plaka veya araç bilgisi ara"
-              className="w-full rounded-lg border border-gray-200 bg-gray-50 py-2 pl-9 pr-3 text-sm text-gray-700 placeholder-gray-400 focus:border-indigo-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-200"
-            />
+      <PageToolbar
+        right={
+          <div className="flex flex-col gap-3 md:flex-row md:items-center md:gap-4">
+            <div className="relative w-full md:w-64">
+              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" />
+              <input
+                type="text"
+                value={searchTerm}
+                onChange={(e) => setSearchTerm(e.target.value)}
+                placeholder="Plaka veya araç bilgisi ara"
+                className="w-full rounded-lg border border-gray-200 bg-gray-50 py-2 pl-9 pr-3 text-sm text-gray-700 placeholder-gray-400 focus:border-indigo-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-200"
+              />
+            </div>
+            <div className="text-sm text-gray-500 md:text-right">
+              {filteredCars.length} araç listeleniyor
+            </div>
           </div>
-          <div className="text-sm text-gray-500 md:text-right">
-            {filteredCars.length} araç listeleniyor
-          </div>
-        </div>
-      </div>
+        }
+      >
+        <button
+          onClick={() => setShowAddModal(true)}
+          className="inline-flex items-center gap-2 rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white shadow-sm transition-colors hover:bg-indigo-700"
+        >
+          <Plus className="h-4 w-4" />
+          Araç Ekle
+        </button>
+      </PageToolbar>
 
       <div className="border-b bg-gray-50 px-6 py-4">
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">

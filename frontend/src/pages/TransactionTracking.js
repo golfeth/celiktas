@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { 
+import {
   RefreshCw, 
   TrendingUp, 
   ShoppingCart,
@@ -11,6 +11,7 @@ import {
 } from 'lucide-react';
 import { useNotification } from '../contexts/NotificationContext';
 import { transactionAPI } from '../utils/api';
+import PageToolbar from '../components/PageToolbar';
 
 const TransactionTracking = () => {
   const { showError } = useNotification();
@@ -217,33 +218,9 @@ const TransactionTracking = () => {
 
   return (
     <div className="h-screen bg-gray-50 flex flex-col overflow-hidden">
-      {/* Date Navigation */}
-      <div className="bg-white border-b border-gray-200 px-6 py-4">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center space-x-4">
-            <div className="flex items-center space-x-2">
-              <button
-                onClick={handlePreviousPeriod}
-                className="p-1 hover:bg-gray-100 rounded"
-              >
-                <ChevronLeft className="w-5 h-5 text-gray-600" />
-              </button>
-              <span className="text-lg font-medium text-gray-700 min-w-[120px] text-center">
-                {dateFilter === 'daily' 
-                  ? currentDate.toLocaleDateString('tr-TR', { day: '2-digit', month: '2-digit', year: 'numeric' })
-                  : formatDate(currentDate)
-                }
-              </span>
-              <button
-                onClick={handleNextPeriod}
-                className="p-1 hover:bg-gray-100 rounded"
-              >
-                <ChevronRight className="w-5 h-5 text-gray-600" />
-              </button>
-            </div>
-          </div>
-          <div className="flex items-center space-x-3">
-            {/* Date Filter Buttons */}
+      <PageToolbar
+        right={
+          <div className="flex flex-wrap items-center gap-3">
             <div className="flex bg-gray-100 rounded-lg p-1">
               {[
                 { key: 'daily', label: 'Günlük' },
@@ -266,14 +243,36 @@ const TransactionTracking = () => {
             <button
               onClick={handleRefresh}
               disabled={loading}
-              className="p-2 hover:bg-gray-100 rounded-lg transition-colors"
+              className="inline-flex items-center gap-2 rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm font-medium text-gray-700 transition-colors hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-blue-500"
               title="Yenile"
             >
-              <RefreshCw className={`w-5 h-5 text-gray-600 ${loading ? 'animate-spin' : ''}`} />
+              <RefreshCw className={`w-5 h-5 ${loading ? 'animate-spin' : ''}`} />
+              Yenile
             </button>
           </div>
+        }
+      >
+        <div className="flex items-center gap-2">
+          <button
+            onClick={handlePreviousPeriod}
+            className="rounded-lg border border-gray-200 bg-white p-2 text-gray-600 transition-colors hover:bg-gray-100 hover:text-gray-900"
+          >
+            <ChevronLeft className="w-5 h-5" />
+          </button>
+          <span className="text-lg font-medium text-gray-700 min-w-[140px] text-center">
+            {dateFilter === 'daily' 
+              ? currentDate.toLocaleDateString('tr-TR', { day: '2-digit', month: '2-digit', year: 'numeric' })
+              : formatDate(currentDate)
+            }
+          </span>
+          <button
+            onClick={handleNextPeriod}
+            className="rounded-lg border border-gray-200 bg-white p-2 text-gray-600 transition-colors hover:bg-gray-100 hover:text-gray-900"
+          >
+            <ChevronRight className="w-5 h-5" />
+          </button>
         </div>
-      </div>
+      </PageToolbar>
 
       {/* Summary Cards */}
       <div className="bg-white border-b border-gray-200 px-6 py-4">
