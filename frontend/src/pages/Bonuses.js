@@ -294,10 +294,6 @@ const Bonuses = () => {
     <div className="h-full flex flex-col bg-gray-50">
       <div className="border-b bg-white px-6 py-4">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <div>
-            <h1 className="text-2xl font-semibold text-gray-900">Prim Yönetimi</h1>
-            <p className="text-sm text-gray-500">Çalışan primlerini seçili gün için görüntüleyin ve yönetin.</p>
-          </div>
           <div className="flex gap-2">
             <button
               onClick={() => {
@@ -498,7 +494,7 @@ const Bonuses = () => {
         <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
           <div className="bg-white rounded-lg max-w-2xl w-full max-h-[90vh] overflow-y-auto">
             <div className="sticky top-0 bg-white border-b px-6 py-4 flex items-center justify-between">
-              <h2 className="text-2xl font-bold text-gray-800">
+              <h2 className="text-xl font-semibold text-gray-800">
                 {editingEmployee ? 'Çalışan Düzenle' : 'Yeni Çalışan'}
               </h2>
               <button
@@ -610,7 +606,7 @@ const Bonuses = () => {
         <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
           <div className="bg-white rounded-lg max-w-2xl w-full max-h-[90vh] overflow-y-auto">
             <div className="sticky top-0 bg-white border-b px-6 py-4 flex items-center justify-between">
-              <h2 className="text-2xl font-bold text-gray-800">
+              <h2 className="text-xl font-semibold text-gray-800">
                 {editingBonus ? 'Prim Düzenle' : 'Yeni Prim'}
               </h2>
               <button
