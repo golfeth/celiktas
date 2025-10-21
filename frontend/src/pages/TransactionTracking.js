@@ -302,8 +302,8 @@ const TransactionTracking = () => {
             <div className="flex items-center justify-between">
               <div>
                 <h3 className="text-lg font-semibold text-gray-900">Satışlar</h3>
-                <p className="text-sm text-blue-600 font-medium">
-                  {summary.sales.count} satış
+                <p className="text-sm text-green-600 font-medium">
+                {summary.sales.count} satış
                 </p>
               </div>
               <div className="text-right">
@@ -364,11 +364,7 @@ const TransactionTracking = () => {
                     </div>
                   </div>
                   <div className="text-right">
-                    <p className={`font-bold ${
-                      transaction.transactionType.includes('Ödeme alındı') 
-                        ? 'text-green-600' 
-                        : 'text-red-600'
-                    }`}>
+                    <p className={`font-bold text-green-600`}>
                       {transaction.transactionType.includes('Ödeme alındı') ? '-' : '+'}
                       {transaction.amount.toLocaleString('tr-TR', { 
                         minimumFractionDigits: 2, 
@@ -420,11 +416,12 @@ const TransactionTracking = () => {
                     </div>
                   </div>
                   <div className="text-right">
-                    <p className="font-bold text-blue-600">
-                      {sale.amount.toLocaleString('tr-TR', { 
-                        minimumFractionDigits: 2, 
-                        maximumFractionDigits: 2 
-                      })} ₺
+                    <p className="font-bold text-green-600 flex items-center justify-end">
+                      <span>{sale.amount.toLocaleString('tr-TR', {
+                        minimumFractionDigits: 2,
+                        maximumFractionDigits: 2
+                      })}</span>
+                      <span className="ml-1">₺</span>
                     </p>
                     <p className="text-sm text-gray-500">{formatDateShort(new Date(sale.date))}</p>
                   </div>

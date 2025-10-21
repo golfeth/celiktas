@@ -34,7 +34,13 @@ const Bonuses = () => {
   const [editingBonus, setEditingBonus] = useState(null);
 
   // Date filter
-  const [selectedDate, setSelectedDate] = useState(() => {
+  const [startDate, setStartDate] = useState(() => {
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    return today;
+  });
+
+  const [endDate, setEndDate] = useState(() => {
     const today = new Date();
     today.setHours(0, 0, 0, 0);
     return today;
@@ -49,11 +55,11 @@ const Bonuses = () => {
     hire_date: new Date().toISOString().split('T')[0]
   });
 
-  const [bonusFormData, setBonusFormData] = useState(() => ({
+  const [bonusFormData, setBonusFormData] = useState({
     employee_id: '',
     amount: '',
-    bonus_date: new Date().toISOString().split('T')[0]
-  }));
+    bonus_date: ''
+  });
 
   // Format date for display
   const formatDateForDisplay = (date) => {
@@ -64,30 +70,19 @@ const Bonuses = () => {
   const formatDateForAPI = (date) => {
     const normalized = new Date(date);
     normalized.setHours(0, 0, 0, 0);
-    return normalized.toISOString().split('T')[0];
+    const year = normalized.getFullYear();
+    const month = (normalized.getMonth() + 1).toString().padStart(2, '0');
+    const day = normalized.getDate().toString().padStart(2, '0');
+    return `${year}-${month}-${day}`;
   };
 
-  const shiftSelectedDate = (days) => {
-    const nextDate = new Date(selectedDate);
-    nextDate.setDate(nextDate.getDate() + days);
-    nextDate.setHours(0, 0, 0, 0);
-    const today = new Date();
-    today.setHours(0, 0, 0, 0);
-    if (nextDate > today) {
-      nextDate.setTime(today.getTime());
-    }
-    setSelectedDate(nextDate);
-    setBonusFormData(prev => ({
-      ...prev,
-      bonus_date: formatDateForAPI(nextDate)
-    }));
-  };
 
-  const dailyTotal = useMemo(() => (
+
+  const totalBonuses = useMemo(() => (
     bonuses.reduce((sum, bonus) => sum + parseFloat(bonus.amount || 0), 0)
   ), [bonuses]);
 
-  const dailyBonusesByEmployee = useMemo(() => {
+  const bonusesByEmployee = useMemo(() => {
     return bonuses.reduce((acc, bonus) => {
       if (!bonus.employee_id) return acc;
       acc[bonus.employee_id] = (acc[bonus.employee_id] || 0) + parseFloat(bonus.amount || 0);
@@ -110,7 +105,8 @@ const Bonuses = () => {
     try {
       setLoading(true);
       const response = await employeeBonusesAPI.getBonuses({
-        date: formatDateForAPI(selectedDate)
+        startDate: formatDateForAPI(startDate),
+        endDate: formatDateForAPI(endDate)
       });
 
       const bonusData = response.data.bonuses || [];
@@ -132,7 +128,7 @@ const Bonuses = () => {
   useEffect(() => {
     if (userRole !== 'admin') return;
     fetchBonuses();
-  }, [userRole, selectedDate]);
+  }, [userRole, startDate, endDate]);
 
   // Employee form handlers
   const handleEmployeeFormChange = (e) => {
@@ -247,10 +243,15 @@ const Bonuses = () => {
   };
 
   const resetBonusForm = () => {
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    const year = today.getFullYear();
+    const month = (today.getMonth() + 1).toString().padStart(2, '0');
+    const day = today.getDate().toString().padStart(2, '0');
     setBonusFormData({
       employee_id: '',
       amount: '',
-      bonus_date: formatDateForAPI(selectedDate)
+      bonus_date: `${year}-${month}-${day}`
     });
     setEditingBonus(null);
   };
@@ -297,51 +298,45 @@ const Bonuses = () => {
         right={
           <>
             <div className="flex flex-wrap items-center gap-3">
-              <div className="flex items-center gap-2 rounded-lg border border-gray-200 bg-gray-50 px-3 py-2">
-                <CalendarIcon className="h-5 w-5 text-indigo-600" />
-                <span className="text-sm font-medium text-gray-700">Günlük primler</span>
-              </div>
-              <div className="flex items-center gap-1 rounded-lg border border-gray-200 bg-white px-1 py-1">
-                <button
-                  type="button"
-                  onClick={() => shiftSelectedDate(-1)}
-                  className="rounded-md p-2 text-gray-600 transition-colors hover:bg-gray-100 hover:text-gray-900"
-                  aria-label="Önceki gün"
-                >
-                  <ChevronLeft className="h-4 w-4" />
-                </button>
-                <DatePicker
-                  selected={selectedDate}
-                  onChange={(date) => {
-                    if (!date) return;
-                    const normalized = new Date(date);
-                    normalized.setHours(0, 0, 0, 0);
-                    setSelectedDate(normalized);
-                    setBonusFormData(prev => ({
-                      ...prev,
-                      bonus_date: formatDateForAPI(normalized)
-                    }));
-                  }}
-                  dateFormat="dd/MM/yyyy"
-                  locale={tr}
-                  className="w-32 rounded-md border border-transparent px-2 py-1 text-center text-sm focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-200"
-                  maxDate={new Date()}
-                />
-                <button
-                  type="button"
-                  onClick={() => shiftSelectedDate(1)}
-                  className="rounded-md p-2 text-gray-600 transition-colors hover:bg-gray-100 hover:text-gray-900"
-                  aria-label="Sonraki gün"
-                >
-                  <ChevronRight className="h-4 w-4" />
-                </button>
-              </div>
-              <div className="text-sm text-gray-500">
-                {formatDateForDisplay(selectedDate)}
+              <div className="flex items-center gap-2">
+                <label className="text-xs font-medium text-gray-700">Başlangıç:</label>
+              <DatePicker
+              selected={startDate}
+              onChange={(date) => {
+                if (!date) return;
+                const normalized = new Date(date);
+                  normalized.setHours(0, 0, 0, 0);
+                setStartDate(normalized);
+                }}
+                maxDate={endDate}
+              dateFormat="dd/MM/yyyy"
+              locale={tr}
+              className="px-2 py-1 text-sm border border-gray-300 rounded focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent"
+              showMonthDropdown
+              showYearDropdown
+              dropdownMode="select"
+              />
+              <label className="text-xs font-medium text-gray-700">Bitiş:</label>
+              <DatePicker
+              selected={endDate}
+              onChange={(date) => {
+              if (!date) return;
+              const normalized = new Date(date);
+                normalized.setHours(0, 0, 0, 0);
+                setEndDate(normalized);
+              }}
+              minDate={startDate}
+              dateFormat="dd/MM/yyyy"
+                locale={tr}
+                className="px-2 py-1 text-sm border border-gray-300 rounded focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent"
+              showMonthDropdown
+              showYearDropdown
+              dropdownMode="select"
+              />
               </div>
             </div>
             <div className="rounded-lg border border-indigo-100 bg-indigo-50 px-4 py-2 text-sm text-indigo-700">
-              Günlük toplam prim: <span className="font-semibold">{dailyTotal.toLocaleString('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ₺</span>
+            Toplam prim: <span className="font-semibold">{totalBonuses.toLocaleString('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ₺</span>
             </div>
           </>
         }
@@ -382,48 +377,48 @@ const Bonuses = () => {
             </header>
             <div className="flex-1 overflow-y-auto p-4">
               {employees.length === 0 ? (
-                <div className="flex h-full flex-col items-center justify-center text-center text-sm text-gray-500">
-                  Henüz çalışan eklenmemiş.
-                </div>
+              <div className="flex h-full flex-col items-center justify-center text-center text-sm text-gray-500">
+              Henüz çalışan eklenmemiş.
+              </div>
               ) : (
                 <ul className="space-y-3">
                   {employees.map((employee) => {
-                    const employeeBonus = dailyBonusesByEmployee[employee.id] || 0;
-                    return (
-                      <li
-                        key={employee.id}
-                        className="flex items-center justify-between rounded-lg border border-transparent bg-gray-50 px-4 py-3 transition-colors hover:border-indigo-100 hover:bg-indigo-50"
-                      >
-                        <div>
-                          <p className="text-sm font-semibold text-gray-900">
-                            {employee.first_name} {employee.last_name}
+              const employeeBonus = bonusesByEmployee[employee.id] || 0;
+              return (
+              <li
+                  key={employee.id}
+                className="flex items-center justify-between rounded-lg border border-transparent bg-gray-50 px-4 py-3 transition-colors hover:border-indigo-100 hover:bg-indigo-50"
+              >
+              <div>
+                <p className="text-sm font-semibold text-gray-900">
+                  {employee.first_name} {employee.last_name}
+                </p>
+                <p className="text-xs text-gray-500">
+                        {employeeBonus > 0
+                          ? `Toplam prim: ${employeeBonus.toLocaleString('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ₺`
+                          : 'Prim bulunmuyor'}
                           </p>
-                          <p className="text-xs text-gray-500">
-                            {employeeBonus > 0
-                              ? `Bugünkü prim: ${employeeBonus.toLocaleString('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ₺`
-                              : 'Bugün prim bulunmuyor'}
-                          </p>
-                        </div>
-                        <div className="flex gap-2">
-                          <button
-                            onClick={() => handleEditEmployee(employee)}
-                            className="rounded-lg p-2 text-blue-600 transition-colors hover:bg-blue-50"
-                            title="Düzenle"
-                          >
-                            <Edit2 className="h-4 w-4" />
-                          </button>
-                          <button
-                            onClick={() => handleDeleteEmployee(employee.id)}
-                            className="rounded-lg p-2 text-red-600 transition-colors hover:bg-red-50"
-                            title="Sil"
-                          >
-                            <Trash2 className="h-4 w-4" />
-                          </button>
-                        </div>
-                      </li>
-                    );
-                  })}
-                </ul>
+                </div>
+                <div className="flex gap-2">
+                <button
+                onClick={() => handleEditEmployee(employee)}
+                className="rounded-lg p-2 text-blue-600 transition-colors hover:bg-blue-50"
+                title="Düzenle"
+                >
+                <Edit2 className="h-4 w-4" />
+                </button>
+                <button
+                onClick={() => handleDeleteEmployee(employee.id)}
+                className="rounded-lg p-2 text-red-600 transition-colors hover:bg-red-50"
+                title="Sil"
+                >
+                <Trash2 className="h-4 w-4" />
+                </button>
+                </div>
+                </li>
+                );
+                })}
+              </ul>
               )}
             </div>
           </section>
@@ -431,8 +426,8 @@ const Bonuses = () => {
           <section className="flex h-full flex-col overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm">
             <header className="flex items-center justify-between border-b border-gray-100 bg-gray-50 px-4 py-3">
               <h2 className="flex items-center text-base font-semibold text-gray-800">
-                <Award className="mr-2 h-5 w-5 text-indigo-600" />
-                Günlük Primler
+              <Award className="mr-2 h-5 w-5 text-indigo-600" />
+              Primler
               </h2>
               <span className="text-sm text-gray-500">{bonuses.length} kayıt</span>
             </header>
@@ -658,17 +653,29 @@ const Bonuses = () => {
                 </div>
 
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-2">
-                    Tarih *
-                  </label>
-                  <input
-                    type="date"
-                    name="bonus_date"
-                    value={bonusFormData.bonus_date}
-                    onChange={handleBonusFormChange}
-                    required
-                    className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-transparent"
-                  />
+                <label className="block text-sm font-medium text-gray-700 mb-2">
+                Tarih *
+                </label>
+                <DatePicker
+                selected={bonusFormData.bonus_date ? new Date(bonusFormData.bonus_date + 'T00:00:00') : null}
+                onChange={(date) => {
+                if (!date) return;
+                const year = date.getFullYear();
+                const month = (date.getMonth() + 1).toString().padStart(2, '0');
+                const day = date.getDate().toString().padStart(2, '0');
+                  const formattedDate = `${year}-${month}-${day}`;
+                  setBonusFormData(prev => ({
+                ...prev,
+                bonus_date: formattedDate
+                }));
+                }}
+                dateFormat="dd/MM/yyyy"
+                locale={tr}
+                className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-transparent"
+                showMonthDropdown
+                showYearDropdown
+                dropdownMode="select"
+                />
                 </div>
               </div>
 

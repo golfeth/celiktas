@@ -1947,14 +1947,33 @@ export const salesAPI = {
   },
 
   // Delete sale
-  deleteSale: async (saleId) => {
-    try {
-      const { error } = await supabase
-        .from('sales')
+  deleteSale: async (saleId, quantity, productId) => {
+  try {
+  // First get current stock
+  const { data: product, error: productError } = await supabase
+  .from('products')
+  .select('stock')
+        .eq('id', productId)
+    .single();
+
+  if (productError) throw productError;
+
+  // Delete the sale
+  const { error: deleteError } = await supabase
+      .from('sales')
         .delete()
         .eq('id', saleId);
 
-      if (error) throw error;
+      if (deleteError) throw deleteError;
+
+      // Restore stock
+      const newStock = product.stock + quantity;
+      const { error: stockError } = await supabase
+        .from('products')
+        .update({ stock: newStock })
+        .eq('id', productId);
+
+      if (stockError) throw stockError;
 
       return { data: { success: true } };
     } catch (error) {

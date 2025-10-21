@@ -272,32 +272,28 @@ const ProductDetail = () => {
 
   // Handle delete sale
   const handleDeleteSale = async (saleId) => {
-    if (!window.confirm('Bu satışı silmek istediğinizden emin misiniz?')) {
-      return;
-    }
+  if (!window.confirm('Bu satışı silmek istediğinizden emin misiniz?')) {
+  return;
+  }
 
-    try {
-      // Find the sale to get quantity for stock restoration
-      const saleToDelete = salesHistory.find(sale => sale.id === saleId);
-      if (!saleToDelete) {
-        showError('Satış bulunamadı');
-        return;
-      }
+  try {
+  // Find the sale to get quantity
+  const saleToDelete = salesHistory.find(sale => sale.id === saleId);
+  if (!saleToDelete) {
+  showError('Satış bulunamadı');
+  return;
+  }
 
-      // Delete the sale
-      await salesAPI.deleteSale(saleId);
-      
-      // Restore stock by adding back the sold quantity
-      const newStock = product.stock + saleToDelete.quantity;
-      await productsAPI.updateProduct(productId, { stock: newStock });
+  // Delete the sale and restore stock in backend
+  await salesAPI.deleteSale(saleId, saleToDelete.quantity, productId);
 
-      showSuccess('Satış başarıyla silindi ve stok geri eklendi!');
-      fetchProduct(); // Refresh product data
-      fetchSalesHistory(); // Refresh sales history
+  showSuccess('Satış başarıyla silindi ve stok geri eklendi!');
+  fetchProduct(); // Refresh product data
+  fetchSalesHistory(); // Refresh sales history
     } catch (error) {
-      console.error('Delete sale error:', error);
-      showError('Satış silinemedi. Lütfen tekrar deneyin.');
-    }
+  console.error('Delete sale error:', error);
+  showError('Satış silinemedi. Lütfen tekrar deneyin.');
+  }
   };
 
   // Handle sales submission
@@ -687,13 +683,15 @@ const ProductDetail = () => {
                           </div>
                         </td>
                         <td className="px-3 py-2 whitespace-nowrap text-right">
-                          <div className="text-sm text-gray-900">
-                            ₺{parseFloat(sale.unit_price).toFixed(2)}
+                        <div className="text-sm text-gray-900 flex items-center justify-end">
+                        <span>{parseFloat(sale.unit_price).toFixed(2)}</span>
+                          <span className="ml-1">₺</span>
                           </div>
                         </td>
                         <td className="px-3 py-2 whitespace-nowrap text-right">
-                          <div className="text-sm font-bold text-green-600">
-                            ₺{parseFloat(sale.total_price).toFixed(2)}
+                        <div className="text-sm font-bold text-green-600 flex items-center justify-end">
+                          <span>{parseFloat(sale.total_price).toFixed(2)}</span>
+                            <span className="ml-1">₺</span>
                           </div>
                         </td>
                         <td className="px-3 py-2 whitespace-nowrap text-center">

@@ -1,12 +1,13 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
-import { 
-  Package, 
-  Plus, 
-  Search, 
-  Edit, 
-  Trash2, 
-  AlertTriangle,
-  Eye
+import {
+Package,
+Plus,
+Search,
+Edit,
+Trash2,
+AlertTriangle,
+Eye,
+  RefreshCw
 } from 'lucide-react';
 import { productsAPI } from '../utils/api';
 import { useAuth } from '../contexts/AuthContext';
@@ -354,16 +355,26 @@ const Products = () => {
         </div>
 
         <PageToolbar
-          right={
+        right={
+        <>
+        <button
+        onClick={() => fetchProducts()}
+        className="inline-flex items-center gap-2 rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm text-gray-700 hover:bg-gray-50 transition-colors"
+        title="Yenile"
+        >
+          <RefreshCw className="w-4 h-4" />
+          Yenile
+          </button>
             <label className="inline-flex items-center gap-2 rounded-lg border border-gray-200 bg-gray-50 px-3 py-2 text-sm text-gray-700">
-              <input
-                type="checkbox"
-                checked={showLowStock}
-                onChange={(e) => setShowLowStock(e.target.checked)}
-                className="rounded border-gray-300 text-blue-600 focus:ring-blue-500"
-              />
-              Stok Dışı
-            </label>
+                <input
+                  type="checkbox"
+                  checked={showLowStock}
+                  onChange={(e) => setShowLowStock(e.target.checked)}
+                  className="rounded border-gray-300 text-blue-600 focus:ring-blue-500"
+                />
+                Stok Dışı
+              </label>
+            </>
           }
         >
           <div className="relative w-full sm:w-80">
