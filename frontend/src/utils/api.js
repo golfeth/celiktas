@@ -3593,8 +3593,272 @@ export const dashboardAPI = {
     }
   },
 
+  // Save multiple cash expenses (batch save)
+  saveCashExpenses: async (saveData) => {
+    try {
+      const { data: { user: currentUser }, error: userError } = await supabase.auth.getUser();
 
-  // Update daily revenue for a specific date
+      if (userError) throw userError;
+
+      const { expenses, removed, date } = saveData;
+
+      // Delete removed expenses
+      if (removed && removed.length > 0) {
+        const { error: deleteError } = await supabase
+          .from('daily_expenses')
+          .delete()
+          .in('id', removed);
+
+        if (deleteError) throw deleteError;
+      }
+
+      // Insert/update expenses
+      if (expenses && expenses.length > 0) {
+        // Process each expense individually
+        for (const expense of expenses) {
+          if (expense.isNew || !expense.id) {
+            // Insert new expense (isNew or no id)
+            const { error: insertError } = await supabase
+              .from('daily_expenses')
+              .insert({
+                date: date,
+                description: expense.description || '',
+                amount: parseFloat(expense.amount || 0),
+                notes: expense.notes || '',
+                created_by: currentUser?.id
+              });
+
+            if (insertError) throw insertError;
+          } else {
+            // Update existing expense
+            const { error: updateError } = await supabase
+              .from('daily_expenses')
+              .update({
+                date: date,
+                description: expense.description || '',
+                amount: parseFloat(expense.amount || 0),
+                notes: expense.notes || '',
+              })
+              .eq('id', expense.id);
+
+            if (updateError) throw updateError;
+          }
+        }
+
+        // Update daily revenue for the date
+        await supabase.rpc('update_daily_revenue', {
+          target_date: date
+        });
+
+        return { data: { success: true } };
+      }
+
+      // If only deletions, still update revenue
+      if (removed && removed.length > 0) {
+        await supabase.rpc('update_daily_revenue', {
+          target_date: date
+        });
+      }
+
+      return { data: { success: true } };
+    } catch (error) {
+      console.error('Save cash expenses error:', error);
+      throw error;
+    }
+  },
+
+   // Get sold products quantity breakdown for cash sales
+  getSoldProductsQuantity: async (params = {}) => {
+     try {
+       const { dateRange = 'today', selectedDate = new Date(), startDate: providedStartDate, endDate: providedEndDate } = params;
+
+       // Use provided date range or calculate based on filter
+       let startDate, endDate;
+
+       if (providedStartDate && providedEndDate) {
+         startDate = new Date(providedStartDate);
+         endDate = new Date(providedEndDate);
+         startDate.setHours(0, 0, 0, 0);
+         endDate.setHours(23, 59, 59, 999);
+       } else {
+         const targetDate = new Date(selectedDate);
+
+         switch (dateRange) {
+           case 'today':
+             startDate = new Date(targetDate);
+             startDate.setHours(0, 0, 0, 0);
+             endDate = new Date(targetDate);
+             endDate.setHours(23, 59, 59, 999);
+             break;
+           case 'week':
+             endDate = new Date(targetDate);
+             endDate.setHours(23, 59, 59, 999);
+             startDate = new Date(endDate);
+             startDate.setDate(startDate.getDate() - 6);
+             startDate.setHours(0, 0, 0, 0);
+             break;
+           case 'month':
+             const year = targetDate.getFullYear();
+             const month = targetDate.getMonth();
+             startDate = new Date(year, month, 1);
+             startDate.setHours(0, 0, 0, 0);
+             endDate = new Date(year, month + 1, 0);
+             endDate.setHours(23, 59, 59, 999);
+             break;
+           default:
+             startDate = new Date(targetDate);
+             startDate.setHours(0, 0, 0, 0);
+             endDate = new Date(targetDate);
+             endDate.setHours(23, 59, 59, 999);
+         }
+       }
+
+       // Get stock sales for the period
+       const { data: stockSalesData, error: stockSalesError } = await supabase
+         .from('sales')
+         .select(`
+           quantity,
+           products (
+             id,
+             name
+           )
+         `)
+         .gte('sale_date', startDate.toISOString())
+         .lte('sale_date', endDate.toISOString());
+
+       if (stockSalesError) {
+         console.error('Error fetching stock sales:', stockSalesError);
+         throw stockSalesError;
+       }
+
+       // Group by product and sum quantities
+       const productQuantities = {};
+       (stockSalesData || []).forEach(sale => {
+         const product = sale.products;
+         if (product) {
+           const key = product.id;
+           if (!productQuantities[key]) {
+             productQuantities[key] = {
+               id: product.id,
+               name: product.name,
+               quantity: 0
+             };
+           }
+           productQuantities[key].quantity += sale.quantity || 0;
+         }
+       });
+
+       // Convert to array and sort by quantity descending
+       const soldProducts = Object.values(productQuantities)
+         .sort((a, b) => b.quantity - a.quantity);
+
+       return { data: soldProducts };
+     } catch (error) {
+       console.error('Get sold products quantity error:', error);
+       throw error;
+     }
+   },
+
+   // Get car sold products quantity breakdown for car sales
+   getCarSoldProductsQuantity: async (params = {}) => {
+     try {
+       const { dateRange = 'today', selectedDate = new Date(), startDate: providedStartDate, endDate: providedEndDate } = params;
+
+       // Use provided date range or calculate based on filter
+       let startDate, endDate;
+
+       if (providedStartDate && providedEndDate) {
+         startDate = new Date(providedStartDate);
+         endDate = new Date(providedEndDate);
+         startDate.setHours(0, 0, 0, 0);
+         endDate.setHours(23, 59, 59, 999);
+       } else {
+         const targetDate = new Date(selectedDate);
+
+         switch (dateRange) {
+           case 'today':
+             startDate = new Date(targetDate);
+             startDate.setHours(0, 0, 0, 0);
+             endDate = new Date(targetDate);
+             endDate.setHours(23, 59, 59, 999);
+             break;
+           case 'week':
+             endDate = new Date(targetDate);
+             endDate.setHours(23, 59, 59, 999);
+             startDate = new Date(endDate);
+             startDate.setDate(startDate.getDate() - 6);
+             startDate.setHours(0, 0, 0, 0);
+             break;
+           case 'month':
+             const year = targetDate.getFullYear();
+             const month = targetDate.getMonth();
+             startDate = new Date(year, month, 1);
+             startDate.setHours(0, 0, 0, 0);
+             endDate = new Date(year, month + 1, 0);
+             endDate.setHours(23, 59, 59, 999);
+             break;
+           default:
+             startDate = new Date(targetDate);
+             startDate.setHours(0, 0, 0, 0);
+             endDate = new Date(targetDate);
+             endDate.setHours(23, 59, 59, 999);
+         }
+       }
+
+       // Get car sales for the period
+       const { data: carSalesData, error: carSalesError } = await supabase
+         .from('car_sales')
+         .select(`
+           quantity,
+           products (
+             id,
+             name
+           ),
+           cars (
+             id,
+             plate
+           )
+         `)
+         .gte('sale_date', startDate.toISOString())
+         .lte('sale_date', endDate.toISOString());
+
+       if (carSalesError) {
+         console.error('Error fetching car sales:', carSalesError);
+         throw carSalesError;
+       }
+
+       // Group by product and car, sum quantities
+       const productCarQuantities = {};
+       (carSalesData || []).forEach(sale => {
+         const product = sale.products;
+         const car = sale.cars;
+         if (product && car) {
+           const key = `${product.id}-${car.id}`;
+           if (!productCarQuantities[key]) {
+             productCarQuantities[key] = {
+               productId: product.id,
+               productName: product.name,
+               carId: car.id,
+               carPlate: car.plate,
+               quantity: 0
+             };
+           }
+           productCarQuantities[key].quantity += sale.quantity || 0;
+         }
+       });
+
+       // Convert to array and sort by quantity descending
+       const carSoldProducts = Object.values(productCarQuantities)
+         .sort((a, b) => b.quantity - a.quantity);
+
+       return { data: carSoldProducts };
+     } catch (error) {
+       console.error('Get car sold products quantity error:', error);
+       throw error;
+     }
+   },
+
+   // Update daily revenue for a specific date
   updateDailyRevenue: async (date) => {
     try {
       const { error } = await supabase.rpc('update_daily_revenue', {
