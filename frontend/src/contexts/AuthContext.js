@@ -128,15 +128,31 @@ export const AuthProvider = ({ children }) => {
 
   const logout = async () => {
     try {
+      // First clear local state to prevent UI issues
+      setUser(null);
+      setUserRole(null);
+      setSession(null);
+
       const { error } = await supabase.auth.signOut();
-      if (error) {
+
+      // AuthSessionMissingError is actually OK - it means session was already cleared
+      if (error && error.message !== 'Auth session missing!') {
         console.error('Logout error:', error);
+        throw error;
       }
+
+      // User and session will be cleared automatically by the auth state change listener
+      setError(null);
+      return { success: true };
     } catch (err) {
       console.error('Logout error:', err);
+      // Don't show error for AuthSessionMissingError since it's expected
+      if (err.message !== 'Auth session missing!') {
+        setError('Çıkış yapılırken hata oluştu');
+      }
+      // Still return success for AuthSessionMissingError
+      return { success: true };
     }
-    // User and session will be cleared automatically by the auth state change listener
-    setError(null);
   };
 
   const signUp = async (credentials) => {

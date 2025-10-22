@@ -19,7 +19,7 @@ import { useNotification } from '../contexts/NotificationContext';
 import { useNavigate, useParams } from 'react-router-dom';
 
 const ProductDetail = () => {
-  const { user } = useAuth();
+  const { user, userRole } = useAuth();
   const { showSuccess, showError } = useNotification();
   const navigate = useNavigate();
   const { productId } = useParams();
@@ -337,7 +337,7 @@ const ProductDetail = () => {
         });
 
         // Update product stock
-        await productsAPI.updateProduct(productId, { stock: newStock });
+        await productsAPI.updateProduct(productId, { stock: newStock }, user?.id, userRole);
 
         showSuccess('Satış başarıyla güncellendi!');
       } else {
@@ -514,11 +514,11 @@ const ProductDetail = () => {
               {carStockLoading ? 'Yükleniyor...' : 'Geri Transfer'}
             </button>
             <button
-              onClick={() => setShowSalesModal(true)}
-              className="inline-flex items-center px-4 py-2 border border-transparent text-sm font-medium rounded-lg shadow-sm text-white bg-green-600 hover:bg-green-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-green-500 transition-colors"
+            onClick={() => setShowSalesModal(true)}
+            className="inline-flex items-center px-4 py-2 border border-transparent text-sm font-medium rounded-lg shadow-sm text-white bg-green-600 hover:bg-green-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-green-500 transition-colors"
             >
-              <ShoppingCart className="w-4 h-4 mr-2" />
-              Satış Yap
+            <ShoppingCart className="w-4 h-4 mr-2" />
+            Satış Yap
             </button>
           </div>
         </div>
@@ -553,27 +553,33 @@ const ProductDetail = () => {
               </div>
             </div>
 
+            {/* Hide total quantity for warehouse role */}
+            {userRole !== 'warehouse' && (
             <div className="flex items-center space-x-3">
               <div className="flex-shrink-0">
                 <TrendingUp className="h-6 w-6 text-purple-600" />
-              </div>
-              <div>
-                <dt className="text-xs font-medium text-gray-500 uppercase">Toplam Adet</dt>
-                <dd className="text-lg font-bold text-gray-900">{salesStats.totalQuantity}</dd>
-              </div>
             </div>
+            <div>
+                <dt className="text-xs font-medium text-gray-500 uppercase">Toplam Adet</dt>
+                  <dd className="text-lg font-bold text-gray-900">{salesStats.totalQuantity}</dd>
+                </div>
+              </div>
+            )}
 
+            {/* Hide revenue info for warehouse role */}
+            {userRole !== 'warehouse' && (
             <div className="flex items-center space-x-3">
               <div className="flex-shrink-0 h-6 w-6 flex items-center justify-center rounded-full bg-blue-100 text-blue-600">
                 <span className="font-bold text-sm">₺</span>
-              </div>
-              <div>
-                <dt className="text-xs font-medium text-gray-500 uppercase">Toplam Ciro</dt>
-                <dd className="text-lg font-bold text-gray-900">
-                  ₺{salesStats.totalRevenue.toLocaleString('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-                </dd>
-              </div>
             </div>
+            <div>
+            <dt className="text-xs font-medium text-gray-500 uppercase">Toplam Ciro</dt>
+              <dd className="text-lg font-bold text-gray-900">
+                  ₺{salesStats.totalRevenue.toLocaleString('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                  </dd>
+                </div>
+              </div>
+            )}
           </div>
         </div>
 
@@ -658,10 +664,10 @@ const ProductDetail = () => {
               <table className="min-w-full divide-y divide-gray-200 text-sm">
                 <thead className="bg-gray-50">
                   <tr className="border-b border-gray-200">
-                    <th className="px-3 py-2 text-left text-xs font-semibold text-gray-700 uppercase tracking-wider">Tarih</th>
-                    <th className="px-3 py-2 text-center text-xs font-semibold text-gray-700 uppercase tracking-wider">Miktar</th>
-                    <th className="px-3 py-2 text-right text-xs font-semibold text-gray-700 uppercase tracking-wider">Birim Fiyat</th>
-                    <th className="px-3 py-2 text-right text-xs font-semibold text-gray-700 uppercase tracking-wider">Toplam Fiyat</th>
+                  <th className="px-3 py-2 text-left text-xs font-semibold text-gray-700 uppercase tracking-wider">Tarih</th>
+                  <th className="px-3 py-2 text-center text-xs font-semibold text-gray-700 uppercase tracking-wider">Miktar</th>
+                  <th className="px-3 py-2 text-right text-xs font-semibold text-gray-700 uppercase tracking-wider">Birim Fiyat</th>
+                  <th className="px-3 py-2 text-right text-xs font-semibold text-gray-700 uppercase tracking-wider">Toplam Fiyat</th>
                     <th className="px-3 py-2 text-center text-xs font-semibold text-gray-700 uppercase tracking-wider">İşlemler</th>
                   </tr>
                 </thead>
@@ -678,39 +684,39 @@ const ProductDetail = () => {
                           </div>
                         </td>
                         <td className="px-3 py-2 whitespace-nowrap text-center">
-                          <div className="text-sm font-semibold text-gray-900">
-                            {sale.quantity}
-                          </div>
+                        <div className="text-sm font-semibold text-gray-900">
+                        {sale.quantity}
+                        </div>
                         </td>
                         <td className="px-3 py-2 whitespace-nowrap text-right">
                         <div className="text-sm text-gray-900 flex items-center justify-end">
                         <span>{parseFloat(sale.unit_price).toFixed(2)}</span>
-                          <span className="ml-1">₺</span>
-                          </div>
+                        <span className="ml-1">₺</span>
+                        </div>
                         </td>
                         <td className="px-3 py-2 whitespace-nowrap text-right">
                         <div className="text-sm font-bold text-green-600 flex items-center justify-end">
-                          <span>{parseFloat(sale.total_price).toFixed(2)}</span>
-                            <span className="ml-1">₺</span>
-                          </div>
+                        <span>{parseFloat(sale.total_price).toFixed(2)}</span>
+                           <span className="ml-1">₺</span>
+                        </div>
                         </td>
                         <td className="px-3 py-2 whitespace-nowrap text-center">
-                          <div className="flex items-center justify-end space-x-2">
-                            <button
-                              onClick={() => handleEditSale(sale)}
-                              className="inline-flex items-center px-2 py-1 border border-transparent text-xs font-medium rounded text-blue-700 bg-blue-100 hover:bg-blue-200 focus:outline-none focus:ring-1 focus:ring-blue-500 transition-colors"
-                              title="Düzenle"
-                            >
-                              <Edit className="w-3 h-3" />
-                            </button>
-                            <button
-                              onClick={() => handleDeleteSale(sale.id)}
-                              className="inline-flex items-center px-2 py-1 border border-transparent text-xs font-medium rounded text-red-700 bg-red-100 hover:bg-red-200 focus:outline-none focus:ring-1 focus:ring-red-500 transition-colors"
-                              title="Sil"
-                            >
-                              <Trash2 className="w-3 h-3" />
-                            </button>
-                          </div>
+                        <div className="flex items-center justify-end space-x-2">
+                        <button
+                        onClick={() => handleEditSale(sale)}
+                        className="inline-flex items-center px-2 py-1 border border-transparent text-xs font-medium rounded text-blue-700 bg-blue-100 hover:bg-blue-200 focus:outline-none focus:ring-1 focus:ring-blue-500 transition-colors"
+                        title="Düzenle"
+                        >
+                        <Edit className="w-3 h-3" />
+                        </button>
+                        <button
+                        onClick={() => handleDeleteSale(sale.id)}
+                        className="inline-flex items-center px-2 py-1 border border-transparent text-xs font-medium rounded text-red-700 bg-red-100 hover:bg-red-200 focus:outline-none focus:ring-1 focus:ring-red-500 transition-colors"
+                        title="Sil"
+                        >
+                        <Trash2 className="w-3 h-3" />
+                        </button>
+                        </div>
                         </td>
                       </tr>
                     ))
@@ -895,41 +901,41 @@ const ProductDetail = () => {
                         <div>
                           <label className="block text-sm font-medium text-gray-700 mb-2">
                             Birim Fiyat (₺) <span className="text-red-500">*</span>
-                          </label>
-                          <div className="relative">
-                            <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+                        </label>
+                        <div className="relative">
+                        <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
                               <span className="text-gray-500 sm:text-sm">₺</span>
-                            </div>
-                            <input
-                              type="number"
-                              name="unitPrice"
-                              value={salesFormData.unitPrice}
-                              onChange={handleSalesInputChange}
-                              step="0.01"
-                              min="0"
-                              required
-                              className="w-full pl-8 pr-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-green-500 focus:border-transparent"
-                              placeholder="0.00"
-                            />
-                          </div>
+                        </div>
+                        <input
+                          type="number"
+                            name="unitPrice"
+                          value={salesFormData.unitPrice}
+                          onChange={handleSalesInputChange}
+                          step="0.01"
+                          min="0"
+                          required
+                          className="w-full pl-8 pr-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-green-500 focus:border-transparent"
+                          placeholder="0.00"
+                        />
+                        </div>
                         </div>
 
                         <div>
                           <label className="block text-sm font-medium text-gray-700 mb-2">
                             Toplam Fiyat (₺)
-                          </label>
-                          <div className="relative">
-                            <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+                        </label>
+                        <div className="relative">
+                        <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
                               <span className="text-gray-500 sm:text-sm">₺</span>
-                            </div>
-                            <input
-                              type="number"
-                              name="totalPrice"
-                              value={salesFormData.totalPrice}
-                              readOnly
-                              className="w-full pl-8 pr-4 py-3 border border-gray-300 rounded-lg bg-gray-100 text-lg font-semibold text-green-600"
-                            />
-                          </div>
+                        </div>
+                        <input
+                          type="number"
+                            name="totalPrice"
+                          value={salesFormData.totalPrice}
+                          readOnly
+                          className="w-full pl-8 pr-4 py-3 border border-gray-300 rounded-lg bg-gray-100 text-lg font-semibold text-green-600"
+                        />
+                        </div>
                         </div>
 
                   </div>

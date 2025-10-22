@@ -20,12 +20,13 @@ import { useNavigate } from 'react-router-dom';
 
 
 const Products = () => {
-  const { 
-    user, 
-    isWarehouse, 
-    canCreateProduct, 
-    canUpdateProduct, 
-    canDeleteProduct,
+  const {
+  user,
+  userRole,
+  isWarehouse,
+  canCreateProduct,
+  canUpdateProduct,
+  canDeleteProduct,
     canEditProductPrices
   } = useAuth();
   const { showSuccess, showError } = useNotification();
@@ -172,10 +173,10 @@ const Products = () => {
     e.preventDefault();
     try {
       if (showEditModal && selectedProduct) {
-        await productsAPI.updateProduct(selectedProduct.id, formData, user?.id);
-        showSuccess('Ürün bilgileri başarıyla güncellendi!');
+      await productsAPI.updateProduct(selectedProduct.id, formData, user?.id, userRole);
+      showSuccess('Ürün bilgileri başarıyla güncellendi!');
       } else {
-        await productsAPI.createProduct(formData, user?.id);
+      await productsAPI.createProduct(formData, user?.id, userRole);
       }
       
       resetForm();
@@ -400,7 +401,7 @@ const Products = () => {
 
 
         {/* Products Table */}
-        <div className="flex-1 bg-white laptop-optimized-table">
+        <div className="flex-1 bg-white laptop-optimized-table overflow-y-auto">
           {loading ? (
             <div className="p-12 text-center">
               <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600 mx-auto"></div>

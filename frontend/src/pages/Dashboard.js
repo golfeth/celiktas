@@ -395,9 +395,8 @@ const Dashboard = () => {
 
     return (
         <div className="min-h-screen bg-gray-50">
-            <PageToolbar
-                title="Dashboard"
-                subtitle={getDateRangeText()}
+        <PageToolbar
+        subtitle={getDateRangeText()}
                 actions={[
                     {
                         label: 'Bugün',

@@ -42,25 +42,21 @@ const TransactionTracking = () => {
   const filteredBalanceTransactions = paidBalanceTransactions;
   const filteredSales = sales;
 
-  // Calculate summary data
-  const calculateSummary = useCallback(() => {
+  // Calculate summary data - moved directly into useEffect to avoid infinite loops
+  useEffect(() => {
     const payments = paidBalanceTransactions;
     const salesData = sales;
     const transfersData = carTransfers;
-    
+
     const paymentsTotal = payments.reduce((sum, transaction) => sum + transaction.amount, 0);
     const salesTotal = salesData.reduce((sum, sale) => sum + sale.amount, 0);
-    
+
     setSummary({
       payments: { count: payments.length, total: paymentsTotal },
       sales: { count: salesData.length, total: salesTotal },
       transfers: { count: transfersData.length }
     });
   }, [paidBalanceTransactions, sales, carTransfers]);
-
-  useEffect(() => {
-    calculateSummary();
-  }, [calculateSummary]);
 
   // Date formatting functions
   const formatDate = (date) => {
@@ -108,7 +104,7 @@ const TransactionTracking = () => {
   const fetchData = useCallback(async (showErrorToast = true) => {
     try {
       setLoading(true);
-      
+
       const searchParams = {
         customerSearch: '',
         productSearch: ''
@@ -116,7 +112,7 @@ const TransactionTracking = () => {
 
       let data;
       let transfersData;
-      
+
       switch (dateFilter) {
         case 'daily':
           data = await transactionAPI.getDailyData(currentDate, searchParams);
@@ -177,8 +173,7 @@ const TransactionTracking = () => {
     } finally {
       setLoading(false);
     }
-  }, [currentDate, dateFilter, showError]);
-
+  }, [currentDate, dateFilter]); // showError is stable from useNotification hook
 
   const handleRefresh = () => {
     fetchData();
@@ -187,23 +182,87 @@ const TransactionTracking = () => {
   // Fetch data when component mounts or date filter changes
   useEffect(() => {
     fetchData();
-  }, [fetchData]);
+  }, [currentDate, dateFilter]); // Directly depend on the state values instead of the callback
 
 
 
   // Auto-refresh effect - refresh every 30 seconds
   useEffect(() => {
     const interval = setInterval(() => {
-      fetchData(false); // Don't show error toast for auto-refresh
+      // Directly call fetchData without depending on the callback reference
+      (async () => {
+        try {
+          const searchParams = {
+            customerSearch: '',
+            productSearch: ''
+          };
+
+          let data;
+          let transfersData;
+
+          switch (dateFilter) {
+            case 'daily':
+              data = await transactionAPI.getDailyData(currentDate, searchParams);
+              transfersData = await transactionAPI.getCarTransfers({
+                startDate: new Date(currentDate).setHours(0, 0, 0, 0),
+                endDate: new Date(currentDate).setHours(23, 59, 59, 999),
+                limit: 50
+              });
+              break;
+            case 'weekly':
+              data = await transactionAPI.getWeeklyData(currentDate, searchParams);
+              const end = new Date(currentDate);
+              end.setHours(23, 59, 59, 999);
+              const start = new Date(end);
+              start.setDate(start.getDate() - 6);
+              start.setHours(0, 0, 0, 0);
+              transfersData = await transactionAPI.getCarTransfers({
+                startDate: start.toISOString(),
+                endDate: end.toISOString(),
+                limit: 100
+              });
+              break;
+            case 'monthly':
+              data = await transactionAPI.getMonthlyData(currentDate, searchParams);
+              const selectedDate = new Date(currentDate);
+              const year = selectedDate.getFullYear();
+              const month = selectedDate.getMonth();
+              const monthStart = new Date(year, month, 1);
+              monthStart.setHours(0, 0, 0, 0);
+              const monthEnd = new Date(year, month + 1, 0);
+              monthEnd.setHours(23, 59, 59, 999);
+              transfersData = await transactionAPI.getCarTransfers({
+                startDate: monthStart.toISOString(),
+                endDate: monthEnd.toISOString(),
+                limit: 200
+              });
+              break;
+            default:
+              data = await transactionAPI.getDailyData(currentDate, searchParams);
+              transfersData = await transactionAPI.getCarTransfers({
+                startDate: new Date(currentDate).setHours(0, 0, 0, 0),
+                endDate: new Date(currentDate).setHours(23, 59, 59, 999),
+                limit: 50
+              });
+          }
+
+          setBalanceTransactions(data.balanceTransactions);
+          setSales(data.sales);
+          setCarTransfers(transfersData.data.transfers);
+        } catch (error) {
+          console.error('Auto-refresh error:', error);
+          // Don't show error toast for auto-refresh
+        }
+      })();
     }, 30000); // Refresh every 30 seconds
-    
+
     setRefreshInterval(interval);
-    
+
     return () => {
       clearInterval(interval);
       setRefreshInterval(null);
     };
-  }, [fetchData]);
+  }, [currentDate, dateFilter]); // Only depend on date-related state
 
   // Cleanup on unmount
   useEffect(() => {

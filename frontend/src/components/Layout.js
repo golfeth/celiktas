@@ -22,6 +22,7 @@ const Layout = ({ children, pageTitle }) => {
   const [isStockMenuOpen, setIsStockMenuOpen] = useState(false);
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
   const [isHovered, setIsHovered] = useState(false);
+  const [isLoggingOut, setIsLoggingOut] = useState(false);
 
   const mainNavigationBeforeStock = [
     { name: 'Özet', href: '/', icon: Home, permission: 'dashboard' },
@@ -43,8 +44,21 @@ const Layout = ({ children, pageTitle }) => {
   ].filter(item => !item.permission || hasPermission(item.permission));
 
   const handleLogout = async () => {
-    await logout();
-    navigate('/login');
+    setIsLoggingOut(true);
+    try {
+      const result = await logout();
+      if (result.success) {
+        // Auth state change will automatically redirect via PermissionRoute
+        // Navigate to login as fallback after a short delay to ensure state is cleared
+        setTimeout(() => {
+          navigate('/login');
+        }, 100);
+      }
+    } catch (error) {
+      console.error('Logout failed:', error);
+    } finally {
+      setIsLoggingOut(false);
+    }
   };
 
   const isActive = (href) => {
@@ -245,10 +259,15 @@ const Layout = ({ children, pageTitle }) => {
                   </div>
                   <button
                     onClick={handleLogout}
-                    className="flex items-center space-x-1 text-sm text-gray-500 hover:text-gray-700 px-2 py-1 rounded-md hover:bg-gray-100"
+                    disabled={isLoggingOut}
+                  className="flex items-center space-x-1 text-sm text-gray-500 hover:text-gray-700 px-2 py-1 rounded-md hover:bg-gray-100 disabled:opacity-50 disabled:cursor-not-allowed"
                   >
-                    <LogOut size={16} className="w-4 h-4" />
-                    <span>Çıkış</span>
+                    {isLoggingOut ? (
+                  <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-gray-500 mr-1"></div>
+                  ) : (
+                  <LogOut size={16} className="w-4 h-4" />
+                  )}
+                  <span>{isLoggingOut ? 'Çıkış yapılıyor...' : 'Çıkış'}</span>
                   </button>
                 </div>
               </div>

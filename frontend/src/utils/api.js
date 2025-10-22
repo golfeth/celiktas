@@ -95,7 +95,7 @@ export const productsAPI = {
     return { data };
   },
 
-  createProduct: async (productData, userId = null) => {
+  createProduct: async (productData, userId = null, userRole = null) => {
     // Normalize and ensure unique product_code
     const normalizeCode = (code) => {
       if (code === undefined || code === null) return null;
@@ -155,14 +155,23 @@ export const productsAPI = {
       image_url: productData.image_url,
       is_active: productData.is_active !== false,
       cost: toDecimalOrNull(productData.cost),
-      price: toDecimalOrNull(productData.price),
       stock: toIntegerOrZero(productData.stock),
       min_stock: toIntegerOrZero(productData.min_stock),
       created_by: userId || null
     };
 
+    // Handle price based on user role
+    // Warehouse role can only view prices, not edit them
+    if (userRole === 'warehouse') {
+      // Warehouse cannot set/edit prices, so we set a default value
+      supabaseData.price = 0;
+    } else {
+      // Admin and other roles can set prices
+      supabaseData.price = toDecimalOrNull(productData.price) || 0;
+    }
+
     console.log('Creating product with data:', { ...supabaseData });
-    
+
     const { data, error } = await supabase
       .from('products')
       .insert([supabaseData])
@@ -176,7 +185,7 @@ export const productsAPI = {
     return { data };
   },
 
-  updateProduct: async (id, productData, userId = null) => {
+  updateProduct: async (id, productData, userId = null, userRole = null) => {
     const normalizeCode = (code) => {
       if (code === undefined || code === null) return null;
       const trimmed = String(code).trim();
@@ -235,11 +244,20 @@ export const productsAPI = {
       image_url: productData.image_url,
       is_active: productData.is_active !== false,
       cost: toDecimalOrNull(productData.cost),
-      price: toDecimalOrNull(productData.price),
       stock: toIntegerOrZero(productData.stock),
       min_stock: toIntegerOrZero(productData.min_stock),
       updated_by: userId || null
     };
+
+    // Handle price based on user role
+    // Warehouse role can only view prices, not edit them
+    if (userRole === 'warehouse') {
+      // Don't update price for warehouse role
+      // Price will remain unchanged in the database
+    } else {
+      // Admin and other roles can update prices
+      supabaseData.price = toDecimalOrNull(productData.price) || 0;
+    }
     
     const { data, error } = await supabase
       .from('products')
