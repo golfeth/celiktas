@@ -1657,6 +1657,18 @@ export const salesAPI = {
   // Create a new sale
   createSale: async (saleData, userId) => {
     try {
+      // First get current stock to create movement record
+      const { data: product, error: fetchError } = await supabase
+        .from('products')
+        .select('stock')
+        .eq('id', saleData.productId)
+        .single();
+
+      if (fetchError) throw fetchError;
+
+      const previousStock = product.stock || 0;
+      const newStock = saleData.newStock;
+
       const { data, error } = await supabase
         .from('sales')
         .insert([{
@@ -1676,12 +1688,30 @@ export const salesAPI = {
       // Update product stock
       const { error: stockError } = await supabase
         .from('products')
-        .update({ 
-          stock: saleData.newStock 
+        .update({
+          stock: newStock
         })
         .eq('id', saleData.productId);
 
       if (stockError) throw stockError;
+
+      // Create stock movement record for sale (out)
+      try {
+        await stockMovementsAPI.create({
+          productId: saleData.productId,
+          movementType: 'out',
+          quantity: saleData.quantity,
+          previousStock: previousStock,
+          newStock: newStock,
+          referenceType: 'sale',
+          referenceId: data.id,
+          notes: `Satış - ${saleData.quantity} adet`,
+          createdBy: userId
+        });
+      } catch (movementError) {
+        console.error('Stock movement creation error for sale:', movementError);
+        // Don't throw error, just log it
+      }
 
       return { data };
     } catch (error) {
@@ -2008,6 +2038,18 @@ export const carSalesAPI = {
       const { data: { user: currentUser }, error: userError } = await supabase.auth.getUser();
       if (userError) throw userError;
 
+      // First get current stock to create movement record
+      const { data: product, error: fetchError } = await supabase
+        .from('products')
+        .select('stock')
+        .eq('id', saleData.productId)
+        .single();
+
+      if (fetchError) throw fetchError;
+
+      const previousStock = product.stock || 0;
+      const newStock = previousStock - saleData.quantity;
+
       const { data, error } = await supabase
         .from('car_sales')
         .insert([{
@@ -2020,10 +2062,38 @@ export const carSalesAPI = {
           notes: saleData.notes || null,
           created_by: currentUser?.id
         }])
-        .select(`*, products(id, name, brand, product_code), cars(id, plate)`) 
+        .select(`*, products(id, name, brand, product_code), cars(id, plate)`)
         .single();
 
       if (error) throw error;
+
+      // Update product stock
+      const { error: stockError } = await supabase
+        .from('products')
+        .update({
+          stock: newStock
+        })
+        .eq('id', saleData.productId);
+
+      if (stockError) throw stockError;
+
+      // Create stock movement record for car sale (out)
+      try {
+        await stockMovementsAPI.create({
+          productId: saleData.productId,
+          movementType: 'out',
+          quantity: saleData.quantity,
+          previousStock: previousStock,
+          newStock: newStock,
+          referenceType: 'car_sale',
+          referenceId: data.id,
+          notes: `Araç Satışı - ${saleData.quantity} adet`,
+          createdBy: currentUser?.id
+        });
+      } catch (movementError) {
+        console.error('Stock movement creation error for car sale:', movementError);
+        // Don't throw error, just log it
+      }
 
       return { data };
     } catch (error) {
