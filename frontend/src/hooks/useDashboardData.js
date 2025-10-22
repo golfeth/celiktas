@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useCallback } from 'react';
 import { customersAPI, productsAPI, dashboardAPI, salesAPI } from '../utils/api';
 
 const useDashboardData = (userRole, showError) => {

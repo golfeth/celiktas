@@ -61,14 +61,7 @@ const TransactionTracking = () => {
         });
     }, [paidBalanceTransactions, sales, carTransfers]);
 
-    // Date formatting functions
-    const formatDate = (date) => {
-        const options = {
-            year: 'numeric',
-            month: 'long'
-        };
-        return date.toLocaleDateString('tr-TR', options);
-    };
+
 
     const formatDateShort = (date) => {
         const options = {
@@ -176,7 +169,7 @@ const TransactionTracking = () => {
         } finally {
             setLoading(false);
         }
-    }, [currentDate, dateFilter]); // showError is stable from useNotification hook
+    }, [currentDate, dateFilter, showError]);
 
     const handleRefresh = () => {
         fetchData();
@@ -185,7 +178,7 @@ const TransactionTracking = () => {
     // Fetch data when component mounts or date filter changes
     useEffect(() => {
         fetchData();
-    }, [currentDate, dateFilter]); // Directly depend on the state values instead of the callback
+    }, [fetchData]); // Depend on the callback to avoid stale closures
 
 
 

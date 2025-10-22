@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import DatePicker from 'react-datepicker';
 import { tr } from 'date-fns/locale';
 import 'react-datepicker/dist/react-datepicker.css';
@@ -9,7 +9,6 @@ import {
     Trash2,
     X,
     Award,
-    Calendar as CalendarIcon,
     ChevronLeft,
     ChevronRight
 } from 'lucide-react';
@@ -118,7 +117,7 @@ const Bonuses = () => {
     }, [bonuses]);
 
     // Fetch data
-    const fetchEmployees = async () => {
+    const fetchEmployees = useCallback(async () => {
         try {
             const response = await employeesAPI.getEmployees();
             setEmployees(response.data.employees || []);
@@ -126,9 +125,9 @@ const Bonuses = () => {
             console.error('Error fetching employees:', error);
             showError('Çalışanlar yüklenirken hata oluştu');
         }
-    };
+    }, [showError]);
 
-    const fetchBonuses = async () => {
+    const fetchBonuses = useCallback(async () => {
         try {
             setLoading(true);
             const response = await employeeBonusesAPI.getBonuses({
@@ -144,18 +143,18 @@ const Bonuses = () => {
         } finally {
             setLoading(false);
         }
-    };
+    }, [startDate, endDate, showError]);
 
     // Initial load
     useEffect(() => {
         if (userRole !== 'admin') return;
         fetchEmployees();
-    }, [userRole]);
+    }, [userRole, fetchEmployees]);
 
     useEffect(() => {
         if (userRole !== 'admin') return;
         fetchBonuses();
-    }, [userRole, startDate, endDate]);
+    }, [userRole, fetchBonuses]);
 
     // Employee form handlers
     const handleEmployeeFormChange = (e) => {

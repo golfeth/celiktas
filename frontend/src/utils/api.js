@@ -366,7 +366,7 @@ export const productsAPI = {
 
   getProductStats: async (params = {}) => {
     try {
-      const { dateRange = 'today', selectedDate = new Date(), startDate: providedStartDate, endDate: providedEndDate } = params;
+      const { dateRange = 'today', startDate: providedStartDate, endDate: providedEndDate } = params;
       
       // Use provided date range or calculate based on filter
       let startDate, endDate;

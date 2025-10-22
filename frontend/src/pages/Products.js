@@ -1,17 +1,15 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import {
-    Package,
-    Plus,
-    Search,
-    Edit,
-    Trash2,
-    AlertTriangle,
-    Eye,
-    RefreshCw,
-    TrendingUp,
-    ShoppingCart
+Package,
+Plus,
+Search,
+Edit,
+Trash2,
+AlertTriangle,
+Eye,
+RefreshCw
 } from 'lucide-react';
-import { productsAPI, stockMovementsAPI } from '../utils/api';
+import { productsAPI } from '../utils/api';
 import { useAuth } from '../contexts/AuthContext';
 import { useNotification } from '../contexts/NotificationContext';
 import PageToolbar from '../components/PageToolbar';
@@ -48,13 +46,7 @@ const Products = () => {
     const [sortField, setSortField] = useState('name');
     const [sortDirection, setSortDirection] = useState('asc');
 
-    // Stock movements state
-    const [startDate, setStartDate] = useState('');
-    const [endDate, setEndDate] = useState('');
-    const [stockMovements, setStockMovements] = useState([]);
-    const [movementSummary, setMovementSummary] = useState({ in: 0, out: 0 });
-    const [showMovementModal, setShowMovementModal] = useState(false);
-    const [selectedMovementType, setSelectedMovementType] = useState(null);
+
 
     // Form state for textile products
     const [formData, setFormData] = useState({
@@ -129,42 +121,9 @@ const Products = () => {
         }
     }, [currentPage, debouncedSearchTerm, showLowStock, sortField, sortDirection]);
 
-    // Fetch stock movements
-    const fetchStockMovements = useCallback(async () => {
-        try {
-            const params = {};
 
-            // Add date filters if dates are selected
-            if (startDate && endDate) {
-                params.startDate = new Date(startDate).toISOString();
-                params.endDate = new Date(endDate).toISOString();
-            }
 
-            const response = await stockMovementsAPI.getAll(params);
-            const movements = response.data;
 
-            // Calculate summary
-            const summary = movements.reduce((acc, movement) => {
-                if (movement.movement_type === 'in' || movement.movement_type === 'transfer_in') {
-                    acc.in += movement.quantity;
-                } else if (movement.movement_type === 'out' || movement.movement_type === 'transfer_out') {
-                    acc.out += movement.quantity;
-                }
-                return acc;
-            }, { in: 0, out: 0 });
-
-            setStockMovements(movements);
-            setMovementSummary(summary);
-        } catch (error) {
-            console.error('Fetch stock movements error:', error);
-            showError('Stok hareketleri yüklenirken hata oluştu');
-        }
-    }, [startDate, endDate, showError]);
-
-    // Separate effect for initial load
-    useEffect(() => {
-        fetchStockMovements();
-    }, []); // Empty dependency array for initial load
 
     // Fetch filter options
     const fetchFilters = async () => {
@@ -203,11 +162,6 @@ const Products = () => {
         fetchFilters();
     }, []);
 
-    // Fetch stock movements when dates change
-    useEffect(() => {
-        fetchStockMovements();
-    }, [startDate, endDate]);
-
     // Handle stock addition
     const handleAddStock = async () => {
         const addAmount = parseFloat(stockToAdd) || 0;
@@ -227,9 +181,6 @@ const Products = () => {
                 setFormData(prev => ({ ...prev, stock: newStock.toString() }));
                 setStockToAdd('');
                 showSuccess(`${addAmount} adet stok eklendi. Yeni stok: ${newStock}`);
-
-                // Refresh stock movements
-                fetchStockMovements();
             } catch (error) {
                 console.error('Add stock error:', error);
                 showError('Stok eklenirken hata oluştu');
@@ -363,8 +314,7 @@ const Products = () => {
             totalProducts,
             lowStockProducts,
             totalValueByCost,
-            totalValueByPrice,
-            movementSummary
+            totalValueByPrice
         };
     };
 
@@ -376,7 +326,7 @@ const Products = () => {
             <div className="flex-1 flex flex-col min-h-0">
                 {/* Stats Cards */}
                 <div className="px-4 sm:px-6 py-3 bg-white border-b border-gray-200">
-                    <div className={`grid grid-cols-1 gap-4 ${isWarehouse() ? 'md:grid-cols-3' : 'lg:grid-cols-6 md:grid-cols-3'}`}>
+                    <div className={`grid grid-cols-1 gap-4 ${isWarehouse() ? 'md:grid-cols-2' : 'lg:grid-cols-4 md:grid-cols-2'}`}>
                         <div className="flex items-center space-x-3">
                             <div className="flex-shrink-0">
                                 <Package className="h-6 w-6 text-blue-600" />
@@ -394,39 +344,6 @@ const Products = () => {
                             <div>
                                 <dt className="text-xs font-medium text-gray-500 uppercase">Stok Dışı</dt>
                                 <dd className="text-lg font-bold text-gray-900">{stats.lowStockProducts}</dd>
-                            </div>
-                        </div>
-
-                        {/* Stock Movements Cards */}
-                        <div
-                            className="flex items-center space-x-3 cursor-pointer hover:bg-gray-50 transition-colors p-2 rounded-lg"
-                            onClick={() => {
-                                setSelectedMovementType('in');
-                                setShowMovementModal(true);
-                            }}
-                        >
-                            <div className="flex-shrink-0">
-                                <TrendingUp className="h-6 w-6 text-green-600" />
-                            </div>
-                            <div>
-                                <dt className="text-xs font-medium text-gray-500 uppercase">Giriş</dt>
-                                <dd className="text-lg font-bold text-green-600">{stats.movementSummary?.in || 0}</dd>
-                            </div>
-                        </div>
-
-                        <div
-                            className="flex items-center space-x-3 cursor-pointer hover:bg-gray-50 transition-colors p-2 rounded-lg"
-                            onClick={() => {
-                                setSelectedMovementType('out');
-                                setShowMovementModal(true);
-                            }}
-                        >
-                            <div className="flex-shrink-0">
-                                <ShoppingCart className="h-6 w-6 text-red-600" />
-                            </div>
-                            <div>
-                                <dt className="text-xs font-medium text-gray-500 uppercase">Çıkış</dt>
-                                <dd className="text-lg font-bold text-red-600">{stats.movementSummary?.out || 0}</dd>
                             </div>
                         </div>
 
@@ -487,25 +404,6 @@ const Products = () => {
                             className="w-full rounded-lg border border-gray-200 bg-gray-50 py-2 pl-9 pr-3 text-sm text-gray-700 placeholder-gray-400 focus:border-blue-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-200"
                             value={searchTerm}
                             onChange={(e) => setSearchTerm(e.target.value)}
-                        />
-                    </div>
-
-                    {/* Date Range Filters */}
-                    <div className="flex items-center gap-2">
-                        <input
-                            type="date"
-                            value={startDate}
-                            onChange={(e) => setStartDate(e.target.value)}
-                            className="rounded-lg border border-gray-200 bg-gray-50 px-3 py-2 text-sm text-gray-700 focus:border-blue-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-200"
-                            placeholder="Başlangıç tarihi"
-                        />
-                        <span className="text-gray-500">-</span>
-                        <input
-                            type="date"
-                            value={endDate}
-                            onChange={(e) => setEndDate(e.target.value)}
-                            className="rounded-lg border border-gray-200 bg-gray-50 px-3 py-2 text-sm text-gray-700 focus:border-blue-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-200"
-                            placeholder="Bitiş tarihi"
                         />
                     </div>
 
@@ -937,145 +835,7 @@ const Products = () => {
                 </div>
             )}
 
-            {/* Stock Movements Modal */}
-            {showMovementModal && (
-                <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center p-4" style={{ zIndex: 60 }}>
-                    <div className="bg-white rounded-lg shadow-xl w-full max-w-4xl max-h-[90vh] overflow-hidden">
-                        {/* Modal Header */}
-                        <div className="bg-gradient-to-r from-blue-600 to-blue-700 px-6 py-4">
-                            <div className="flex items-center justify-between">
-                                <div className="flex items-center space-x-3">
-                                    {selectedMovementType === 'in' ? (
-                                        <TrendingUp className="h-6 w-6 text-white" />
-                                    ) : (
-                                        <ShoppingCart className="h-6 w-6 text-white" />
-                                    )}
-                                    <h2 className="text-xl font-semibold text-white">
-                                        {selectedMovementType === 'in' ? 'Stok Giriş Hareketleri' : 'Stok Çıkış Hareketleri'}
-                                    </h2>
-                                </div>
-                                <button
-                                    type="button"
-                                    onClick={() => {
-                                        setShowMovementModal(false);
-                                        setSelectedMovementType(null);
-                                    }}
-                                    className="text-blue-100 hover:text-white transition-colors"
-                                >
-                                    ×
-                                </button>
-                            </div>
-                        </div>
-
-                        {/* Modal Body */}
-                        <div className="max-h-[calc(90vh-120px)] overflow-y-auto">
-                            <div className="p-6">
-                                <div className="mb-4 text-sm text-gray-600">
-                                    {startDate && endDate ? (
-                                        <>Tarih Aralığı: {startDate} - {endDate}</>
-                                    ) : (
-                                        <>Tarih Aralığı: Tüm Zaman</>
-                                    )}
-                                </div>
-
-                                {stockMovements.filter(movement =>
-                                    selectedMovementType === 'in'
-                                        ? movement.movement_type === 'in' || movement.movement_type === 'transfer_in'
-                                        : movement.movement_type === 'out' || movement.movement_type === 'transfer_out'
-                                ).length === 0 ? (
-                                    <div className="text-center py-8 text-gray-500">
-                                        <Package className="w-12 h-12 mx-auto mb-4 text-gray-300" />
-                                        <p>Bu tarih aralığında {selectedMovementType === 'in' ? 'giriş' : 'çıkış'} hareketi bulunmuyor</p>
-                                    </div>
-                                ) : (
-                                    <div className="overflow-x-auto">
-                                        <table className="min-w-full divide-y divide-gray-200 text-sm">
-                                            <thead className="bg-gray-50">
-                                                <tr>
-                                                    <th className="px-4 py-3 text-left text-xs font-semibold text-gray-700 uppercase tracking-wider">
-                                                        Ürün
-                                                    </th>
-                                                    <th className="px-4 py-3 text-left text-xs font-semibold text-gray-700 uppercase tracking-wider">
-                                                        Hareket Türü
-                                                    </th>
-                                                    <th className="px-4 py-3 text-center text-xs font-semibold text-gray-700 uppercase tracking-wider">
-                                                        Miktar
-                                                    </th>
-                                                    <th className="px-4 py-3 text-left text-xs font-semibold text-gray-700 uppercase tracking-wider">
-                                                        Tarih
-                                                    </th>
-                                                    <th className="px-4 py-3 text-left text-xs font-semibold text-gray-700 uppercase tracking-wider">
-                                                        Referans
-                                                    </th>
-                                                    <th className="px-4 py-3 text-left text-xs font-semibold text-gray-700 uppercase tracking-wider">
-                                                        Notlar
-                                                    </th>
-                                                </tr>
-                                            </thead>
-                                            <tbody className="bg-white divide-y divide-gray-200">
-                                                {stockMovements
-                                                    .filter(movement =>
-                                                        selectedMovementType === 'in'
-                                                            ? movement.movement_type === 'in' || movement.movement_type === 'transfer_in'
-                                                            : movement.movement_type === 'out' || movement.movement_type === 'transfer_out'
-                                                    )
-                                                    .map((movement) => (
-                                                        <tr key={movement.id} className="hover:bg-gray-50">
-                                                            <td className="px-4 py-3 whitespace-nowrap">
-                                                                <div className="text-sm font-medium text-gray-900">
-                                                                    {movement.products?.name || 'Bilinmeyen Ürün'}
-                                                                </div>
-                                                                <div className="text-xs text-gray-500">
-                                                                    {movement.products?.product_code || ''}
-                                                                </div>
-                                                            </td>
-                                                            <td className="px-4 py-3 whitespace-nowrap">
-                                                                <span className={`inline-flex px-2 py-1 text-xs font-semibold rounded-full ${movement.movement_type === 'in'
-                                                                    ? 'bg-green-100 text-green-800'
-                                                                    : movement.movement_type === 'out'
-                                                                        ? 'bg-red-100 text-red-800'
-                                                                        : movement.movement_type === 'transfer_in'
-                                                                            ? 'bg-blue-100 text-blue-800'
-                                                                            : 'bg-purple-100 text-purple-800'
-                                                                    }`}>
-                                                                    {movement.movement_type === 'in' ? 'Giriş' :
-                                                                        movement.movement_type === 'out' ? 'Çıkış' :
-                                                                            movement.movement_type === 'transfer_in' ? 'Transfer Giriş' :
-                                                                                movement.movement_type === 'transfer_out' ? 'Transfer Çıkış' :
-                                                                                    movement.movement_type}
-                                                                </span>
-                                                            </td>
-                                                            <td className="px-4 py-3 whitespace-nowrap text-center">
-                                                                <span className={`text-sm font-semibold ${selectedMovementType === 'in' ? 'text-green-600' : 'text-red-600'
-                                                                    }`}>
-                                                                    {movement.quantity}
-                                                                </span>
-                                                            </td>
-                                                            <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-600">
-                                                                {new Date(movement.created_at).toLocaleDateString('tr-TR')}
-                                                            </td>
-                                                            <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-600">
-                                                                {movement.reference_type === 'sale' ? 'Satış' :
-                                                                    movement.reference_type === 'car_sale' ? 'Araç Satışı' :
-                                                                        movement.reference_type === 'transfer' ? 'Transfer' :
-                                                                            movement.reference_type === 'car_transfer' ? 'Araç Transferi' :
-                                                                                movement.reference_type === 'manual_adjustment' ? 'Manuel Düzenleme' :
-                                                                                    movement.reference_type || '-'}
-                                                            </td>
-                                                            <td className="px-4 py-3 text-sm text-gray-600 max-w-xs truncate">
-                                                                {movement.notes || '-'}
-                                                            </td>
-                                                        </tr>
-                                                    ))}
-                                            </tbody>
-                                        </table>
-                                    </div>
-                                )}
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            )}
+            
 
 
         </div>
