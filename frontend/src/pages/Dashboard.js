@@ -1,6 +1,9 @@
 // Dashboard component - Refactored into smaller components
 import React, { useState, useEffect } from 'react';
-import { Users, Package } from 'lucide-react';
+import DatePicker from 'react-datepicker';
+import { tr } from 'date-fns/locale';
+import 'react-datepicker/dist/react-datepicker.css';
+import { Users, Package, ChevronLeft, ChevronRight, RefreshCw } from 'lucide-react';
 import { dashboardAPI } from '../utils/api';
 import { useAuth } from '../contexts/AuthContext';
 import { useNotification } from '../contexts/NotificationContext';
@@ -26,14 +29,16 @@ const Dashboard = () => {
     } = useDashboardData(userRole, showError);
 
     const {
-        dateFilter,
-        selectedDate,
         startDate,
         endDate,
-        handleDateFilterChange,
-        handleDateChange,
+        setStartDate,
+        setEndDate,
+        handlePreviousPeriod,
+        handleNextPeriod,
         getDateRangeText
     } = useDashboardFilters(userRole, fetchAdminDashboardData);
+
+    const dateFilter = { startDate, endDate };
 
     // Modal state'leri
     const [showActiveCustomersModal, setShowActiveCustomersModal] = useState(false);
@@ -73,8 +78,8 @@ const Dashboard = () => {
 
     // Effect to initialize data
     useEffect(() => {
-        fetchDashboardData(dateFilter, selectedDate, startDate, endDate);
-    }, [fetchDashboardData, dateFilter, selectedDate, startDate, endDate]);
+        fetchDashboardData(startDate, endDate);
+    }, [fetchDashboardData, startDate, endDate]);
 
     // Effect to initialize service form draft
     useEffect(() => {
@@ -127,8 +132,6 @@ const Dashboard = () => {
         setLoadingCarSoldProducts(true);
         try {
             const response = await dashboardAPI.getCarSoldProductsQuantity({
-                dateRange: dateFilter,
-                selectedDate: selectedDate,
                 startDate: startDate,
                 endDate: endDate
             });
@@ -149,7 +152,7 @@ const Dashboard = () => {
     const fetchCashExpenses = async () => {
         try {
             const ceResp = await dashboardAPI.getCashExpenses({
-                date: selectedDate.toISOString().split('T')[0]
+                date: startDate.toISOString().split('T')[0]
             });
             setCashExpenses(ceResp.data || []);
         } catch (error) {
@@ -161,8 +164,6 @@ const Dashboard = () => {
         setLoadingSoldProducts(true);
         try {
             const response = await dashboardAPI.getSoldProductsQuantity({
-                dateRange: dateFilter,
-                selectedDate: selectedDate,
                 startDate: startDate,
                 endDate: endDate
             });
@@ -213,13 +214,13 @@ const Dashboard = () => {
                 income: serviceFormDraft.income,
                 expenses: serviceFormDraft.expenses,
                 removed: serviceFormRemoved,
-                date: selectedDate.toISOString().split('T')[0]
+                date: startDate.toISOString().split('T')[0]
             });
             showSuccess('Servis verileri kaydedildi');
             setShowServiceDataModal(false);
             setServiceFormDirty(false);
             // Refresh data
-            await fetchAdminDashboardData(dateFilter, selectedDate, startDate, endDate);
+            await fetchAdminDashboardData(startDate, endDate);
         } catch (error) {
             console.error('Service data save error:', error);
             showError('Servis verileri kaydedilemedi: ' + (error.message || 'Bilinmeyen hata'));
@@ -258,13 +259,13 @@ const Dashboard = () => {
             await dashboardAPI.saveCashExpenses({
                 expenses: cashExpenseDraft,
                 removed: cashExpenseRemoved,
-                date: selectedDate.toISOString().split('T')[0]
+                date: startDate.toISOString().split('T')[0]
             });
             showSuccess('Kasa giderleri kaydedildi');
             setShowExpenseListModal(false);
             setCashExpenseDirty(false);
             // Refresh data
-            await fetchAdminDashboardData(dateFilter, selectedDate, startDate, endDate);
+            await fetchAdminDashboardData(startDate, endDate);
             await fetchCashExpenses();
         } catch (error) {
             console.error('Cash expenses save error:', error);
@@ -396,30 +397,68 @@ const Dashboard = () => {
     return (
         <div className="min-h-screen bg-gray-50">
         <PageToolbar
-        subtitle={getDateRangeText()}
-                actions={[
-                    {
-                        label: 'Bugün',
-                        onClick: () => handleDateFilterChange('today'),
-                        active: dateFilter === 'today'
-                    },
-                    {
-                        label: 'Bu Hafta',
-                        onClick: () => handleDateFilterChange('week'),
-                        active: dateFilter === 'week'
-                    },
-                    {
-                        label: 'Bu Ay',
-                        onClick: () => handleDateFilterChange('month'),
-                        active: dateFilter === 'month'
-                    }
-                ]}
-                dateNavigation={{
-                    onPrevious: () => handleDateChange(-1),
-                    onNext: () => handleDateChange(1),
-                    canNavigate: true
-                }}
-            />
+            subtitle={getDateRangeText()}
+            right={
+                <button
+                    onClick={() => fetchDashboardData(startDate, endDate)}
+                    className="inline-flex items-center gap-2 rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm font-medium text-gray-700 transition-colors hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                    title="Yenile"
+                >
+                    <RefreshCw className={`w-5 h-5`} />
+                    Yenile
+                </button>
+            }
+        >
+            <div className="flex items-center gap-2">
+                <button
+                    onClick={handlePreviousPeriod}
+                    className="rounded-lg border border-gray-200 bg-white p-2 text-gray-600 transition-colors hover:bg-gray-100 hover:text-gray-900"
+                >
+                    <ChevronLeft className="w-5 h-5" />
+                </button>
+                <DatePicker
+                    selected={startDate}
+                    onChange={(date) => {
+                        if (date) {
+                            const normalized = new Date(date);
+                            normalized.setHours(0, 0, 0, 0);
+                            setStartDate(normalized);
+                        }
+                    }}
+                    maxDate={endDate}
+                    dateFormat="dd/MM/yyyy"
+                    locale={tr}
+                    className="px-3 py-2 text-sm font-medium text-gray-700 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent text-center min-w-[140px]"
+                    showMonthDropdown
+                    showYearDropdown
+                    dropdownMode="select"
+                />
+                <span className="text-gray-500">-</span>
+                <DatePicker
+                    selected={endDate}
+                    onChange={(date) => {
+                        if (date) {
+                            const normalized = new Date(date);
+                            normalized.setHours(23, 59, 59, 999);
+                            setEndDate(normalized);
+                        }
+                    }}
+                    minDate={startDate}
+                    dateFormat="dd/MM/yyyy"
+                    locale={tr}
+                    className="px-3 py-2 text-sm font-medium text-gray-700 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent text-center min-w-[140px]"
+                    showMonthDropdown
+                    showYearDropdown
+                    dropdownMode="select"
+                />
+                <button
+                    onClick={handleNextPeriod}
+                    className="rounded-lg border border-gray-200 bg-white p-2 text-gray-600 transition-colors hover:bg-gray-100 hover:text-gray-900"
+                >
+                    <ChevronRight className="w-5 h-5" />
+                </button>
+            </div>
+        </PageToolbar>
 
             <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
                 {getDashboardContent()}

@@ -372,41 +372,16 @@ export const productsAPI = {
       let startDate, endDate;
       
       if (providedStartDate && providedEndDate) {
-        startDate = new Date(providedStartDate);
-        endDate = new Date(providedEndDate);
-        startDate.setHours(0, 0, 0, 0);
-        endDate.setHours(23, 59, 59, 999);
+      startDate = new Date(providedStartDate);
+      endDate = new Date(providedEndDate);
+      startDate.setHours(0, 0, 0, 0);
+      endDate.setHours(23, 59, 59, 999);
       } else {
-        const targetDate = new Date(selectedDate);
-        
-        switch (dateRange) {
-          case 'today':
-            startDate = new Date(targetDate);
-            startDate.setHours(0, 0, 0, 0);
-            endDate = new Date(targetDate);
-            endDate.setHours(23, 59, 59, 999);
-            break;
-          case 'week':
-            endDate = new Date(targetDate);
-            endDate.setHours(23, 59, 59, 999);
-            startDate = new Date(endDate);
-            startDate.setDate(startDate.getDate() - 6);
-            startDate.setHours(0, 0, 0, 0);
-            break;
-          case 'month':
-            const year = targetDate.getFullYear();
-            const month = targetDate.getMonth();
-            startDate = new Date(year, month, 1);
-            startDate.setHours(0, 0, 0, 0);
-            endDate = new Date(year, month + 1, 0);
-            endDate.setHours(23, 59, 59, 999);
-            break;
-          default:
-            startDate = new Date(targetDate);
-            startDate.setHours(0, 0, 0, 0);
-            endDate = new Date(targetDate);
-            endDate.setHours(23, 59, 59, 999);
-        }
+      // Default to today if no dates provided
+      startDate = new Date();
+      startDate.setHours(0, 0, 0, 0);
+      endDate = new Date();
+      endDate.setHours(23, 59, 59, 999);
       }
 
       console.log('Product stats date range:', { startDate, endDate, dateRange });
@@ -3000,47 +2975,22 @@ export const dashboardAPI = {
   // Get dashboard summary data for admin
   getDashboardSummary: async (params = {}) => {
     try {
-      const { dateRange = 'today', selectedDate = new Date(), startDate: providedStartDate, endDate: providedEndDate } = params;
-      
+      const { startDate: providedStartDate, endDate: providedEndDate, dateRange = 'today' } = params;
+
       // Use provided date range or calculate based on filter
       let startDate, endDate;
-      
+
       if (providedStartDate && providedEndDate) {
         startDate = new Date(providedStartDate);
         endDate = new Date(providedEndDate);
         startDate.setHours(0, 0, 0, 0);
         endDate.setHours(23, 59, 59, 999);
       } else {
-        const targetDate = new Date(selectedDate);
-        
-        switch (dateRange) {
-          case 'today':
-            startDate = new Date(targetDate);
-            startDate.setHours(0, 0, 0, 0);
-            endDate = new Date(targetDate);
-            endDate.setHours(23, 59, 59, 999);
-            break;
-          case 'week':
-            endDate = new Date(targetDate);
-            endDate.setHours(23, 59, 59, 999);
-            startDate = new Date(endDate);
-            startDate.setDate(startDate.getDate() - 6);
-            startDate.setHours(0, 0, 0, 0);
-            break;
-          case 'month':
-            const year = targetDate.getFullYear();
-            const month = targetDate.getMonth();
-            startDate = new Date(year, month, 1);
-            startDate.setHours(0, 0, 0, 0);
-            endDate = new Date(year, month + 1, 0);
-            endDate.setHours(23, 59, 59, 999);
-            break;
-          default:
-            startDate = new Date(targetDate);
-            startDate.setHours(0, 0, 0, 0);
-            endDate = new Date(targetDate);
-            endDate.setHours(23, 59, 59, 999);
-        }
+        // Default to today if no dates provided
+        startDate = new Date();
+        startDate.setHours(0, 0, 0, 0);
+        endDate = new Date();
+        endDate.setHours(23, 59, 59, 999);
       }
 
       const startTime = startDate.getTime();

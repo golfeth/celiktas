@@ -72,11 +72,9 @@ const useDashboardData = (userRole, showError) => {
     const [loading, setLoading] = useState(true);
 
     // Admin dashboard için özel veri çekme fonksiyonu
-    const fetchAdminDashboardData = useCallback(async (dateRange, selectedDate, startDate, endDate) => {
+    const fetchAdminDashboardData = useCallback(async (startDate, endDate) => {
         try {
             const dashboardResponse = await dashboardAPI.getDashboardSummary({
-                dateRange: dateRange,
-                selectedDate: selectedDate,
                 startDate: startDate,
                 endDate: endDate
             });
@@ -140,7 +138,7 @@ const useDashboardData = (userRole, showError) => {
         }
     }, [showError]);
 
-    const fetchDashboardData = useCallback(async (dateFilter, selectedDate, startDate, endDate) => {
+    const fetchDashboardData = useCallback(async (startDate, endDate) => {
         try {
             setLoading(true);
 
@@ -151,8 +149,6 @@ const useDashboardData = (userRole, showError) => {
 
             try {
                 customerStats = await customersAPI.getStats({
-                    dateRange: dateFilter,
-                    selectedDate: selectedDate,
                     startDate: startDate,
                     endDate: endDate,
                     _t: Date.now()
@@ -165,8 +161,6 @@ const useDashboardData = (userRole, showError) => {
 
             try {
                 lowStockProducts = await productsAPI.getProductStats({
-                    dateRange: dateFilter,
-                    selectedDate: selectedDate,
                     startDate: startDate,
                     endDate: endDate
                 });
@@ -176,8 +170,6 @@ const useDashboardData = (userRole, showError) => {
 
             try {
                 salesStats = await salesAPI.getSalesStats({
-                    dateRange: dateFilter,
-                    selectedDate: selectedDate,
                     startDate: startDate,
                     endDate: endDate
                 });
@@ -217,7 +209,7 @@ const useDashboardData = (userRole, showError) => {
 
             // Admin için ek veri çekme
             if (userRole === 'admin') {
-                await fetchAdminDashboardData(dateFilter, selectedDate, startDate, endDate);
+                await fetchAdminDashboardData(startDate, endDate);
             }
 
         } catch (error) {
