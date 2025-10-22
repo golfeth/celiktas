@@ -3467,6 +3467,107 @@ export const dashboardAPI = {
     }
   },
 
+  // Save service data (income and expenses)
+  saveServiceData: async (saveData) => {
+    try {
+      const { data: { user: currentUser }, error: userError } = await supabase.auth.getUser();
+
+      if (userError) throw userError;
+
+      const { income, expenses, removed, date } = saveData;
+
+      // Delete removed transactions
+      if (removed && removed.length > 0) {
+        const { error: deleteError } = await supabase
+          .from('service_transactions')
+          .delete()
+          .in('id', removed);
+
+        if (deleteError) throw deleteError;
+      }
+
+      // Insert/update income transactions
+      if (income && income.length > 0) {
+        for (const item of income) {
+          if (item.isNew || !item.id) {
+            // Insert new income
+            const { error: insertError } = await supabase
+              .from('service_transactions')
+              .insert({
+                date: date,
+                type: 'income',
+                name: item.name || '',
+                amount: parseFloat(item.amount || 0),
+                description: item.description || '',
+                created_by: currentUser?.id
+              });
+
+            if (insertError) throw insertError;
+          } else {
+            // Update existing income
+            const { error: updateError } = await supabase
+              .from('service_transactions')
+              .update({
+                date: date,
+                type: 'income',
+                name: item.name || '',
+                amount: parseFloat(item.amount || 0),
+                description: item.description || '',
+              })
+              .eq('id', item.id);
+
+            if (updateError) throw updateError;
+          }
+        }
+      }
+
+      // Insert/update expense transactions
+      if (expenses && expenses.length > 0) {
+        for (const item of expenses) {
+          if (item.isNew || !item.id) {
+            // Insert new expense
+            const { error: insertError } = await supabase
+              .from('service_transactions')
+              .insert({
+                date: date,
+                type: 'expense',
+                name: item.name || '',
+                amount: parseFloat(item.amount || 0),
+                description: item.description || '',
+                created_by: currentUser?.id
+              });
+
+            if (insertError) throw insertError;
+          } else {
+            // Update existing expense
+            const { error: updateError } = await supabase
+              .from('service_transactions')
+              .update({
+                date: date,
+                type: 'expense',
+                name: item.name || '',
+                amount: parseFloat(item.amount || 0),
+                description: item.description || '',
+              })
+              .eq('id', item.id);
+
+            if (updateError) throw updateError;
+          }
+        }
+      }
+
+      // Update daily revenue for the date
+      await supabase.rpc('update_daily_revenue', {
+        target_date: date
+      });
+
+      return { data: { success: true } };
+    } catch (error) {
+      console.error('Save service data error:', error);
+      throw error;
+    }
+  },
+
   // Add daily expense
   addDailyExpense: async (expenseData) => {
     try {
