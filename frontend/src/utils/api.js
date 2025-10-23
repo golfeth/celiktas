@@ -244,10 +244,15 @@ export const productsAPI = {
       image_url: productData.image_url,
       is_active: productData.is_active !== false,
       cost: toDecimalOrNull(productData.cost),
-      stock: toIntegerOrZero(productData.stock),
       min_stock: toIntegerOrZero(productData.min_stock),
       updated_by: userId || null
     };
+    
+    // Only include stock field if it's explicitly provided in productData
+    if (productData.stock !== undefined) {
+      supabaseData.stock = toIntegerOrZero(productData.stock);
+    }
+    
 
     // Handle price based on user role
     // Warehouse role can only view prices, not edit them
@@ -460,6 +465,7 @@ export const productsAPI = {
 
   updateStock: async (productId, quantityToAdd, movementData = {}) => {
     try {
+      
       // First get current stock
       const { data: product, error: fetchError } = await supabase
         .from('products')
@@ -471,6 +477,7 @@ export const productsAPI = {
 
       const previousStock = product.stock || 0;
       const newStock = previousStock + quantityToAdd;
+      
 
       // Update stock
       const { data, error } = await supabase
@@ -485,6 +492,7 @@ export const productsAPI = {
       // Create stock movement record if movementData is provided
       if (movementData.movementType) {
         try {
+          
           await stockMovementsAPI.create({
             productId: productId,
             movementType: movementData.movementType,
@@ -496,6 +504,7 @@ export const productsAPI = {
             notes: movementData.notes || null,
             createdBy: movementData.createdBy || null
           });
+          
         } catch (movementError) {
           console.error('Stock movement creation error:', movementError);
           // Don't throw error, just log it
@@ -561,7 +570,7 @@ export const stockMovementsAPI = {
       }
 
       const { data, error } = await query;
-
+      
       if (error) throw error;
       return { data };
     } catch (error) {

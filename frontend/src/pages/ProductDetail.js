@@ -63,6 +63,7 @@ const ProductDetail = () => {
     price: '',
     stock: ''
   });
+  const [stockToAdd, setStockToAdd] = useState('');
 
   // Sales form state
   const [salesFormData, setSalesFormData] = useState({
@@ -104,6 +105,7 @@ const ProductDetail = () => {
         stock: product.stock || ''
       });
     }
+    setStockToAdd('');
     setShowEditModal(false);
   }, [product]);
 
@@ -116,15 +118,91 @@ const ProductDetail = () => {
     }));
   };
 
+  // Handle stock addition
+  const handleAddStock = async () => {
+    const addAmount = parseFloat(stockToAdd) || 0;
+    if (addAmount <= 0) {
+      showError('Lütfen 0\'dan büyük bir miktar girin');
+      return;
+    }
+
+    try {
+      // Update stock and create movement record
+      await productsAPI.updateStock(productId, addAmount, {
+        movementType: 'in',
+        referenceType: 'manual_adjustment',
+        notes: `Manuel Stok Ekleme - ${addAmount} adet`,
+        createdBy: user?.id
+      });
+
+      // Clear the input field
+      setStockToAdd('');
+      
+      // Refresh data from server to get accurate stock values
+      await fetchProduct();
+      await fetchStockMovements();
+      
+      showSuccess(`${addAmount} adet stok eklendi`);
+    } catch (error) {
+      console.error('Add stock error:', error);
+      showError('Stok eklenirken hata oluştu');
+    }
+  };
+
   // Handle edit form submission
   const handleEditSubmit = async (e) => {
     e.preventDefault();
     try {
-      await productsAPI.updateProduct(productId, editFormData, user?.id, userRole);
+      // Validate desired stock
+      const desiredStockRaw = editFormData.stock;
+      const desiredStock = Number.isFinite(parseInt(desiredStockRaw, 10)) ? parseInt(desiredStockRaw, 10) : 0;
+      if (desiredStock < 0) {
+        showError('Stok negatif olamaz');
+        return;
+      }
+
+      // Fetch latest product to avoid stale stock calculations
+      const latest = await productsAPI.getProduct(productId);
+      const latestStock = parseInt(latest?.data?.stock ?? 0, 10) || 0;
+      const stockDifference = desiredStock - latestStock;
+
+
+      // Confirm when reducing stock
+      if (stockDifference < 0) {
+        const confirmMessage = `Stok ${Math.abs(stockDifference)} adet azaltılacak. Bu işlemi onaylıyor musunuz?`;
+        if (!window.confirm(confirmMessage)) {
+          return;
+        }
+      }
+
+      // Apply stock delta via updateStock FIRST (to avoid race conditions)
+      if (stockDifference !== 0) {
+        try {
+          
+          await productsAPI.updateStock(productId, stockDifference, {
+            movementType: stockDifference > 0 ? 'in' : 'out',
+            referenceType: 'manual_adjustment',
+            notes: `Stok Düzenleme - ${Math.abs(stockDifference)} adet ${stockDifference > 0 ? 'eklendi' : 'çıkarıldı'}`,
+            createdBy: user?.id
+          });
+          
+        } catch (movementError) {
+          console.error('Stock movement creation error:', movementError);
+        }
+      }
+
+      // Update non-stock fields AFTER stock update (exclude stock field completely)
+      const { stock, ...productDataWithoutStock } = editFormData;
+      await productsAPI.updateProduct(productId, productDataWithoutStock, user?.id, userRole);
+
       showSuccess('Ürün bilgileri başarıyla güncellendi!');
       resetEditForm();
-      fetchProduct(); // Refresh product data
-      fetchStockMovements(); // Refresh stock movements
+      
+      await fetchProduct();
+      await fetchStockMovements();
+     ﻿
+     
+     
     } catch (error) {
       console.error('Edit product error:', error);
       showError('Ürün güncellenirken hata oluştu');
@@ -584,9 +662,9 @@ const ProductDetail = () => {
   }
 
   return (
-    <div className="h-screen bg-gray-50 flex flex-col overflow-hidden">
+  <div className="min-h-screen bg-gray-50 flex flex-col w-full">
       {/* Header */}
-      <div className="px-4 sm:px-6 py-3 border-b border-gray-200 bg-white">
+      <div className="px-2 sm:px-4 py-3 border-b border-gray-200 bg-white flex-shrink-0">
         <div className="flex items-center justify-between">
           <div className="flex items-center space-x-4">
             <button
@@ -633,9 +711,9 @@ const ProductDetail = () => {
       </div>
 
       {/* Main Content */}
-      <div className="flex-1 flex flex-col min-h-0">
+      <div className="flex-1 flex flex-col">
         {/* Product Info Cards */}
-        <div className="px-4 sm:px-6 py-4 bg-white border-b border-gray-200">
+        <div className="px-2 sm:px-4 py-4 bg-white border-b border-gray-200 flex-shrink-0">
           <div className="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-6 gap-4">
             <div className="flex items-center space-x-3">
               <div className="flex-shrink-0">
@@ -668,8 +746,8 @@ const ProductDetail = () => {
             <TrendingUp className="h-6 w-6 text-purple-600" />
             </div>
             <div>
-            <dt className="text-xs font-medium text-gray-500 uppercase">Toplam Adet</dt>
-            <dd className="text-lg font-bold text-gray-900">{salesStats.totalQuantity}</dd>
+            <dt className="text-xs font-medium text-gray-500 uppercase">Toplam Satış</dt>
+            <dd className="text-lg font-bold text-gray-900">{salesStats.totalSales}</dd>
             </div>
             </div>
             )}
@@ -713,9 +791,9 @@ const ProductDetail = () => {
         </div>
 
         {/* Sales and Stock Movements Section */}
-        <div className="flex-1 bg-white">
+        <div className="flex-1 bg-white flex flex-col min-h-0">
           {/* Filter Section */}
-          <div className="px-4 sm:px-6 py-3 border-b border-gray-200">
+          <div className="px-2 sm:px-4 py-3 border-b border-gray-200 flex-shrink-0">
             <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
               <h3 className="text-lg font-medium text-gray-900 flex items-center">
                 <ShoppingCart className="w-5 h-5 mr-2 text-green-600" />
@@ -788,28 +866,28 @@ const ProductDetail = () => {
           </div>
 
           {/* Combined Table */}
-          <div className="overflow-x-auto">
+          <div className="flex-1 overflow-auto">
           {salesLoading || stockMovementsLoading ? (
           <div className="p-12 text-center">
           <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-green-600 mx-auto"></div>
           <p className="mt-4 text-gray-600">Veriler yükleniyor...</p>
           </div>
           ) : (
-          <table className="min-w-full divide-y divide-gray-200 text-sm">
+          <table className="w-full divide-y divide-gray-200 text-sm">
           <thead className="bg-gray-50">
           <tr className="border-b border-gray-200">
-            <th className="px-3 py-2 text-left text-xs font-semibold text-gray-700 uppercase tracking-wider">Tarih</th>
-            <th className="px-3 py-2 text-left text-xs font-semibold text-gray-700 uppercase tracking-wider">Tür</th>
-            <th className="px-3 py-2 text-center text-xs font-semibold text-gray-700 uppercase tracking-wider">Miktar</th>
-            <th className="px-3 py-2 text-right text-xs font-semibold text-gray-700 uppercase tracking-wider">Birim Fiyat</th>
-          <th className="px-3 py-2 text-right text-xs font-semibold text-gray-700 uppercase tracking-wider">Toplam</th>
-            <th className="px-3 py-2 text-center text-xs font-semibold text-gray-700 uppercase tracking-wider">İşlemler</th>
+            <th className="px-3 py-2 text-left text-xs font-semibold text-gray-700 uppercase tracking-wider" style={{ width: '15%' }}>Tarih</th>
+            <th className="px-3 py-2 text-left text-xs font-semibold text-gray-700 uppercase tracking-wider" style={{ width: '20%' }}>Tür</th>
+            <th className="px-3 py-2 text-center text-xs font-semibold text-gray-700 uppercase tracking-wider" style={{ width: '10%' }}>Miktar</th>
+            <th className="px-3 py-2 text-right text-xs font-semibold text-gray-700 uppercase tracking-wider" style={{ width: '15%' }}>Birim Fiyat</th>
+            <th className="px-3 py-2 text-right text-xs font-semibold text-gray-700 uppercase tracking-wider" style={{ width: '15%' }}>Toplam</th>
+            <th className="px-3 py-2 text-center text-xs font-semibold text-gray-700 uppercase tracking-wider" style={{ width: '25%' }}>İşlemler</th>
             </tr>
           </thead>
           <tbody className="bg-white divide-y divide-gray-200">
           {(() => {
           // Combine sales and stock movements
-          const combinedData = [
+          let combinedData = [
           ...salesHistory.map(sale => ({
           id: `sale-${sale.id}`,
           type: 'sale',
@@ -830,6 +908,8 @@ const ProductDetail = () => {
           data: movement
           }))
           ];
+
+          // Show all movements including 'out' movements for manual stock adjustments
 
           // Sort by date descending
           combinedData.sort((a, b) => b.date - a.date);
@@ -869,11 +949,7 @@ const ProductDetail = () => {
                             )}
                           </td>
                           <td className="px-3 py-2 whitespace-nowrap text-center">
-                            <span className={`text-sm font-semibold ${
-                              item.type === 'sale' ? 'text-gray-900' :
-                              item.movementType === 'in' || item.movementType === 'transfer_in'
-                                ? 'text-green-600' : 'text-red-600'
-                            }`}>
+                            <span className="text-sm font-semibold text-gray-900">
                               {item.quantity}
                             </span>
                           </td>
@@ -899,8 +975,9 @@ const ProductDetail = () => {
                                   item.referenceType === 'car_sale' ? 'Araç Satışı' :
                                     item.referenceType === 'transfer' ? 'Transfer' :
                                       item.referenceType === 'car_transfer' ? 'Araç Transferi' :
-                                        item.referenceType === 'manual_adjustment' ? 'Manuel Düzenleme' :
-                                          item.referenceType || '-'}
+                                        item.referenceType === 'car_transfer_return' ? 'Araç Transferi' :
+                                          item.referenceType === 'manual_adjustment' ? (item.movementType === 'in' ? 'Stok Ekleme' : 'Stok Çıkarma') :
+                                            item.referenceType || '-'}
                               </span>
                             )}
                           </td>
@@ -952,164 +1029,177 @@ const ProductDetail = () => {
 
         {/* Edit Product Modal */}
         {showEditModal && (
-          <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
-            <div className="bg-white rounded-lg shadow-xl w-full max-w-2xl max-h-[95vh] overflow-hidden">
-              {/* Modal Header */}
-              <div className="bg-gradient-to-r from-blue-600 to-blue-700 px-6 py-4">
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center space-x-3">
-                    <Package className="h-6 w-6 text-white" />
-                    <h2 className="text-xl font-semibold text-white">Ürün Düzenle</h2>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={resetEditForm}
-                    className="text-blue-100 hover:text-white transition-colors"
-                  >
-                    ×
-                  </button>
-                </div>
-              </div>
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
+        <div className="bg-white rounded-lg shadow-xl w-full max-w-5xl max-h-[95vh] overflow-hidden">
+        {/* Modal Header */}
+        <div className="bg-gradient-to-r from-blue-600 to-blue-700 px-6 py-4">
+        <div className="flex items-center justify-between">
+        <div className="flex items-center space-x-3">
+        <Package className="h-6 w-6 text-white" />
+        <h2 className="text-xl font-semibold text-white">Ürün Düzenle</h2>
+        </div>
+        <button
+        type="button"
+        onClick={resetEditForm}
+        className="text-blue-100 hover:text-white transition-colors"
+        >
+        ×
+        </button>
+        </div>
+        </div>
 
-              {/* Modal Body */}
-              <div className="max-h-[calc(95vh-120px)] overflow-y-auto">
-                <form onSubmit={handleEditSubmit} className="p-6">
-                  <div className="space-y-6">
-                    {/* Product Info */}
-                    <div className="bg-gray-50 rounded-lg p-6">
-                      <h3 className="text-lg font-medium text-gray-900 mb-6 flex items-center">
-                        <div className="w-2 h-2 bg-blue-600 rounded-full mr-3"></div>
-                        Ürün Bilgileri
-                      </h3>
-                      <div className="space-y-4">
-                        <div>
-                          <label className="block text-sm font-medium text-gray-700 mb-2">
-                            Ürün Adı <span className="text-red-500">*</span>
-                          </label>
-                          <input
-                            type="text"
-                            name="name"
-                            value={editFormData.name}
-                            onChange={handleEditInputChange}
-                            required
-                            className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-                          />
-                        </div>
-
-                        <div>
-                          <label className="block text-sm font-medium text-gray-700 mb-2">
-                            Ürün Kodu
-                          </label>
-                          <input
-                            type="text"
-                            name="product_code"
-                            value={editFormData.product_code}
-                            onChange={handleEditInputChange}
-                            className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-                          />
-                        </div>
-
-                        <div>
-                          <label className="block text-sm font-medium text-gray-700 mb-2">Marka</label>
-                          <input
-                            type="text"
-                            name="brand"
-                            value={editFormData.brand}
-                            onChange={handleEditInputChange}
-                            className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-                          />
-                        </div>
-                      </div>
-                    </div>
-
-                    {/* Price and Stock Info */}
-                    {userRole !== 'warehouse' && (
-                      <div className="bg-green-50 rounded-lg p-6">
-                        <h3 className="text-lg font-medium text-gray-900 mb-6 flex items-center">
-                          <div className="w-2 h-2 bg-green-600 rounded-full mr-3"></div>
-                          Fiyat ve Stok Bilgileri
-                        </h3>
-                        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                          <div>
-                            <label className="block text-sm font-medium text-gray-700 mb-2">Alış Fiyatı (₺)</label>
-                            <input
-                              type="number"
-                              step="0.01"
-                              name="cost"
-                              value={editFormData.cost}
-                              onChange={handleEditInputChange}
-                              className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-                            />
+        {/* Modal Body */}
+        <div className="max-h-[calc(95vh-120px)] overflow-y-auto">
+        <form onSubmit={handleEditSubmit} className="p-6">
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
+        {/* Sol Kolon - Ürün Bilgileri */}
+        <div className="space-y-6">
+        <div className="bg-gray-50 rounded-lg p-6">
+        <h3 className="text-lg font-medium text-gray-900 mb-6 flex items-center">
+          <div className="w-2 h-2 bg-blue-600 rounded-full mr-3"></div>
+            Ürün Bilgileri
+          </h3>
+        <div className="space-y-6">
+        <div>
+        <label className="block text-sm font-medium text-gray-700 mb-2">
+            Ürün Adı <span className="text-red-500">*</span>
+          </label>
+        <input
+          type="text"
+          name="name"
+          value={editFormData.name}
+          onChange={handleEditInputChange}
+          required
+            className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent text-lg"
+            />
                           </div>
 
-                          <div>
-                            <label className="block text-sm font-medium text-gray-700 mb-2">Satış Fiyatı (₺)</label>
-                            <input
-                              type="number"
-                              step="0.01"
-                              name="price"
-                              value={editFormData.price}
-                              onChange={handleEditInputChange}
-                              className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-                            />
+        <div>
+        <label className="block text-sm font-medium text-gray-700 mb-2">
+            Ürün Kodu
+          </label>
+        <input
+          type="text"
+          name="product_code"
+          value={editFormData.product_code}
+          onChange={handleEditInputChange}
+            className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+            />
                           </div>
 
-                          <div>
-                            <label className="block text-sm font-medium text-gray-700 mb-2">Mevcut Stok</label>
-                            <input
-                              type="number"
-                              name="stock"
-                              value={editFormData.stock}
-                              onChange={handleEditInputChange}
-                              min="0"
-                              className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-                            />
-                          </div>
-                        </div>
-                      </div>
-                    )}
-
-                    {userRole === 'warehouse' && (
-                      <div className="bg-green-50 rounded-lg p-6">
-                        <h3 className="text-lg font-medium text-gray-900 mb-6 flex items-center">
-                          <div className="w-2 h-2 bg-green-600 rounded-full mr-3"></div>
-                          Stok Bilgileri
-                        </h3>
-                        <div>
-                          <label className="block text-sm font-medium text-gray-700 mb-2">Mevcut Stok</label>
-                          <input
-                            type="number"
-                            name="stock"
-                            value={editFormData.stock}
-                            onChange={handleEditInputChange}
-                            min="0"
-                            className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-                          />
-                        </div>
-                      </div>
-                    )}
-                  </div>
-
-                  {/* Buttons */}
-                  <div className="flex justify-end gap-4 pt-8 mt-8 border-t border-gray-200">
-                    <button
-                      type="button"
-                      onClick={resetEditForm}
-                      className="px-8 py-3 text-gray-700 bg-gray-100 rounded-lg hover:bg-gray-200 font-medium transition-colors"
-                    >
-                      İptal
-                    </button>
-                    <button
-                      type="submit"
-                      className="px-8 py-3 bg-blue-600 text-white rounded-lg hover:bg-blue-700 font-medium transition-colors"
-                    >
-                      Güncelle
-                    </button>
-                  </div>
-                </form>
-              </div>
+        <div>
+          <label className="block text-sm font-medium text-gray-700 mb-2">Marka</label>
+        <input
+          type="text"
+          name="brand"
+          value={editFormData.brand}
+          onChange={handleEditInputChange}
+            className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+            />
             </div>
+            </div>
+                      </div>
+        </div>
+
+        {/* Sağ Kolon - Fiyat ve Stok */}
+        <div className="space-y-6">
+        <div className="bg-green-50 rounded-lg p-6">
+        <h3 className="text-lg font-medium text-gray-900 mb-6 flex items-center">
+          <div className="w-2 h-2 bg-green-600 rounded-full mr-3"></div>
+          {userRole === 'warehouse' ? 'Stok Bilgileri' : 'Fiyat ve Stok Bilgileri'}
+        </h3>
+        <div className="space-y-6">
+        {userRole !== 'warehouse' && (
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div>
+          <label className="block text-sm font-medium text-gray-700 mb-2">Alış Fiyatı (₺)</label>
+          <input
+            type="number"
+            step="0.01"
+              name="cost"
+                value={editFormData.cost}
+                                  onChange={handleEditInputChange}
+                className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+            />
           </div>
+
+        <div>
+          <label className="block text-sm font-medium text-gray-700 mb-2">Satış Fiyatı (₺)</label>
+          <input
+            type="number"
+            step="0.01"
+              name="price"
+                value={editFormData.price}
+                                  onChange={handleEditInputChange}
+                className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+            />
+          </div>
+        </div>
+        )}
+
+        <div>
+        <label className="block text-sm font-medium text-gray-700 mb-2">Mevcut Stok</label>
+        <input
+        type="number"
+        name="stock"
+        value={editFormData.stock}
+        onChange={handleEditInputChange}
+        min="0"
+        className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+        />
+        </div>
+
+                          {/* Stok Ekleme */}
+                          <div className="bg-blue-100 rounded-lg p-4">
+                            <h4 className="text-sm font-medium text-gray-700 mb-3">Stok Ekle</h4>
+                            <div className="flex gap-2">
+                              <input
+                                type="number"
+                                value={stockToAdd}
+                                onChange={(e) => setStockToAdd(e.target.value)}
+                                placeholder="Eklenecek miktar"
+                                min="0"
+                                step="1"
+                                className="flex-1 px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                              />
+                              <button
+                                type="button"
+                                onClick={handleAddStock}
+                                disabled={!stockToAdd || parseFloat(stockToAdd) <= 0}
+                                className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 font-medium transition-colors disabled:bg-gray-400 disabled:cursor-not-allowed"
+                              >
+                                Ekle
+                              </button>
+                            </div>
+                            {stockToAdd && parseFloat(stockToAdd) <= 0 && (
+                              <p className="text-xs text-red-600 mt-2">Lütfen 0'dan büyük bir miktar girin</p>
+                            )}
+                          </div>
+        </div>
+        </div>
+        </div>
+        </div>
+
+        {/* Buttons */}
+        <div className="flex justify-end gap-4 pt-8 mt-8 border-t border-gray-200">
+        <button
+        type="button"
+        onClick={resetEditForm}
+        className="px-8 py-3 text-gray-700 bg-gray-100 rounded-lg hover:bg-gray-200 font-medium transition-colors"
+        >
+        İptal
+        </button>
+        <button
+        type="submit"
+          className="px-8 py-3 bg-blue-600 text-white rounded-lg hover:bg-blue-700 font-medium transition-colors"
+          >
+                      Güncelle
+          </button>
+        </div>
+        </form>
+        </div>
+        </div>
+        </div>
         )}
 
       {showReturnModal && (
