@@ -298,8 +298,16 @@ const DashboardModals = ({
                                                 <div className="flex-1">
                                                     <p className="font-medium text-gray-900">{product.name}</p>
                                                     <p className="text-sm text-gray-600">
-                                                        {product.brand} - Stok: {product.stock}
+                                                        {product.brand}
                                                     </p>
+                                                    <div className="flex gap-4 mt-1">
+                                                        <p className="text-xs text-blue-600">
+                                                            Stok: {product.stock || 0} adet
+                                                        </p>
+                                                        <p className="text-xs text-green-600">
+                                                            Satılan: {product.quantity || 0} adet
+                                                        </p>
+                                                    </div>
                                                     <p className="text-xs text-gray-500">
                                                         Kar Marjı: {product.profit > 0 && product.profitMargin > 0 ? `%${product.profitMargin.toFixed(1)}` : '0%'}
                                                     </p>

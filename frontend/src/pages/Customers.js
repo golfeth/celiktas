@@ -518,6 +518,18 @@ const Customers = () => {
   // Handle input change
   const handleInputChange = (e) => {
     const { name, value, type, checked } = e.target;
+    
+    // Special handling for TC number field
+    if (name === 'tcNumber') {
+      // Only allow numeric input and limit to 11 characters
+      const numericValue = value.replace(/[^0-9]/g, '').slice(0, 11);
+      setFormData(prev => ({
+        ...prev,
+        [name]: numericValue
+      }));
+      return;
+    }
+    
     setFormData(prev => ({
       ...prev,
       [name]: type === 'checkbox' ? checked : value,
@@ -1059,6 +1071,8 @@ const Customers = () => {
                             onChange={handleInputChange}
                             maxLength="11"
                             pattern="[0-9]{11}"
+                            inputMode="numeric"
+                            placeholder="11 haneli TC kimlik numarası"
                             className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-colors"
                           />
                         </div>
@@ -1071,7 +1085,7 @@ const Customers = () => {
                             onChange={handleInputChange}
                             pattern="[0-9+\-\s()]+"
                             minLength="10"
-                            maxLength="15"
+                            maxLength="11"
                             className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-colors"
                           />
                         </div>

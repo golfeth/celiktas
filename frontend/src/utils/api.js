@@ -3117,9 +3117,22 @@ export const dashboardAPI = {
       );
       const salesData = [...filteredStockSalesData, ...filteredCarSalesData];
 
+      // Get current stock information from products table
+      const uniqueProductIds = [...new Set(salesData.map(sale => sale.product_id))];
+      const { data: productsData } = await supabase
+        .from('products')
+        .select('id, name, brand, stock, price, cost')
+        .in('id', uniqueProductIds);
+
+      const productsMap = {};
+      (productsData || []).forEach(product => {
+        productsMap[product.id] = product;
+      });
+
       // Calculate actual profits from sales
       const productProfits = salesData?.map(sale => {
         const product = sale.products;
+        const currentProduct = productsMap[sale.product_id];
         if (!product || !product.cost || !product.price) return null;
         
         const unitProfit = parseFloat(product.price) - parseFloat(product.cost);
@@ -3129,9 +3142,11 @@ export const dashboardAPI = {
         return {
           id: product.id,
           name: product.name,
+          brand: product.brand || '',
           profit: totalProfit,
           profitMargin: profitMargin,
-          quantity: sale.quantity,
+          quantity: sale.quantity, // Satılan miktar
+          stock: currentProduct?.stock || 0, // Mevcut stok (products tablosundan)
           unitPrice: parseFloat(product.price),
           unitCost: parseFloat(product.cost)
         };
