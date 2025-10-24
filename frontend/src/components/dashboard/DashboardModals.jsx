@@ -8,7 +8,6 @@ import {
     ArrowUpRight,
     ArrowDownRight,
     Plus,
-    Minus,
     Package
 } from 'lucide-react';
 
