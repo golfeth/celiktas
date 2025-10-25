@@ -440,33 +440,30 @@ const CustomerDetails = () => {
                 </div>
               </div>
               
-              {/* Table */}
+              {/* Compact Table */}
               <div className="overflow-x-auto">
                 {productOperations.length === 0 ? (
-                  <div className="text-center py-12 text-gray-500">
-                    <Package className="h-12 w-12 mx-auto mb-4 text-gray-300" />
-                    <p>Henüz ürün işlemi bulunmuyor</p>
+                  <div className="text-center py-8 text-gray-500">
+                    <Package className="h-8 w-8 mx-auto mb-3 text-gray-300" />
+                    <p className="text-sm">Henüz ürün işlemi bulunmuyor</p>
                   </div>
                 ) : (
-                  <table className="min-w-full divide-y divide-gray-200">
+                  <table className="min-w-full divide-y divide-gray-200 text-sm">
                     <thead className="bg-gray-50">
                       <tr>
-                        <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                        <th className="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase tracking-wider w-24">
                           Tarih
                         </th>
-                        <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                        <th className="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase tracking-wider w-20">
                           Marka
                         </th>
-                        <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                          Ürün Adı
-                        </th>
-                        <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                        <th className="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase tracking-wider w-16">
                           Model
                         </th>
-                        <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                          Seri No
+                        <th className="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                          Ürün
                         </th>
-                        <th className="px-6 py-3 text-center text-xs font-medium text-gray-500 uppercase tracking-wider w-24">
+                        <th className="px-4 py-2 text-center text-xs font-medium text-gray-500 uppercase tracking-wider w-16">
                           İşlemler
                         </th>
                       </tr>
@@ -479,22 +476,24 @@ const CustomerDetails = () => {
                           onDoubleClick={() => handleProductNameDoubleClick(operation)}
                           title="Çift tıklayarak işlemler sayfasını açın"
                         >
-                          <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
+                          <td className="px-4 py-2 whitespace-nowrap text-xs text-gray-900">
                             {new Date(operation.date).toLocaleDateString('tr-TR')}
                           </td>
-                          <td className="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900">
+                          <td className="px-4 py-2 whitespace-nowrap text-xs font-medium text-gray-900 truncate">
                             {operation.brand}
                           </td>
-                          <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
-                            {operation.productName}
-                          </td>
-                          <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
+                          <td className="px-4 py-2 whitespace-nowrap text-xs text-gray-900 truncate">
                             {operation.model || '-'}
                           </td>
-                          <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
-                            {operation.serialNumber || '-'}
+                          <td className="px-4 py-2 text-xs text-gray-900">
+                            <div className="max-w-xs">
+                              <div className="font-medium truncate">{operation.productName}</div>
+                              {operation.serialNumber && (
+                                <div className="text-gray-500 text-xs truncate">SN: {operation.serialNumber}</div>
+                              )}
+                            </div>
                           </td>
-                          <td className="px-6 py-4 whitespace-nowrap text-center">
+                          <td className="px-4 py-2 whitespace-nowrap text-center">
                             <div className="flex items-center justify-center space-x-1">
                               <button
                                 onClick={(e) => {
