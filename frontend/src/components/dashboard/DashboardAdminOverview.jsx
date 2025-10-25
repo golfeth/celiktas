@@ -42,7 +42,7 @@ const DashboardAdminOverview = ({
                         </div>
                         <div>
                             <h2 className="text-lg font-bold text-gray-900">Satışlar</h2>
-                            <p className="text-xs text-gray-600">Tüm satış türleri ve performans metrikleri</p>
+                            <p className="text-xs text-gray-600">Satış türleri ve performans</p>
                         </div>
                     </div>
                     
@@ -52,13 +52,13 @@ const DashboardAdminOverview = ({
                             <div className="flex items-center justify-between">
                                 <div className="flex-1">
                                     <p className="text-xs font-semibold text-blue-700 mb-1">Toplam Satış</p>
-                                    <p className="text-xl font-bold text-blue-900 mb-1">
-                                        {(dashboardData.salesSummary?.totalSalesAmount || 0).toLocaleString('tr-TR', { minimumFractionDigits: 2 })} ₺
+                                    <p className="text-2xl font-bold text-blue-900 mb-1">
+                                        {(dashboardData.salesSummary?.totalSalesAmount || 0).toLocaleString('tr-TR', { minimumFractionDigits: 0 })} ₺
                                     </p>
-                                    <p className="text-xs text-blue-600">Tüm satış kanallarından</p>
+                                    <p className="text-xs text-blue-600">Toplam gelir</p>
                                 </div>
-                                <div className="p-2 bg-blue-200 rounded-lg group-hover:bg-blue-300 transition-colors">
-                                    <ShoppingBag className="w-5 h-5 text-blue-700" />
+                                <div className="p-3 bg-blue-200 rounded-full group-hover:bg-blue-300 transition-colors">
+                                    <ShoppingBag className="w-6 h-6 text-blue-700" />
                                 </div>
                             </div>
                         </div>
@@ -69,17 +69,17 @@ const DashboardAdminOverview = ({
                             <div className="flex items-center justify-between">
                                 <div className="flex-1">
                                     <p className="text-xs font-semibold text-green-700 mb-1">Toplam Kar</p>
-                                    <p className="text-xl font-bold text-green-900 mb-1">
-                                        {dashboardData.productProfits.totalProfit.toLocaleString('tr-TR', { minimumFractionDigits: 2 })} ₺
+                                    <p className="text-2xl font-bold text-green-900 mb-1">
+                                        {dashboardData.productProfits.totalProfit.toLocaleString('tr-TR', { minimumFractionDigits: 0 })} ₺
                                     </p>
                                     <p className="text-xs text-green-600">
                                         {dashboardData.productProfits.totalProfit > 0 && dashboardData.productProfits.profitMargin > 0
                                             ? `Kar Marjı: +${dashboardData.productProfits.profitMargin.toFixed(1)}%`
-                                            : 'Detayları görmek için tıklayın'}
+                                            : 'Detaylar'}
                                     </p>
                                 </div>
-                                <div className="p-2 bg-green-200 rounded-lg group-hover:bg-green-300 transition-colors">
-                                    <TrendingUp className="w-5 h-5 text-green-700" />
+                                <div className="p-3 bg-green-200 rounded-full group-hover:bg-green-300 transition-colors">
+                                    <TrendingUp className="w-6 h-6 text-green-700" />
                                 </div>
                             </div>
                         </div>
@@ -100,13 +100,13 @@ const DashboardAdminOverview = ({
                                     <div className="flex items-center justify-between">
                                         <div>
                                             <p className="text-xs font-semibold text-blue-700 mb-1">
-                                                {dateFilter === 'today' ? 'Bugünkü Satışlar' : dateFilter === 'week' ? 'Bu Hafta Satışlar' : dateFilter === 'month' ? 'Bu Ay Satışlar' : 'Özel Dönem Satışlar'}
+                                                {dateFilter === 'today' ? 'Bugünkü Satışlar' : dateFilter === 'week' ? 'Bu Hafta Satışlar' : dateFilter === 'month' ? 'Bu Ay Satışlar' : 'Dönem Satışları'}
                                             </p>
                                             <p className="text-lg font-bold text-blue-900">
-                                                {stats.sales.period.toLocaleString('tr-TR', { minimumFractionDigits: 2 })} ₺
+                                                {stats.sales.period.toLocaleString('tr-TR', { minimumFractionDigits: 0 })} ₺
                                             </p>
                                         </div>
-                                        <div className="p-1 bg-blue-200 rounded-lg">
+                                        <div className="p-2 bg-blue-200 rounded-full">
                                             <ShoppingBag className="w-4 h-4 text-blue-700" />
                                         </div>
                                     </div>
@@ -119,9 +119,9 @@ const DashboardAdminOverview = ({
                                             <p className="text-lg font-bold text-green-900 mb-1">
                                                 {stats.sales.quantity.toLocaleString('tr-TR')} adet
                                             </p>
-                                            <p className="text-xs text-green-600">Detayları görmek için tıklayın</p>
+                                            <p className="text-xs text-green-600">Detaylar</p>
                                         </div>
-                                        <div className="p-1 bg-green-200 rounded-lg">
+                                        <div className="p-2 bg-green-200 rounded-full">
                                             <ArrowUpRight className="w-4 h-4 text-green-700" />
                                         </div>
                                     </div>
@@ -144,10 +144,10 @@ const DashboardAdminOverview = ({
                                         <div>
                                             <p className="text-xs font-semibold text-blue-700 mb-1">Araç Satış Geliri</p>
                                             <p className="text-lg font-bold text-blue-900">
-                                                {(dashboardData.carSalesFlow?.income || 0).toLocaleString('tr-TR', { minimumFractionDigits: 2 })} ₺
+                                                {(dashboardData.carSalesFlow?.income || 0).toLocaleString('tr-TR', { minimumFractionDigits: 0 })} ₺
                                             </p>
                                         </div>
-                                        <div className="p-1 bg-blue-200 rounded-lg">
+                                        <div className="p-2 bg-blue-200 rounded-full">
                                             <ShoppingBag className="w-4 h-4 text-blue-700" />
                                         </div>
                                     </div>
@@ -160,9 +160,9 @@ const DashboardAdminOverview = ({
                                             <p className="text-lg font-bold text-green-900 mb-1">
                                                 {(dashboardData.carSalesFlow?.transactions || []).reduce((s, t) => s + (parseFloat(t.quantity) || 0), 0).toLocaleString('tr-TR')} adet
                                             </p>
-                                            <p className="text-xs text-green-600">Detayları görmek için tıklayın</p>
+                                            <p className="text-xs text-green-600">Detaylar</p>
                                         </div>
-                                        <div className="p-1 bg-green-200 rounded-lg">
+                                        <div className="p-2 bg-green-200 rounded-full">
                                             <ArrowUpRight className="w-4 h-4 text-green-700" />
                                         </div>
                                     </div>
@@ -186,7 +186,7 @@ const DashboardAdminOverview = ({
                         </div>
                         <div>
                             <h2 className="text-lg font-bold text-gray-900">Müşteri Ödemeleri</h2>
-                            <p className="text-xs text-gray-600">Günlük müşteri işlem ödemeleri</p>
+                            <p className="text-xs text-gray-600">Müşteri işlem ödemeleri</p>
                         </div>
                     </div>
                     
@@ -194,14 +194,14 @@ const DashboardAdminOverview = ({
                         <div className="p-4 bg-gradient-to-br from-green-50 to-green-100 rounded-lg border border-green-200 hover:shadow-md transition-all duration-300">
                             <div className="flex items-center justify-between">
                                 <div className="flex-1">
-                                    <p className="text-xs font-semibold text-green-700 mb-1">{getDateFilterText()} Müşteri Ödemeleri</p>
-                                    <p className="text-xl font-bold text-green-900 mb-1">
-                                        {(dashboardData.dailyCashFlow.cashPaymentsIncome || 0).toLocaleString('tr-TR', { minimumFractionDigits: 2 })} ₺
+                                    <p className="text-xs font-semibold text-green-700 mb-1">Müşteri Ödemeleri</p>
+                                    <p className="text-2xl font-bold text-green-900 mb-1">
+                                        {(dashboardData.dailyCashFlow.cashPaymentsIncome || 0).toLocaleString('tr-TR', { minimumFractionDigits: 0 })} ₺
                                     </p>
-                                    <p className="text-xs text-green-600">{getDateFilterText().toLowerCase()} toplam müşteri ödemeleri</p>
+                                    <p className="text-xs text-green-600">Müşteri ödemeleri</p>
                                 </div>
-                                <div className="p-2 bg-green-200 rounded-lg">
-                                    <Users className="w-5 h-5 text-green-700" />
+                                <div className="p-3 bg-green-200 rounded-full">
+                                    <Users className="w-6 h-6 text-green-700" />
                                 </div>
                             </div>
                         </div>
@@ -209,15 +209,15 @@ const DashboardAdminOverview = ({
                         <div className="p-4 bg-gradient-to-br from-blue-50 to-blue-100 rounded-lg border border-blue-200 hover:shadow-md transition-all duration-300">
                             <div className="flex items-center justify-between">
                                 <div className="flex-1">
-                                    <p className="text-xs font-semibold text-blue-700 mb-1">Bakiye İşlemi Yapan Müşteri</p>
-                                    <p className="text-xl font-bold text-blue-900 mb-1">
+                                    <p className="text-xs font-semibold text-blue-700 mb-1">Aktif Müşteri</p>
+                                    <p className="text-2xl font-bold text-blue-900 mb-1">
                                         {dashboardData.dailyCashFlow?.transactions?.length || 
                                          (dashboardData.dailyCashFlow?.cashPaymentsIncome > 0 ? 1 : 0)} müşteri
                                     </p>
-                                    <p className="text-xs text-blue-600">{getDateFilterText().toLowerCase()} bakiye işlemi yapan müşteri sayısı</p>
+                                    <p className="text-xs text-blue-600">Aktif müşteri sayısı</p>
                                 </div>
-                                <div className="p-2 bg-blue-200 rounded-lg">
-                                    <Users className="w-5 h-5 text-blue-700" />
+                                <div className="p-3 bg-blue-200 rounded-full">
+                                    <Users className="w-6 h-6 text-blue-700" />
                                 </div>
                             </div>
                         </div>
@@ -239,7 +239,7 @@ const DashboardAdminOverview = ({
                             </div>
                             <div>
                                 <h2 className="text-lg font-bold text-gray-900">Nakit Yönetimi</h2>
-                                <p className="text-xs text-gray-600">Günlük nakit akış takibi ve yönetimi</p>
+                                <p className="text-xs text-gray-600">Nakit akış takibi</p>
                             </div>
                         </div>
                         
@@ -294,12 +294,12 @@ const DashboardAdminOverview = ({
                                     {serviceData.income.map((item, index) => (
                                         <div key={item.id} className="flex items-center justify-between p-2 bg-white rounded-lg border border-blue-200 shadow-sm hover:shadow-md transition-all duration-200">
                                             <span className="text-xs font-medium text-gray-800">{item.name || `Gelir ${index + 1}`}</span>
-                                            <span className="font-bold text-green-700 text-sm">{item.amount.toLocaleString('tr-TR', { minimumFractionDigits: 2 })} ₺</span>
+                                            <span className="font-bold text-green-700 text-sm">{item.amount.toLocaleString('tr-TR', { minimumFractionDigits: 0 })} ₺</span>
                                         </div>
                                     ))}
                                     <div className="flex items-center justify-between p-2 bg-gradient-to-r from-green-100 to-green-200 rounded-lg border border-green-300 shadow-sm">
                                         <span className="text-xs font-bold text-green-900">Toplam Servis Geliri</span>
-                                        <span className="font-bold text-green-900 text-sm">{getTotalAmount(serviceData.income).toLocaleString('tr-TR', { minimumFractionDigits: 2 })} ₺</span>
+                                        <span className="font-bold text-green-900 text-sm">{getTotalAmount(serviceData.income).toLocaleString('tr-TR', { minimumFractionDigits: 0 })} ₺</span>
                                     </div>
                                 </div>
                             </div>
@@ -316,12 +316,12 @@ const DashboardAdminOverview = ({
                                     {serviceData.expenses.map((item, index) => (
                                         <div key={item.id} className="flex items-center justify-between p-2 bg-white rounded-lg border border-blue-200 shadow-sm hover:shadow-md transition-all duration-200">
                                             <span className="text-xs font-medium text-gray-800">{item.name || `Gider ${index + 1}`}</span>
-                                            <span className="font-bold text-red-700 text-sm">-{item.amount.toLocaleString('tr-TR', { minimumFractionDigits: 2 })} ₺</span>
+                                            <span className="font-bold text-red-700 text-sm">-{item.amount.toLocaleString('tr-TR', { minimumFractionDigits: 0 })} ₺</span>
                                         </div>
                                     ))}
                                     <div className="flex items-center justify-between p-2 bg-gradient-to-r from-red-100 to-red-200 rounded-lg border border-red-300 shadow-sm">
                                         <span className="text-xs font-bold text-red-900">Toplam Servis Gideri</span>
-                                        <span className="font-bold text-red-900 text-sm">-{getTotalAmount(serviceData.expenses).toLocaleString('tr-TR', { minimumFractionDigits: 2 })} ₺</span>
+                                        <span className="font-bold text-red-900 text-sm">-{getTotalAmount(serviceData.expenses).toLocaleString('tr-TR', { minimumFractionDigits: 0 })} ₺</span>
                                     </div>
                                 </div>
                             </div>
@@ -349,15 +349,15 @@ const DashboardAdminOverview = ({
                                 <div className="space-y-2">
                                     <div className="flex items-center justify-between p-2 bg-white rounded-lg border border-green-200 shadow-sm hover:shadow-md transition-all duration-200">
                                         <span className="text-xs font-medium text-gray-800">Müşteri Ödemeleri</span>
-                                        <span className="font-bold text-green-700 text-sm">{(dashboardData.dailyCashFlow.cashPaymentsIncome || 0).toLocaleString('tr-TR', { minimumFractionDigits: 2 })} ₺</span>
+                                        <span className="font-bold text-green-700 text-sm">{(dashboardData.dailyCashFlow.cashPaymentsIncome || 0).toLocaleString('tr-TR', { minimumFractionDigits: 0 })} ₺</span>
                                     </div>
                                     <div className="flex items-center justify-between p-2 bg-white rounded-lg border border-green-200 shadow-sm hover:shadow-md transition-all duration-200">
                                         <span className="text-xs font-medium text-gray-800">Satış Geliri</span>
-                                        <span className="font-bold text-green-700 text-sm">{(dashboardData.dailyCashFlow.cashSalesIncome || 0).toLocaleString('tr-TR', { minimumFractionDigits: 2 })} ₺</span>
+                                        <span className="font-bold text-green-700 text-sm">{(dashboardData.dailyCashFlow.cashSalesIncome || 0).toLocaleString('tr-TR', { minimumFractionDigits: 0 })} ₺</span>
                                     </div>
                                     <div className="flex items-center justify-between p-2 bg-gradient-to-r from-green-100 to-green-200 rounded-lg border border-green-300 shadow-sm">
                                         <span className="text-xs font-bold text-green-900">Toplam Kasa Gelen</span>
-                                        <span className="font-bold text-green-900 text-sm">{(dashboardData.dailyCashFlow.cashIncome || 0).toLocaleString('tr-TR', { minimumFractionDigits: 2 })} ₺</span>
+                                        <span className="font-bold text-green-900 text-sm">{(dashboardData.dailyCashFlow.cashIncome || 0).toLocaleString('tr-TR', { minimumFractionDigits: 0 })} ₺</span>
                                     </div>
                                 </div>
                             </div>
@@ -380,20 +380,20 @@ const DashboardAdminOverview = ({
                                                             {item.description || `Gider ${index + 1}`}
                                                         </span>
                                                         <span className="font-bold text-red-700 text-sm">
-                                                            -{Number(item.amount).toLocaleString('tr-TR', { minimumFractionDigits: 2 })} ₺
+                                                            -{Number(item.amount).toLocaleString('tr-TR', { minimumFractionDigits: 0 })} ₺
                                                         </span>
                                                     </div>
                                                 ))}
                                             </div>
                                             <div className="flex items-center justify-between p-2 bg-gradient-to-r from-red-100 to-red-200 rounded-lg border border-red-300 shadow-sm">
                                                 <span className="text-xs font-bold text-red-900">Toplam Kasa Giden</span>
-                                                <span className="font-bold text-red-900 text-sm">-{(dashboardData.dailyCashFlow.cashExpenses || 0).toLocaleString('tr-TR', { minimumFractionDigits: 2 })} ₺</span>
+                                                <span className="font-bold text-red-900 text-sm">-{(dashboardData.dailyCashFlow.cashExpenses || 0).toLocaleString('tr-TR', { minimumFractionDigits: 0 })} ₺</span>
                                             </div>
                                         </>
                                     ) : (
                                         <div className="flex items-center justify-between p-2 bg-gradient-to-r from-red-100 to-red-200 rounded-lg border border-red-300 shadow-sm">
                                             <span className="text-xs font-bold text-red-900">Toplam Kasa Giden</span>
-                                            <span className="font-bold text-red-900 text-sm">-{(dashboardData.dailyCashFlow.cashExpenses || 0).toLocaleString('tr-TR', { minimumFractionDigits: 2 })} ₺</span>
+                                            <span className="font-bold text-red-900 text-sm">-{(dashboardData.dailyCashFlow.cashExpenses || 0).toLocaleString('tr-TR', { minimumFractionDigits: 0 })} ₺</span>
                                         </div>
                                     )}
                                 </div>
@@ -406,13 +406,13 @@ const DashboardAdminOverview = ({
                         <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
                             <div className="text-center p-3 bg-gradient-to-br from-green-50 to-green-100 rounded-lg border border-green-200 shadow-sm hover:shadow-md transition-all duration-300">
                                 <div className="text-xl font-bold text-green-700 mb-1">
-                                    {dashboardData.dailyCashFlow.income.toLocaleString('tr-TR', { minimumFractionDigits: 2 })} ₺
+                                    {dashboardData.dailyCashFlow.income.toLocaleString('tr-TR', { minimumFractionDigits: 0 })} ₺
                                 </div>
                                 <div className="text-xs font-semibold text-green-800">Toplam Gelir</div>
                             </div>
                             <div className="text-center p-3 bg-gradient-to-br from-red-50 to-red-100 rounded-lg border border-red-200 shadow-sm hover:shadow-md transition-all duration-300">
                                 <div className="text-xl font-bold text-red-700 mb-1">
-                                    {dashboardData.dailyCashFlow.expenses.toLocaleString('tr-TR', { minimumFractionDigits: 2 })} ₺
+                                    {dashboardData.dailyCashFlow.expenses.toLocaleString('tr-TR', { minimumFractionDigits: 0 })} ₺
                                 </div>
                                 <div className="text-xs font-semibold text-red-800">Toplam Gider</div>
                             </div>
@@ -424,7 +424,7 @@ const DashboardAdminOverview = ({
                                 <div className={`text-xl font-bold mb-1 ${
                                     dashboardData.dailyCashFlow.netFlow >= 0 ? 'text-green-700' : 'text-red-700'
                                 }`}>
-                                    {dashboardData.dailyCashFlow.netFlow.toLocaleString('tr-TR', { minimumFractionDigits: 2 })} ₺
+                                    {dashboardData.dailyCashFlow.netFlow.toLocaleString('tr-TR', { minimumFractionDigits: 0 })} ₺
                                 </div>
                                 <div className={`text-xs font-semibold ${
                                     dashboardData.dailyCashFlow.netFlow >= 0 ? 'text-green-800' : 'text-red-800'

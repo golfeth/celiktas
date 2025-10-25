@@ -182,6 +182,28 @@ export const productsAPI = {
       console.error('Create product error:', error);
       throw error;
     }
+
+    // If initial stock is provided, create a stock movement record
+    const initialStock = toIntegerOrZero(productData.stock);
+    if (initialStock > 0) {
+      try {
+        await stockMovementsAPI.create({
+          productId: data.id,
+          movementType: 'in',
+          quantity: initialStock,
+          previousStock: 0,
+          newStock: initialStock,
+          referenceType: 'initial_stock',
+          referenceId: null,
+          notes: `İlk Stok Girişi - ${initialStock} adet`,
+          createdBy: userId || null
+        });
+      } catch (movementError) {
+        console.error('Initial stock movement creation error:', movementError);
+        // Don't throw error here as product creation was successful
+      }
+    }
+
     return { data };
   },
 
