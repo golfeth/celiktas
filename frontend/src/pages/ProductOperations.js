@@ -300,6 +300,7 @@ const ProductOperations = () => {
       case 'completed': return 'text-green-600 bg-green-100';
       case 'in_progress': return 'text-blue-600 bg-blue-100';
       case 'cancelled': return 'text-red-600 bg-red-100';
+      case 'closed': return 'text-gray-600 bg-gray-100';
       default: return 'text-yellow-600 bg-yellow-100';
     }
   };
@@ -310,8 +311,23 @@ const ProductOperations = () => {
       case 'completed': return <CheckCircle className="h-4 w-4" />;
       case 'in_progress': return <Clock className="h-4 w-4" />;
       case 'cancelled': return <AlertCircle className="h-4 w-4" />;
+      case 'closed': return <X className="h-4 w-4" />;
       default: return <Clock className="h-4 w-4" />;
     }
+  };
+
+  // Determine operation status based on details
+  const getOperationStatus = () => {
+    if (operationDetails.length === 0) {
+      return 'closed';
+    }
+    
+    const hasActiveOperations = operationDetails.some(detail => detail.isActive);
+    if (hasActiveOperations) {
+      return 'in_progress';
+    }
+    
+    return 'completed';
   };
 
 
@@ -373,124 +389,132 @@ const ProductOperations = () => {
         </div>
       </div>
 
-      {/* Main Content */}
+      {/* Main Content - Full Screen */}
       <div className="flex-1 overflow-y-auto p-4">
-        <div className="max-w-7xl mx-auto space-y-4">
-          {/* Product Info Card - Compact */}
-          <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-4">
+        <div className="h-full flex flex-col space-y-3">
+          {/* Product Info - Ultra Compact */}
+          <div className="bg-gray-50 rounded-lg border border-gray-200 p-3">
             <div className="flex items-center justify-between mb-3">
               <h3 className="text-base font-semibold text-gray-900">Ürün Bilgileri</h3>
-              <span className={`inline-flex items-center px-2 py-1 rounded-full text-xs font-medium ${getStatusColor(operation.status)}`}>
-                {getStatusIcon(operation.status)}
-                <span className="ml-1">{operation.status}</span>
-              </span>
+              <div className="flex justify-center">
+                <span className={`inline-flex items-center px-4 py-2 rounded-full text-base font-semibold ${getStatusColor(getOperationStatus())}`}>
+                  {getStatusIcon(getOperationStatus())}
+                  <span className="ml-2">
+                    {getOperationStatus() === 'closed' ? 'Kapalı' : 
+                     getOperationStatus() === 'in_progress' ? 'Devam Ediyor' :
+                     getOperationStatus() === 'completed' ? 'Tamamlandı' : 
+                     getOperationStatus() === 'cancelled' ? 'İptal Edildi' : 'Bilinmiyor'}
+                  </span>
+                </span>
+              </div>
             </div>
-            <div className="grid grid-cols-2 md:grid-cols-4 gap-3 text-sm">
-              <div className="bg-gray-50 rounded-lg p-3">
-                <p className="text-xs text-gray-500 mb-1">Marka</p>
-                <p className="font-semibold text-gray-900">{operation.brand}</p>
+            <div className="grid grid-cols-4 gap-3 text-sm">
+              <div className="bg-white rounded p-3">
+                <p className="text-sm text-gray-500 mb-1">Marka</p>
+                <p className="font-semibold text-gray-900 text-base">{operation.brand}</p>
               </div>
-              <div className="bg-gray-50 rounded-lg p-3">
-                <p className="text-xs text-gray-500 mb-1">Model</p>
-                <p className="font-semibold text-gray-900">{operation.model || '-'}</p>
+              <div className="bg-white rounded p-3">
+                <p className="text-sm text-gray-500 mb-1">Model</p>
+                <p className="font-semibold text-gray-900 text-base">{operation.model || '-'}</p>
               </div>
-              <div className="bg-gray-50 rounded-lg p-3">
-                <p className="text-xs text-gray-500 mb-1">Seri No</p>
-                <p className="font-semibold text-gray-900 text-xs">{operation.serialNumber || '-'}</p>
+              <div className="bg-white rounded p-3">
+                <p className="text-sm text-gray-500 mb-1">Seri No</p>
+                <p className="font-semibold text-gray-900 text-base">{operation.serialNumber || '-'}</p>
               </div>
-              <div className="bg-gray-50 rounded-lg p-3">
-                <p className="text-xs text-gray-500 mb-1">Toplam İşlem</p>
-                <p className="font-semibold text-gray-900">{operationDetails.length}</p>
+              <div className="bg-white rounded p-3">
+                <p className="text-sm text-gray-500 mb-1">İşlem</p>
+                <p className="font-semibold text-gray-900 text-base">{operationDetails.length}</p>
               </div>
             </div>
             {operation.notes && (
-              <div className="mt-3 p-3 bg-blue-50 rounded-lg">
-                <p className="text-xs text-blue-600 font-medium mb-1">Notlar</p>
-                <p className="text-sm text-blue-800">{operation.notes}</p>
+              <div className="mt-3 p-3 bg-blue-50 rounded text-sm">
+                <p className="text-blue-600 font-medium mb-1">Notlar</p>
+                <p className="text-blue-800 text-sm">{operation.notes}</p>
               </div>
             )}
           </div>
 
-          {/* Operations List - Card Based */}
-          <div className="bg-white rounded-lg shadow-sm border border-gray-200">
-            <div className="px-4 py-3 border-b border-gray-200 flex items-center justify-between">
-              <h3 className="text-base font-semibold text-gray-900">Yapılan İşlemler</h3>
+          {/* Operations List - Ultra Compact */}
+          <div className="flex-1 bg-gray-50 rounded-lg border border-gray-200">
+            <div className="px-3 py-2 border-b border-gray-200 flex items-center justify-between bg-white rounded-t-lg">
+              <h3 className="text-sm font-semibold text-gray-900">Yapılan İşlemler</h3>
               <span className="text-xs text-gray-500">{operationDetails.length} işlem</span>
             </div>
-            <div className="p-4">
+            <div className="p-2 h-full overflow-y-auto">
               {operationDetails.length === 0 ? (
-                <div className="text-center py-8 text-gray-500">
-                  <Wrench className="h-8 w-8 mx-auto mb-3 text-gray-300" />
-                  <p className="text-sm">Henüz yapılan işlem bulunmuyor</p>
+                <div className="text-center py-6 text-gray-500">
+                  <Wrench className="h-6 w-6 mx-auto mb-2 text-gray-300" />
+                  <p className="text-xs">Henüz yapılan işlem bulunmuyor</p>
                 </div>
               ) : (
-                <div className="space-y-2">
+                <div className="space-y-1">
                   {operationDetails.map((detail, index) => (
-                    <div key={detail.id || index} className="border border-gray-200 rounded-lg p-3 hover:bg-gray-50 transition-colors">
+                    <div key={detail.id || index} className="bg-white border border-gray-200 rounded p-2 hover:bg-gray-50 transition-colors">
                       <div className="flex items-center justify-between">
                         <div className="flex-1 min-w-0">
-                          <div className="flex items-center space-x-3 mb-2">
-                            <span className="inline-flex items-center px-2 py-1 rounded-full text-xs font-medium bg-blue-100 text-blue-800">
+                          <div className="flex items-center space-x-2 mb-1">
+                            <span className="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-blue-100 text-blue-800">
                               {detail.operationType}
                             </span>
                             <span className="text-xs text-gray-500">
-                              {new Date(detail.created_at || detail.operationDate).toLocaleDateString('tr-TR')} - 
-                              {new Date(detail.created_at || detail.operationDate).toLocaleTimeString('tr-TR', { 
+                              {new Date(detail.created_at || detail.operationDate).toLocaleDateString('tr-TR', { 
+                                day: '2-digit', 
+                                month: '2-digit' 
+                              })} {new Date(detail.created_at || detail.operationDate).toLocaleTimeString('tr-TR', { 
                                 hour: '2-digit', 
                                 minute: '2-digit' 
                               })}
                             </span>
                           </div>
-                          <p className="text-sm text-gray-700 mb-2">
+                          <p className="text-xs text-gray-700 mb-1">
                             {detail.operationDescription || 'Açıklama belirtilmemiş'}
                           </p>
                         </div>
-                        <div className="flex items-center space-x-2 ml-4">
+                        <div className="flex items-center space-x-1 ml-2">
                           <button
                             onClick={() => handleToggleStatus(detail)}
-                            className={`w-10 h-5 rounded-full transition-colors ${
+                            className={`w-8 h-4 rounded-full transition-colors ${
                               detail.isActive 
                                 ? 'bg-green-500 hover:bg-green-600' 
                                 : 'bg-red-500 hover:bg-red-600'
                             }`}
                             title={detail.isActive ? 'Açık - Kapatmak için tıklayın' : 'Kapalı - Açmak için tıklayın'}
                           >
-                            <div className={`w-4 h-4 bg-white rounded-full transition-transform ${
-                              detail.isActive ? 'translate-x-5' : 'translate-x-0.5'
+                            <div className={`w-3 h-3 bg-white rounded-full transition-transform ${
+                              detail.isActive ? 'translate-x-4' : 'translate-x-0.5'
                             }`}></div>
                           </button>
-                          <div className="flex items-center space-x-1">
+                          <div className="flex items-center space-x-0.5">
                             <button
                               onClick={() => handleEditDetail(detail)}
-                              className="p-1.5 text-blue-600 hover:bg-blue-100 rounded transition-colors"
+                              className="p-1 text-blue-600 hover:bg-blue-100 rounded transition-colors"
                               title="Düzenle"
                             >
-                              <Edit className="h-4 w-4" />
+                              <Edit className="h-3 w-3" />
                             </button>
                             <button
                               onClick={() => handleDeleteDetail(detail.id)}
-                              className="p-1.5 text-red-600 hover:bg-red-100 rounded transition-colors"
+                              className="p-1 text-red-600 hover:bg-red-100 rounded transition-colors"
                               title="Sil"
                             >
-                              <Trash2 className="h-4 w-4" />
+                              <Trash2 className="h-3 w-3" />
                             </button>
                           </div>
                         </div>
                       </div>
-                      {/* Balance Transactions Section */}
-                      <div className="mt-3 pt-3 border-t border-gray-200">
-                        <div className="flex items-center justify-between mb-2">
-                          <h4 className="text-xs font-medium text-gray-600">Bakiye İşlemleri</h4>
+                      {/* Balance Transactions - Always Show */}
+                      <div className="mt-2 pt-2 border-t border-gray-200">
+                        <div className="flex items-center justify-between mb-1 bg-gray-100 rounded p-2">
+                          <h4 className="text-sm font-medium text-gray-700">Bakiye İşlemleri</h4>
                           <button
                             onClick={() => handleAddBalance(detail)}
-                            className="flex items-center space-x-1 px-2 py-1 text-xs font-medium bg-green-600 text-white rounded hover:bg-green-700 transition-colors"
+                            className="flex items-center space-x-1 px-3 py-1.5 text-sm font-medium bg-green-600 text-white rounded hover:bg-green-700 transition-colors"
                             title="Bakiye İşlemi Ekle"
                           >
-                            <Plus className="h-3 w-3" />
+                            <Plus className="h-4 w-4" />
                             <span>Ekle</span>
                           </button>
                         </div>
-                        
                         {balanceTransactions[detail.id] && balanceTransactions[detail.id].length > 0 ? (
                           <div className="space-y-1">
                             {balanceTransactions[detail.id].map((transaction, tIndex) => (
@@ -498,17 +522,17 @@ const ProductOperations = () => {
                                 key={transaction.id || tIndex} 
                                 className="group flex items-center gap-2 bg-gray-50 rounded p-2 hover:bg-gray-100 transition-colors"
                               >
-                                <span className="text-xs text-gray-500 w-16">
+                                <span className="text-sm text-gray-500 w-12 font-medium">
                                   {new Date(transaction.created_at || transaction.transaction_date).toLocaleDateString('tr-TR', { 
                                     day: '2-digit', 
                                     month: '2-digit' 
                                   })}
                                 </span>
-                                <span className="flex-1 text-xs text-gray-700 truncate">
-                                  {transaction.description}
-                                </span>
-                                <span className="text-xs font-semibold text-green-600">
+                                <span className="text-sm font-semibold text-green-600 w-20">
                                   +{parseFloat(transaction.amount).toLocaleString('tr-TR', { minimumFractionDigits: 0 })} ₺
+                                </span>
+                                <span className="flex-1 text-sm text-gray-700 truncate font-medium">
+                                  {transaction.description}
                                 </span>
                                 <button
                                   onClick={() => handleDeleteBalance(transaction.id)}

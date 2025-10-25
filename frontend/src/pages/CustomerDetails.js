@@ -448,22 +448,22 @@ const CustomerDetails = () => {
                     <p className="text-sm">Henüz ürün işlemi bulunmuyor</p>
                   </div>
                 ) : (
-                  <table className="min-w-full divide-y divide-gray-200 text-sm">
+                  <table className="min-w-full divide-y divide-gray-200 text-base">
                     <thead className="bg-gray-50">
                       <tr>
-                        <th className="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase tracking-wider w-24">
+                        <th className="px-6 py-3 text-left text-sm font-medium text-gray-500 uppercase tracking-wider w-28">
                           Tarih
                         </th>
-                        <th className="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase tracking-wider w-20">
+                        <th className="px-6 py-3 text-left text-sm font-medium text-gray-500 uppercase tracking-wider w-24">
                           Marka
                         </th>
-                        <th className="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase tracking-wider w-16">
+                        <th className="px-6 py-3 text-left text-sm font-medium text-gray-500 uppercase tracking-wider w-20">
                           Model
                         </th>
-                        <th className="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                        <th className="px-6 py-3 text-left text-sm font-medium text-gray-500 uppercase tracking-wider">
                           Ürün
                         </th>
-                        <th className="px-4 py-2 text-center text-xs font-medium text-gray-500 uppercase tracking-wider w-16">
+                        <th className="px-6 py-3 text-center text-sm font-medium text-gray-500 uppercase tracking-wider w-20">
                           İşlemler
                         </th>
                       </tr>
@@ -476,44 +476,44 @@ const CustomerDetails = () => {
                           onDoubleClick={() => handleProductNameDoubleClick(operation)}
                           title="Çift tıklayarak işlemler sayfasını açın"
                         >
-                          <td className="px-4 py-2 whitespace-nowrap text-xs text-gray-900">
+                          <td className="px-6 py-3 whitespace-nowrap text-sm text-gray-900">
                             {new Date(operation.date).toLocaleDateString('tr-TR')}
                           </td>
-                          <td className="px-4 py-2 whitespace-nowrap text-xs font-medium text-gray-900 truncate">
+                          <td className="px-6 py-3 whitespace-nowrap text-sm font-medium text-gray-900 truncate">
                             {operation.brand}
                           </td>
-                          <td className="px-4 py-2 whitespace-nowrap text-xs text-gray-900 truncate">
+                          <td className="px-6 py-3 whitespace-nowrap text-sm text-gray-900 truncate">
                             {operation.model || '-'}
                           </td>
-                          <td className="px-4 py-2 text-xs text-gray-900">
+                          <td className="px-6 py-3 text-sm text-gray-900">
                             <div className="max-w-xs">
                               <div className="font-medium truncate">{operation.productName}</div>
                               {operation.serialNumber && (
-                                <div className="text-gray-500 text-xs truncate">SN: {operation.serialNumber}</div>
+                                <div className="text-gray-500 text-sm truncate">SN: {operation.serialNumber}</div>
                               )}
                             </div>
                           </td>
-                          <td className="px-4 py-2 whitespace-nowrap text-center">
-                            <div className="flex items-center justify-center space-x-1">
+                          <td className="px-6 py-3 whitespace-nowrap text-center">
+                            <div className="flex items-center justify-center space-x-2">
                               <button
                                 onClick={(e) => {
                                   e.stopPropagation();
                                   handleEditOperation(operation);
                                 }}
-                                className="inline-flex items-center p-1 border border-transparent text-xs font-medium rounded text-amber-700 bg-amber-100 hover:bg-amber-200 focus:outline-none focus:ring-1 focus:ring-amber-500 transition-colors"
+                                className="inline-flex items-center p-1.5 border border-transparent text-sm font-medium rounded text-amber-700 bg-amber-100 hover:bg-amber-200 focus:outline-none focus:ring-1 focus:ring-amber-500 transition-colors"
                                 title="Düzenle"
                               >
-                                <Edit className="w-3 h-3" />
+                                <Edit className="w-4 h-4" />
                               </button>
                               <button
                                 onClick={(e) => {
                                   e.stopPropagation();
                                   handleDeleteOperation(operation.id);
                                 }}
-                                className="inline-flex items-center p-1 border border-transparent text-xs font-medium rounded text-red-700 bg-red-100 hover:bg-red-200 focus:outline-none focus:ring-1 focus:ring-red-500 transition-colors"
+                                className="inline-flex items-center p-1.5 border border-transparent text-sm font-medium rounded text-red-700 bg-red-100 hover:bg-red-200 focus:outline-none focus:ring-1 focus:ring-red-500 transition-colors"
                                 title="Sil"
                               >
-                                <Trash2 className="w-3 h-3" />
+                                <Trash2 className="w-4 h-4" />
                               </button>
                             </div>
                           </td>
