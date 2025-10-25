@@ -8,7 +8,6 @@ import { dashboardAPI } from '../utils/api';
 import { useAuth } from '../contexts/AuthContext';
 import { useNotification } from '../contexts/NotificationContext';
 import PageToolbar from '../components/PageToolbar';
-import { Section } from '../components/dashboard/shared';
 import DashboardAdminOverview from '../components/dashboard/DashboardAdminOverview';
 import DashboardModals from '../components/dashboard/DashboardModals';
 import useDashboardData from '../hooks/useDashboardData';

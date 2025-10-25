@@ -19,18 +19,6 @@ const DashboardAdminOverview = ({
     onCarSoldQuantityModalOpen,
     section
 }) => {
-    // Tarih filtresine göre açıklama metni
-    const getDateFilterText = () => {
-        if (typeof dateFilter === 'string') {
-            switch (dateFilter) {
-                case 'today': return 'Bugünkü';
-                case 'week': return 'Bu hafta';
-                case 'month': return 'Bu ay';
-                default: return 'Seçilen dönem';
-            }
-        }
-        return 'Seçilen dönem';
-    };
     if (section === 'sales') {
         return (
             <>
