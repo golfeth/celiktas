@@ -13,7 +13,7 @@ import {
   ArrowLeftRight,
   X
 } from 'lucide-react';
-import { productsAPI, salesAPI, carTransfersAPI, stockMovementsAPI } from '../utils/api';
+import { productsAPI, salesAPI, carTransfersAPI, stockMovementsAPI, carSalesAPI } from '../utils/api';
 import { useAuth } from '../contexts/AuthContext';
 import { useNotification } from '../contexts/NotificationContext';
 import { useNavigate, useParams } from 'react-router-dom';
@@ -235,21 +235,31 @@ const ProductDetail = () => {
     try {
       setSalesLoading(true);
       
-      // Use date range for all filters
-      const response = await salesAPI.getSalesHistory({
-        startDate: startDate.toISOString(),
-        endDate: endDate.toISOString(),
-        productId: productId
-      });
+      // Fetch both stock sales and car sales
+      const [stockSalesResponse, carSalesResponse] = await Promise.all([
+        salesAPI.getSalesHistory({
+          startDate: startDate.toISOString(),
+          endDate: endDate.toISOString(),
+          productId: productId
+        }),
+        carSalesAPI.getByProduct(productId, {
+          startDate: startDate.toISOString(),
+          endDate: endDate.toISOString()
+        })
+      ]);
 
       // Get sales for this product (already filtered by API)
-      const productSales = response.data.sales || [];
-      setSalesHistory(productSales);
+      const stockSales = stockSalesResponse.data.sales || [];
+      const carSales = carSalesResponse.data || [];
       
-      // Calculate stats for this product
-      const totalSales = productSales.length;
-      const totalQuantity = productSales.reduce((sum, sale) => sum + (sale.quantity || 0), 0);
-      const totalRevenue = productSales.reduce((sum, sale) => sum + (parseFloat(sale.total_price) || 0), 0);
+      // Combine both sales types
+      const allSales = [...stockSales, ...carSales];
+      setSalesHistory(allSales);
+      
+      // Calculate stats for this product (including car sales)
+      const totalSales = allSales.length;
+      const totalQuantity = allSales.reduce((sum, sale) => sum + (sale.quantity || 0), 0);
+      const totalRevenue = allSales.reduce((sum, sale) => sum + (parseFloat(sale.total_price || sale.totalPrice) || 0), 0);
       const averageSaleValue = totalSales > 0 ? totalRevenue / totalSales : 0;
       
       setSalesStats({
@@ -270,15 +280,30 @@ const ProductDetail = () => {
   const fetchStockMovements = useCallback(async () => {
     try {
       setStockMovementsLoading(true);
-      const response = await stockMovementsAPI.getByProduct(productId, {
-        startDate: startDate.toISOString(),
-        endDate: endDate.toISOString()
-      });
 
-      const movements = response.data || [];
+      // Fetch stock movements, regular sales, and car sales data
+      const [movementsResponse, salesResponse, carSalesResponse] = await Promise.all([
+        stockMovementsAPI.getByProduct(productId, {
+          startDate: startDate.toISOString(),
+          endDate: endDate.toISOString()
+        }),
+        salesAPI.getSalesHistory({
+          startDate: startDate.toISOString(),
+          endDate: endDate.toISOString(),
+          productId: productId
+        }),
+        carSalesAPI.getByProduct(productId, {
+          startDate: startDate.toISOString(),
+          endDate: endDate.toISOString()
+        })
+      ]);
 
-      // Calculate summary
-      const summary = movements.reduce((acc, movement) => {
+      const movements = movementsResponse.data || [];
+      const sales = salesResponse.data?.sales || [];
+      const carSales = carSalesResponse.data || [];
+
+      // Calculate summary from stock movements
+      const movementsSummary = movements.reduce((acc, movement) => {
         if (movement.movement_type === 'in' || movement.movement_type === 'transfer_in') {
           acc.in += movement.quantity;
         } else if (movement.movement_type === 'out' || movement.movement_type === 'transfer_out') {
@@ -287,8 +312,17 @@ const ProductDetail = () => {
         return acc;
       }, { in: 0, out: 0 });
 
+      // Add only stock sales as outflows (car sales don't reduce main warehouse stock)
+      // Stock is already reduced during transfer, so car sales are just for tracking
+      const salesOutflow = sales.reduce((sum, sale) => sum + (sale.quantity || 0), 0);
+
+      const totalSummary = {
+        in: movementsSummary.in,
+        out: movementsSummary.out + salesOutflow
+      };
+
       setStockMovements(movements);
-      setStockMovementSummary(summary);
+      setStockMovementSummary(totalSummary);
     } catch (error) {
       console.error('Fetch stock movements error:', error);
       showError('Stok hareketleri yüklenirken hata oluştu');
@@ -886,15 +920,16 @@ const ProductDetail = () => {
           </thead>
           <tbody className="bg-white divide-y divide-gray-200">
           {(() => {
-          // Combine sales and stock movements
+          // Combine sales (stock + car sales) and stock movements
           let combinedData = [
           ...salesHistory.map(sale => ({
           id: `sale-${sale.id}`,
-          type: 'sale',
+          type: sale.car_id ? 'car_sale' : 'sale',
           date: new Date(sale.sale_date),
           quantity: sale.quantity,
-          unitPrice: parseFloat(sale.unit_price),
-          totalPrice: parseFloat(sale.total_price),
+          unitPrice: parseFloat(sale.unit_price || sale.unitPrice),
+          totalPrice: parseFloat(sale.total_price || sale.totalPrice),
+          carId: sale.car_id,
           data: sale
           })),
           ...stockMovements.map(movement => ({
@@ -930,6 +965,17 @@ const ProductDetail = () => {
                 <span className="inline-flex px-2 py-1 text-xs font-semibold rounded-full bg-green-100 text-green-800">
                   Satış
                 </span>
+              ) : item.type === 'car_sale' ? (
+                <div>
+                  <span className="inline-flex px-2 py-1 text-xs font-semibold rounded-full bg-emerald-100 text-emerald-800 whitespace-nowrap">
+                    Araç Satışı
+                  </span>
+                  {item.data.carPlate && (
+                    <div className="text-xs text-gray-600 mt-1">
+                      {item.data.carPlate}
+                    </div>
+                  )}
+                </div>
               ) : (
                 <span className={`inline-flex px-2 py-1 text-xs font-semibold rounded-full ${
                     item.movementType === 'in'
@@ -954,7 +1000,7 @@ const ProductDetail = () => {
                             </span>
                           </td>
                           <td className="px-3 py-2 whitespace-nowrap text-right">
-                            {item.type === 'sale' ? (
+                            {item.type === 'sale' || item.type === 'car_sale' ? (
                               <div className="text-sm text-gray-900 flex items-center justify-end">
                                 <span>{item.unitPrice.toFixed(2)}</span>
                                 <span className="ml-1">₺</span>
@@ -964,7 +1010,7 @@ const ProductDetail = () => {
                             )}
                           </td>
                           <td className="px-3 py-2 whitespace-nowrap text-right">
-                            {item.type === 'sale' ? (
+                            {item.type === 'sale' || item.type === 'car_sale' ? (
                               <div className="text-sm font-bold text-green-600 flex items-center justify-end">
                                 <span>{item.totalPrice.toFixed(2)}</span>
                                 <span className="ml-1">₺</span>
@@ -999,6 +1045,8 @@ const ProductDetail = () => {
                                   <Trash2 className="w-3 h-3" />
                                 </button>
                               </div>
+                            ) : item.type === 'car_sale' ? (
+                              <span className="text-xs text-gray-600">Araç satışı</span>
                             ) : (
                               <span className="text-xs text-gray-500 max-w-xs truncate">
                                 {item.notes || '-'}

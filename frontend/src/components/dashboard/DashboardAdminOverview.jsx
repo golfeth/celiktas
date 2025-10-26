@@ -1,5 +1,5 @@
 // Dashboard component - Refactored into smaller components
-import React from 'react';
+import React, { useEffect } from 'react';
 import { Activity, ShoppingBag, ArrowUpRight, ArrowDownRight, Plus, Users, TrendingUp } from 'lucide-react';
 
 const DashboardAdminOverview = ({
@@ -19,6 +19,19 @@ const DashboardAdminOverview = ({
     onCarSoldQuantityModalOpen,
     section
 }) => {
+    // Debug log for cash expenses and service data
+    useEffect(() => {
+        if (section === 'cashflow') {
+            console.log('Dashboard cash expenses array:', cashExpenses);
+            console.log('Dashboard cash expenses total (API):', dashboardData.dailyCashFlow.cashExpenses);
+            console.log('Dashboard cash expenses total (calculated):', getTotalAmount(cashExpenses));
+            console.log('Dashboard daily cash flow:', dashboardData.dailyCashFlow);
+            console.log('Dashboard service data:', serviceData);
+            console.log('Service income items:', serviceData?.income?.length || 0);
+            console.log('Service expense items:', serviceData?.expenses?.length || 0);
+        }
+    }, [dashboardData, section, cashExpenses, serviceData]);
+
     if (section === 'sales') {
         return (
             <>
@@ -33,7 +46,7 @@ const DashboardAdminOverview = ({
                             <p className="text-xs text-gray-600">Satış türleri ve performans</p>
                         </div>
                     </div>
-                    
+
                     {/* Ana Satış Kartları */}
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-3 mb-4">
                         <div className="group p-4 bg-gradient-to-br from-blue-50 to-blue-100 rounded-lg border border-blue-200 hover:shadow-md transition-all duration-300 hover:scale-[1.01]">
@@ -50,7 +63,7 @@ const DashboardAdminOverview = ({
                                 </div>
                             </div>
                         </div>
-                        
+
                         <div className="group p-4 bg-gradient-to-br from-green-50 to-green-100 rounded-lg border border-green-200 cursor-pointer hover:shadow-md transition-all duration-300 hover:scale-[1.01] active:scale-[0.99]" onClick={() => {
                             setShowProfitModal(true);
                         }}>
@@ -82,7 +95,7 @@ const DashboardAdminOverview = ({
                                 </div>
                                 <h4 className="text-sm font-semibold text-gray-900">Kasa Satışları</h4>
                             </div>
-                            
+
                             <div className="space-y-2">
                                 <div className="p-3 bg-gradient-to-r from-blue-50 to-blue-100 rounded-lg border border-blue-200 hover:shadow-sm transition-all duration-300">
                                     <div className="flex items-center justify-between">
@@ -99,7 +112,7 @@ const DashboardAdminOverview = ({
                                         </div>
                                     </div>
                                 </div>
-                                
+
                                 <div className="p-3 bg-gradient-to-r from-green-50 to-green-100 rounded-lg border border-green-200 cursor-pointer hover:shadow-sm hover:scale-[1.01] transition-all duration-300 active:scale-[0.99]" onClick={onSoldQuantityModalOpen}>
                                     <div className="flex items-center justify-between">
                                         <div>
@@ -125,7 +138,7 @@ const DashboardAdminOverview = ({
                                 </div>
                                 <h4 className="text-sm font-semibold text-gray-900">Araç Satışları</h4>
                             </div>
-                            
+
                             <div className="space-y-2">
                                 <div className="p-3 bg-gradient-to-r from-blue-50 to-blue-100 rounded-lg border border-blue-200 hover:shadow-sm transition-all duration-300">
                                     <div className="flex items-center justify-between">
@@ -140,7 +153,7 @@ const DashboardAdminOverview = ({
                                         </div>
                                     </div>
                                 </div>
-                                
+
                                 <div className="p-3 bg-gradient-to-r from-green-50 to-green-100 rounded-lg border border-green-200 cursor-pointer hover:shadow-sm hover:scale-[1.01] transition-all duration-300 active:scale-[0.99]" onClick={onCarSoldQuantityModalOpen}>
                                     <div className="flex items-center justify-between">
                                         <div>
@@ -177,7 +190,7 @@ const DashboardAdminOverview = ({
                             <p className="text-xs text-gray-600">Müşteri işlem ödemeleri</p>
                         </div>
                     </div>
-                    
+
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                         <div className="p-4 bg-gradient-to-br from-green-50 to-green-100 rounded-lg border border-green-200 hover:shadow-md transition-all duration-300">
                             <div className="flex items-center justify-between">
@@ -193,14 +206,14 @@ const DashboardAdminOverview = ({
                                 </div>
                             </div>
                         </div>
-                        
+
                         <div className="p-4 bg-gradient-to-br from-blue-50 to-blue-100 rounded-lg border border-blue-200 hover:shadow-md transition-all duration-300">
                             <div className="flex items-center justify-between">
                                 <div className="flex-1">
                                     <p className="text-xs font-semibold text-blue-700 mb-1">Aktif Müşteri</p>
                                     <p className="text-2xl font-bold text-blue-900 mb-1">
-                                        {dashboardData.dailyCashFlow?.transactions?.length || 
-                                         (dashboardData.dailyCashFlow?.cashPaymentsIncome > 0 ? 1 : 0)} müşteri
+                                        {dashboardData.dailyCashFlow?.transactions?.length ||
+                                            (dashboardData.dailyCashFlow?.cashPaymentsIncome > 0 ? 1 : 0)} müşteri
                                     </p>
                                     <p className="text-xs text-blue-600">Aktif müşteri sayısı</p>
                                 </div>
@@ -230,7 +243,7 @@ const DashboardAdminOverview = ({
                                 <p className="text-xs text-gray-600">Nakit akış takibi</p>
                             </div>
                         </div>
-                        
+
                         <div className="flex space-x-2">
                             <button
                                 onClick={onServiceDataModalOpen}
@@ -359,7 +372,7 @@ const DashboardAdminOverview = ({
                                     <h5 className="text-sm font-semibold text-red-800">Kasa Giden</h5>
                                 </div>
                                 <div className="space-y-2">
-                                    {dateFilter === 'today' && cashExpenses.length > 0 ? (
+                                    {cashExpenses.length > 0 ? (
                                         <>
                                             <div className="space-y-2 max-h-32 overflow-y-auto">
                                                 {cashExpenses.map((item, index) => (
@@ -375,13 +388,13 @@ const DashboardAdminOverview = ({
                                             </div>
                                             <div className="flex items-center justify-between p-2 bg-gradient-to-r from-red-100 to-red-200 rounded-lg border border-red-300 shadow-sm">
                                                 <span className="text-xs font-bold text-red-900">Toplam Kasa Giden</span>
-                                                <span className="font-bold text-red-900 text-sm">-{(dashboardData.dailyCashFlow.cashExpenses || 0).toLocaleString('tr-TR', { minimumFractionDigits: 0 })} ₺</span>
+                                                <span className="font-bold text-red-900 text-sm">-{getTotalAmount(cashExpenses).toLocaleString('tr-TR', { minimumFractionDigits: 0 })} ₺</span>
                                             </div>
                                         </>
                                     ) : (
                                         <div className="flex items-center justify-between p-2 bg-gradient-to-r from-red-100 to-red-200 rounded-lg border border-red-300 shadow-sm">
                                             <span className="text-xs font-bold text-red-900">Toplam Kasa Giden</span>
-                                            <span className="font-bold text-red-900 text-sm">-{(dashboardData.dailyCashFlow.cashExpenses || 0).toLocaleString('tr-TR', { minimumFractionDigits: 0 })} ₺</span>
+                                            <span className="font-bold text-red-900 text-sm">-{getTotalAmount(cashExpenses).toLocaleString('tr-TR', { minimumFractionDigits: 0 })} ₺</span>
                                         </div>
                                     )}
                                 </div>
@@ -404,19 +417,16 @@ const DashboardAdminOverview = ({
                                 </div>
                                 <div className="text-xs font-semibold text-red-800">Toplam Gider</div>
                             </div>
-                            <div className={`text-center p-3 rounded-lg border shadow-sm hover:shadow-md transition-all duration-300 ${
-                                dashboardData.dailyCashFlow.netFlow >= 0 
-                                    ? 'bg-gradient-to-br from-green-50 to-green-100 border-green-200' 
+                            <div className={`text-center p-3 rounded-lg border shadow-sm hover:shadow-md transition-all duration-300 ${dashboardData.dailyCashFlow.netFlow >= 0
+                                    ? 'bg-gradient-to-br from-green-50 to-green-100 border-green-200'
                                     : 'bg-gradient-to-br from-red-50 to-red-100 border-red-200'
-                            }`}>
-                                <div className={`text-xl font-bold mb-1 ${
-                                    dashboardData.dailyCashFlow.netFlow >= 0 ? 'text-green-700' : 'text-red-700'
                                 }`}>
+                                <div className={`text-xl font-bold mb-1 ${dashboardData.dailyCashFlow.netFlow >= 0 ? 'text-green-700' : 'text-red-700'
+                                    }`}>
                                     {dashboardData.dailyCashFlow.netFlow.toLocaleString('tr-TR', { minimumFractionDigits: 0 })} ₺
                                 </div>
-                                <div className={`text-xs font-semibold ${
-                                    dashboardData.dailyCashFlow.netFlow >= 0 ? 'text-green-800' : 'text-red-800'
-                                }`}>
+                                <div className={`text-xs font-semibold ${dashboardData.dailyCashFlow.netFlow >= 0 ? 'text-green-800' : 'text-red-800'
+                                    }`}>
                                     Net Durum
                                 </div>
                             </div>

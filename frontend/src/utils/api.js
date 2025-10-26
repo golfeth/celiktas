@@ -570,79 +570,83 @@ export const stockMovementsAPI = {
     }
   },
 
-  // Get stock movements for a product
+  // Get stock movements for a product (excluding sales, as sales are inherently stock outflows)
   getByProduct: async (productId, params = {}) => {
-    try {
-      let query = supabase
-        .from('stock_movements')
-        .select('*')
-        .eq('product_id', productId)
-        .order('created_at', { ascending: false });
+  try {
+  let query = supabase
+  .from('stock_movements')
+  .select('*')
+  .eq('product_id', productId)
+  .neq('reference_type', 'sale')
+        .neq('reference_type', 'car_sale')
+    .order('created_at', { ascending: false });
 
-      if (params.limit) {
+  if (params.limit) {
         query = query.limit(params.limit);
-      }
+  }
 
-      if (params.startDate) {
+  if (params.startDate) {
         query = query.gte('created_at', params.startDate);
-      }
+  }
 
-      if (params.endDate) {
+  if (params.endDate) {
         query = query.lte('created_at', params.endDate);
-      }
+  }
 
-      const { data, error } = await query;
-      
-      if (error) throw error;
-      return { data };
-    } catch (error) {
-      console.error('Get stock movements error:', error);
+  const { data, error } = await query;
+
+    if (error) throw error;
+  return { data };
+  } catch (error) {
+    console.error('Get stock movements error:', error);
       throw error;
     }
   },
 
-  // Get all stock movements with filters
+  // Get all stock movements with filters (excluding sales, as sales are inherently stock outflows)
   getAll: async (params = {}) => {
-    try {
-      let query = supabase
-        .from('stock_movements')
-        .select(`
-          *,
-          products(
-            id,
-            name,
-            brand,
-            product_code
-          )
-        `)
-        .order('created_at', { ascending: false });
+  try {
+  let query = supabase
+  .from('stock_movements')
+  .select(`
+  *,
+  products(
+  id,
+  name,
+  brand,
+  product_code
+  )
+  `)
+  .neq('reference_type', 'sale')
+        .neq('reference_type', 'car_sale')
+    .order('created_at', { ascending: false });
 
-      if (params.movementType) {
+  if (params.movementType) {
         query = query.eq('movement_type', params.movementType);
-      }
+  }
 
-      if (params.referenceType) {
+  if (params.referenceType) {
         query = query.eq('reference_type', params.referenceType);
-      }
+  }
 
-      if (params.startDate) {
+  if (params.startDate) {
         query = query.gte('created_at', params.startDate);
-      }
+  }
 
-      if (params.endDate) {
+  if (params.endDate) {
         query = query.lte('created_at', params.endDate);
-      }
+  }
 
-      if (params.limit) {
+  if (params.limit) {
         query = query.limit(params.limit);
-      }
+  }
 
-      const { data, error } = await query;
+  const { data, error } = await query;
 
-      if (error) throw error;
-      return { data };
-    } catch (error) {
-      console.error('Get all stock movements error:', error);
+    if (error) throw error;
+  return { data };
+  } catch (error) {
+    console.error('Get all stock movements error:', error);
       throw error;
     }
   }
@@ -1701,23 +1705,8 @@ export const salesAPI = {
 
       if (stockError) throw stockError;
 
-      // Create stock movement record for sale (out)
-      try {
-        await stockMovementsAPI.create({
-          productId: saleData.productId,
-          movementType: 'out',
-          quantity: saleData.quantity,
-          previousStock: previousStock,
-          newStock: newStock,
-          referenceType: 'sale',
-          referenceId: data.id,
-          notes: `Satış - ${saleData.quantity} adet`,
-          createdBy: userId
-        });
-      } catch (movementError) {
-        console.error('Stock movement creation error for sale:', movementError);
-        // Don't throw error, just log it
-      }
+      // Sales are inherently stock outflows, so no separate movement record needed
+      // Stock is already updated above
 
       return { data };
     } catch (error) {
@@ -2002,23 +1991,25 @@ export const salesAPI = {
 
   // Delete sale
   deleteSale: async (saleId, quantity, productId) => {
-  try {
-  // First get current stock
-  const { data: product, error: productError } = await supabase
-  .from('products')
-  .select('stock')
+    try {
+      // First get current stock
+      const { data: product, error: productError } = await supabase
+        .from('products')
+        .select('stock')
         .eq('id', productId)
-    .single();
+        .single();
 
-  if (productError) throw productError;
+      if (productError) throw productError;
 
-  // Delete the sale
-  const { error: deleteError } = await supabase
-      .from('sales')
+      // Delete the sale
+      const { error: deleteError } = await supabase
+        .from('sales')
         .delete()
         .eq('id', saleId);
 
       if (deleteError) throw deleteError;
+
+      // No stock movement record to delete for sales (sales are inherently stock outflows)
 
       // Restore stock
       const newStock = product.stock + quantity;
@@ -2044,18 +2035,6 @@ export const carSalesAPI = {
       const { data: { user: currentUser }, error: userError } = await supabase.auth.getUser();
       if (userError) throw userError;
 
-      // First get current stock to create movement record
-      const { data: product, error: fetchError } = await supabase
-        .from('products')
-        .select('stock')
-        .eq('id', saleData.productId)
-        .single();
-
-      if (fetchError) throw fetchError;
-
-      const previousStock = product.stock || 0;
-      const newStock = previousStock - saleData.quantity;
-
       const { data, error } = await supabase
         .from('car_sales')
         .insert([{
@@ -2073,33 +2052,8 @@ export const carSalesAPI = {
 
       if (error) throw error;
 
-      // Update product stock
-      const { error: stockError } = await supabase
-        .from('products')
-        .update({
-          stock: newStock
-        })
-        .eq('id', saleData.productId);
-
-      if (stockError) throw stockError;
-
-      // Create stock movement record for car sale (out)
-      try {
-        await stockMovementsAPI.create({
-          productId: saleData.productId,
-          movementType: 'out',
-          quantity: saleData.quantity,
-          previousStock: previousStock,
-          newStock: newStock,
-          referenceType: 'car_sale',
-          referenceId: data.id,
-          notes: `Araç Satışı - ${saleData.quantity} adet`,
-          createdBy: currentUser?.id
-        });
-      } catch (movementError) {
-        console.error('Stock movement creation error for car sale:', movementError);
-        // Don't throw error, just log it
-      }
+      // No stock update for car sales - stock was already transferred to the car
+      // Car sales only deduct from the car's inventory, not from main warehouse
 
       return { data };
     } catch (error) {
@@ -2112,7 +2066,7 @@ export const carSalesAPI = {
     try {
       let query = supabase
         .from('car_sales')
-        .select(`*, products(id, name, brand, product_code)`) 
+        .select(`*, products(id, name, brand, product_code)`)
         .eq('car_id', carId)
         .order('sale_date', { ascending: false });
 
@@ -2149,6 +2103,49 @@ export const carSalesAPI = {
       return { data: { sales } };
     } catch (error) {
       console.error('Get car sales error:', error);
+      throw error;
+    }
+  },
+
+  // Get car sales by product for stock movement summary
+  getByProduct: async (productId, params = {}) => {
+    try {
+      let query = supabase
+        .from('car_sales')
+        .select(`*, products(id, name, brand, product_code), cars(id, plate)`)
+        .eq('product_id', productId)
+        .order('sale_date', { ascending: false });
+
+      if (params.startDate) {
+        query = query.gte('sale_date', params.startDate);
+      }
+      if (params.endDate) {
+        query = query.lte('sale_date', params.endDate);
+      }
+
+      const { data, error } = await query;
+      if (error) throw error;
+
+      // Transform to match stock sales format
+      const sales = (data || []).map(row => ({
+        id: row.id,
+        car_id: row.car_id,
+        carPlate: row.cars?.plate,
+        product_id: row.product_id,
+        quantity: row.quantity,
+        unit_price: row.unit_price,
+        unitPrice: parseFloat(row.unit_price),
+        total_price: row.total_price,
+        totalPrice: parseFloat(row.total_price),
+        sale_date: row.sale_date,
+        notes: row.notes,
+        created_at: row.created_at,
+        created_by: row.created_by
+      }));
+
+      return { data: sales };
+    } catch (error) {
+      console.error('Get car sales by product error:', error);
       throw error;
     }
   }
@@ -3060,9 +3057,8 @@ export const dashboardAPI = {
 
       if (serviceError) throw serviceError;
 
-      const filteredServiceTransactions = (serviceData || []).filter(transaction =>
-        isWithinRange(transaction?.date)
-      );
+      // Database query already filtered by date - no need for isWithinRange
+      const filteredServiceTransactions = serviceData || [];
       const serviceIncomeTransactions = filteredServiceTransactions.filter(transaction => transaction.type === 'income');
       const serviceExpenseTransactions = filteredServiceTransactions.filter(transaction => transaction.type === 'expense');
 
@@ -3078,9 +3074,8 @@ export const dashboardAPI = {
 
       // (Removed: products profit prefetch not needed for this card set)
 
-      const filteredExpenseRows = (expenses || []).filter(expense =>
-        isWithinRange(expense?.date)
-      );
+      // Note: Database query already filters by date range
+      const filteredExpenseRows = (expenses || []) || [];
 
       // Calculate expenses from daily_expenses (used as cash expenses)
       const totalExpensesFromExpenses = filteredExpenseRows.reduce(
@@ -3466,11 +3461,16 @@ export const dashboardAPI = {
   // Save service data (income and expenses)
   saveServiceData: async (saveData) => {
     try {
+      console.log('API: Save service data called with:', saveData);
+      
       const { data: { user: currentUser }, error: userError } = await supabase.auth.getUser();
 
       if (userError) throw userError;
+      if (!currentUser?.id) throw new Error('User not authenticated');
 
       const { income, expenses, removed, date } = saveData;
+      
+      if (!date) throw new Error('Date is required');
 
       // Delete removed transactions
       if (removed && removed.length > 0) {
@@ -3484,21 +3484,27 @@ export const dashboardAPI = {
 
       // Insert/update income transactions
       if (income && income.length > 0) {
+        console.log('API: Processing income transactions:', income);
         for (const item of income) {
           if (item.isNew || !item.id) {
             // Insert new income
+            console.log('API: Inserting new income:', item);
             const { error: insertError } = await supabase
               .from('service_transactions')
               .insert({
                 date: date,
                 type: 'income',
                 name: item.name || '',
-                amount: parseFloat(item.amount || 0),
+                amount: typeof item.amount === 'string' ? parseFloat(item.amount) : (item.amount || 0),
                 description: item.description || '',
                 created_by: currentUser?.id
               });
 
-            if (insertError) throw insertError;
+            if (insertError) {
+              console.error('API: Error inserting income:', insertError);
+              throw insertError;
+            }
+            console.log('API: Successfully inserted income:', item);
           } else {
             // Update existing income
             const { error: updateError } = await supabase
@@ -3507,7 +3513,7 @@ export const dashboardAPI = {
                 date: date,
                 type: 'income',
                 name: item.name || '',
-                amount: parseFloat(item.amount || 0),
+                amount: typeof item.amount === 'string' ? parseFloat(item.amount) : item.amount,
                 description: item.description || '',
               })
               .eq('id', item.id);
@@ -3517,23 +3523,30 @@ export const dashboardAPI = {
         }
       }
 
-      // Insert/update expense transactions
-      if (expenses && expenses.length > 0) {
-        for (const item of expenses) {
+      // Insert/update expense transactions (filter out empty items)
+      const validExpenseItems = (expenses || []).filter(item => item.name && parseFloat(item.amount || 0) > 0);
+      if (validExpenseItems.length > 0) {
+        console.log('API: Processing expense transactions:', validExpenseItems);
+        for (const item of validExpenseItems) {
           if (item.isNew || !item.id) {
             // Insert new expense
+            console.log('API: Inserting new expense:', item);
             const { error: insertError } = await supabase
               .from('service_transactions')
               .insert({
                 date: date,
                 type: 'expense',
                 name: item.name || '',
-                amount: parseFloat(item.amount || 0),
+                amount: typeof item.amount === 'string' ? parseFloat(item.amount) : item.amount,
                 description: item.description || '',
                 created_by: currentUser?.id
               });
 
-            if (insertError) throw insertError;
+            if (insertError) {
+              console.error('API: Error inserting expense:', insertError);
+              throw insertError;
+            }
+            console.log('API: Successfully inserted expense:', item);
           } else {
             // Update existing expense
             const { error: updateError } = await supabase
@@ -3542,7 +3555,7 @@ export const dashboardAPI = {
                 date: date,
                 type: 'expense',
                 name: item.name || '',
-                amount: parseFloat(item.amount || 0),
+                amount: typeof item.amount === 'string' ? parseFloat(item.amount) : item.amount,
                 description: item.description || '',
               })
               .eq('id', item.id);
@@ -3557,6 +3570,7 @@ export const dashboardAPI = {
         target_date: date
       });
 
+      console.log('API: Service data saved successfully');
       return { data: { success: true } };
     } catch (error) {
       console.error('Save service data error:', error);
@@ -3816,10 +3830,11 @@ export const dashboardAPI = {
         if (deleteError) throw deleteError;
       }
 
-      // Insert/update expenses
-      if (expenses && expenses.length > 0) {
+      // Insert/update expenses (filter out empty items)
+      const validExpenses = (expenses || []).filter(expense => expense.description && parseFloat(expense.amount || 0) > 0);
+      if (validExpenses.length > 0) {
         // Process each expense individually
-        for (const expense of expenses) {
+        for (const expense of validExpenses) {
           if (expense.isNew || !expense.id) {
             // Insert new expense (isNew or no id)
             const { error: insertError } = await supabase

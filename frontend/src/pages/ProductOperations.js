@@ -459,7 +459,8 @@ const ProductOperations = () => {
                             <span className="text-xs text-gray-500">
                               {new Date(detail.created_at || detail.operationDate).toLocaleDateString('tr-TR', { 
                                 day: '2-digit', 
-                                month: '2-digit' 
+                                month: '2-digit',
+                                year: 'numeric'
                               })} {new Date(detail.created_at || detail.operationDate).toLocaleTimeString('tr-TR', { 
                                 hour: '2-digit', 
                                 minute: '2-digit' 
@@ -522,13 +523,14 @@ const ProductOperations = () => {
                                 key={transaction.id || tIndex} 
                                 className="group flex items-center gap-2 bg-gray-50 rounded p-2 hover:bg-gray-100 transition-colors"
                               >
-                                <span className="text-sm text-gray-500 w-12 font-medium">
+                                <span className="text-sm text-gray-500 w-20 font-medium">
                                   {new Date(transaction.created_at || transaction.transaction_date).toLocaleDateString('tr-TR', { 
                                     day: '2-digit', 
-                                    month: '2-digit' 
+                                    month: '2-digit',
+                                    year: 'numeric'
                                   })}
                                 </span>
-                                <span className="text-sm font-semibold text-green-600 w-20">
+                                <span className="text-sm font-semibold text-green-600 w-24 ml-2">
                                   +{parseFloat(transaction.amount).toLocaleString('tr-TR', { minimumFractionDigits: 0 })} ₺
                                 </span>
                                 <span className="flex-1 text-sm text-gray-700 truncate font-medium">

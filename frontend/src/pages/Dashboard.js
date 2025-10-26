@@ -1,10 +1,11 @@
 // Dashboard component - Refactored into smaller components
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import DatePicker from 'react-datepicker';
 import { tr } from 'date-fns/locale';
 import 'react-datepicker/dist/react-datepicker.css';
 import { Users, Package, ChevronLeft, ChevronRight, RefreshCw } from 'lucide-react';
 import { dashboardAPI } from '../utils/api';
+import serviceDataService from '../services/serviceDataService';
 import { useAuth } from '../contexts/AuthContext';
 import { useNotification } from '../contexts/NotificationContext';
 import PageToolbar from '../components/PageToolbar';
@@ -75,17 +76,40 @@ const Dashboard = () => {
         return items.reduce((sum, item) => sum + parseFloat(item.amount || 0), 0);
     };
 
+    // Fetch cash expenses function
+    const fetchCashExpenses = useCallback(async () => {
+        try {
+            const ceResp = await dashboardAPI.getCashExpenses({
+                date: startDate.toISOString().split('T')[0]
+            });
+            setCashExpenses(ceResp.data || []);
+        } catch (error) {
+            console.error('Cash expenses fetch error:', error);
+        }
+    }, [startDate]);
+
     // Effect to initialize data
     useEffect(() => {
         fetchDashboardData(startDate, endDate);
-    }, [fetchDashboardData, startDate, endDate]);
+        // Also fetch cash expenses for admin users
+        if (userRole === 'admin') {
+            fetchCashExpenses();
+        }
+    }, [fetchDashboardData, startDate, endDate, userRole, fetchCashExpenses]);
 
-    // Effect to initialize service form draft
+    // Effect to fetch service data when modal opens
     useEffect(() => {
-        if (showServiceDataModal) {
+        if (showServiceDataModal && userRole === 'admin') {
+            fetchAdminDashboardData(startDate, endDate);
+        }
+    }, [showServiceDataModal, userRole, startDate, endDate, fetchAdminDashboardData]);
+
+    // Effect to sync service form draft when serviceData changes
+    useEffect(() => {
+        if (showServiceDataModal && serviceData) {
             setServiceFormDraft({
-                income: serviceData.income.map(item => ({ ...item, isNew: false })),
-                expenses: serviceData.expenses.map(item => ({ ...item, isNew: false }))
+                income: (serviceData.income || []).map(item => ({ ...item, isNew: false })),
+                expenses: (serviceData.expenses || []).map(item => ({ ...item, isNew: false }))
             });
             setServiceFormRemoved({ income: [], expenses: [] });
             setServiceFormDirty(false);
@@ -148,17 +172,6 @@ const Dashboard = () => {
         await fetchCarSoldProducts();
     };
 
-    const fetchCashExpenses = async () => {
-        try {
-            const ceResp = await dashboardAPI.getCashExpenses({
-                date: startDate.toISOString().split('T')[0]
-            });
-            setCashExpenses(ceResp.data || []);
-        } catch (error) {
-            console.error('Cash expenses fetch error:', error);
-        }
-    };
-
     const fetchSoldProducts = async () => {
         setLoadingSoldProducts(true);
         try {
@@ -209,17 +222,39 @@ const Dashboard = () => {
     const handleSaveServiceData = async () => {
         setSavingServiceForm(true);
         try {
-            await dashboardAPI.saveServiceData({
-                income: serviceFormDraft.income,
-                expenses: serviceFormDraft.expenses,
-                removed: serviceFormRemoved,
+            // Combine removed items from both income and expenses
+            const allRemovedItems = [
+                ...serviceFormRemoved.income,
+                ...serviceFormRemoved.expenses
+            ];
+            
+            // Validate data before saving
+            const validIncomeItems = serviceFormDraft.income.filter(item => item.name && parseFloat(item.amount || 0) > 0);
+            const validExpenseItems = serviceFormDraft.expenses.filter(item => item.name && parseFloat(item.amount || 0) > 0);
+            
+            // If no valid items to save and nothing to remove, show warning
+            if (validIncomeItems.length === 0 && validExpenseItems.length === 0 && allRemovedItems.length === 0) {
+                showError('Kaydedecek herhangi bir veri yok. Lütfen gelir veya gider ekleyin.');
+                setSavingServiceForm(false);
+                return;
+            }
+            
+            const result = await serviceDataService.saveServiceData({
+                income: validIncomeItems,
+                expenses: validExpenseItems,
+                removed: allRemovedItems,
                 date: startDate.toISOString().split('T')[0]
             });
-            showSuccess('Servis verileri kaydedildi');
-            setShowServiceDataModal(false);
-            setServiceFormDirty(false);
-            // Refresh data
-            await fetchAdminDashboardData(startDate, endDate);
+            
+            if (result.success) {
+                showSuccess(result.message || 'Servis verileri kaydedildi');
+                setShowServiceDataModal(false);
+                setServiceFormDirty(false);
+                // Refresh data
+                await fetchAdminDashboardData(startDate, endDate);
+            } else {
+                showError('Servis verileri kaydedilemedi: ' + (result.error || 'Bilinmeyen hata'));
+            }
         } catch (error) {
             console.error('Service data save error:', error);
             showError('Servis verileri kaydedilemedi: ' + (error.message || 'Bilinmeyen hata'));
@@ -255,8 +290,18 @@ const Dashboard = () => {
     const handleSaveCashExpenses = async () => {
         setSavingCashExpenses(true);
         try {
+            // Validate data before saving
+            const validExpenses = cashExpenseDraft.filter(expense => expense.description && expense.amount > 0);
+            
+            // If no valid items to save and nothing to remove, show warning
+            if (validExpenses.length === 0 && cashExpenseRemoved.length === 0) {
+                showError('Kaydedecek herhangi bir veri yok. Lütfen gider ekleyin.');
+                setSavingCashExpenses(false);
+                return;
+            }
+            
             await dashboardAPI.saveCashExpenses({
-                expenses: cashExpenseDraft,
+                expenses: validExpenses,
                 removed: cashExpenseRemoved,
                 date: startDate.toISOString().split('T')[0]
             });

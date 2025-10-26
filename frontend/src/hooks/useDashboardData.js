@@ -1,5 +1,6 @@
 import { useState, useCallback } from 'react';
 import { customersAPI, productsAPI, dashboardAPI, salesAPI } from '../utils/api';
+import serviceDataService from '../services/serviceDataService';
 
 const useDashboardData = (userRole, showError) => {
     // Ana dashboard state'leri
@@ -59,14 +60,8 @@ const useDashboardData = (userRole, showError) => {
 
     // Elle beslenen servis verileri
     const [serviceData, setServiceData] = useState({
-        income: [
-            { id: 1, name: 'Servis Geliri', amount: 1350 },
-            { id: 2, name: 'Diğer Gelir', amount: 750 }
-        ],
-        expenses: [
-            { id: 1, name: 'Servis Gideri', amount: 3750 },
-            { id: 2, name: 'Diğer Gider', amount: 1500 }
-        ]
+        income: [],
+        expenses: []
     });
 
     const [loading, setLoading] = useState(true);
@@ -120,16 +115,19 @@ const useDashboardData = (userRole, showError) => {
                     returns: dashboardSummary.systemFlows.returns
                 }
             });
+            // Directly use serviceData from dashboardSummary
+            const apiServiceData = dashboardSummary.serviceData || { income: [], expenses: [] };
+            
             setServiceData({
-                income: dashboardSummary.serviceData.income.map(item => ({
+                income: (apiServiceData.income || []).map(item => ({
                     id: item.id,
-                    name: item.name,
-                    amount: parseFloat(item.amount)
+                    name: item.name || '',
+                    amount: parseFloat(item.amount || 0)
                 })),
-                expenses: dashboardSummary.serviceData.expenses.map(item => ({
+                expenses: (apiServiceData.expenses || []).map(item => ({
                     id: item.id,
-                    name: item.name,
-                    amount: parseFloat(item.amount)
+                    name: item.name || '',
+                    amount: parseFloat(item.amount || 0)
                 }))
             });
         } catch (error) {
