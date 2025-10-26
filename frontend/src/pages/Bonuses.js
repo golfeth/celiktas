@@ -31,6 +31,12 @@ const Bonuses = () => {
     const [showBonusModal, setShowBonusModal] = useState(false);
     const [editingEmployee, setEditingEmployee] = useState(null);
     const [editingBonus, setEditingBonus] = useState(null);
+    
+    // Loading states for buttons
+    const [isSubmittingEmployee, setIsSubmittingEmployee] = useState(false);
+    const [isDeletingEmployee, setIsDeletingEmployee] = useState(null);
+    const [isSubmittingBonus, setIsSubmittingBonus] = useState(false);
+    const [isDeletingBonus, setIsDeletingBonus] = useState(null);
 
     // Date filter - TransactionTracking ile aynı yapı
     const [startDate, setStartDate] = useState(() => {
@@ -167,8 +173,10 @@ const Bonuses = () => {
 
     const handleEmployeeSubmit = async (e) => {
         e.preventDefault();
+        if (isSubmittingEmployee) return;
 
         try {
+            setIsSubmittingEmployee(true);
             if (editingEmployee) {
                 await employeesAPI.updateEmployee(editingEmployee.id, employeeFormData);
                 showSuccess('Çalışan başarıyla güncellendi');
@@ -183,6 +191,8 @@ const Bonuses = () => {
         } catch (error) {
             console.error('Error saving employee:', error);
             showError(editingEmployee ? 'Çalışan güncellenirken hata oluştu' : 'Çalışan eklenirken hata oluştu');
+        } finally {
+            setIsSubmittingEmployee(false);
         }
     };
 
@@ -211,14 +221,18 @@ const Bonuses = () => {
 
     const handleDeleteEmployee = async (employeeId) => {
         if (!window.confirm('Bu çalışanı silmek istediğinizden emin misiniz?')) return;
+        if (isDeletingEmployee === employeeId) return;
 
         try {
+            setIsDeletingEmployee(employeeId);
             await employeesAPI.deleteEmployee(employeeId);
             showSuccess('Çalışan başarıyla silindi');
             fetchEmployees();
         } catch (error) {
             console.error('Error deleting employee:', error);
             showError('Çalışan silinirken hata oluştu');
+        } finally {
+            setIsDeletingEmployee(null);
         }
     };
 
@@ -233,6 +247,7 @@ const Bonuses = () => {
 
     const handleBonusSubmit = async (e) => {
         e.preventDefault();
+        if (isSubmittingBonus) return;
 
         if (!bonusFormData.employee_id) {
             showError('Lütfen bir çalışan seçin');
@@ -245,6 +260,7 @@ const Bonuses = () => {
         }
 
         try {
+            setIsSubmittingBonus(true);
             const payload = {
                 employee_id: bonusFormData.employee_id,
                 amount: bonusFormData.amount,
@@ -265,6 +281,8 @@ const Bonuses = () => {
         } catch (error) {
             console.error('Error saving bonus:', error);
             showError(editingBonus ? 'Prim güncellenirken hata oluştu' : 'Prim eklenirken hata oluştu');
+        } finally {
+            setIsSubmittingBonus(false);
         }
     };
 
@@ -294,14 +312,18 @@ const Bonuses = () => {
 
     const handleDeleteBonus = async (bonusId) => {
         if (!window.confirm('Bu primi silmek istediğinizden emin misiniz?')) return;
+        if (isDeletingBonus === bonusId) return;
 
         try {
+            setIsDeletingBonus(bonusId);
             await employeeBonusesAPI.deleteBonus(bonusId);
             showSuccess('Prim başarıyla silindi');
             fetchBonuses();
         } catch (error) {
             console.error('Error deleting bonus:', error);
             showError('Prim silinirken hata oluştu');
+        } finally {
+            setIsDeletingBonus(null);
         }
     };
 
@@ -437,14 +459,16 @@ const Bonuses = () => {
                 <div className="flex gap-2">
                 <button
                 onClick={() => handleEditEmployee(employee)}
-                className="rounded-lg p-2 text-blue-600 transition-colors hover:bg-blue-50"
+                disabled={isDeletingEmployee === employee.id}
+                className="rounded-lg p-2 text-blue-600 transition-colors hover:bg-blue-50 disabled:opacity-50 disabled:cursor-not-allowed"
                 title="Düzenle"
                 >
                 <Edit2 className="h-4 w-4" />
                 </button>
                 <button
                 onClick={() => handleDeleteEmployee(employee.id)}
-                className="rounded-lg p-2 text-red-600 transition-colors hover:bg-red-50"
+                disabled={isDeletingEmployee === employee.id}
+                className="rounded-lg p-2 text-red-600 transition-colors hover:bg-red-50 disabled:opacity-50 disabled:cursor-not-allowed"
                 title="Sil"
                 >
                 <Trash2 className="h-4 w-4" />
@@ -498,15 +522,17 @@ const Bonuses = () => {
                       <div className="mt-3 flex justify-end gap-2">
                         <button
                           onClick={() => handleEditBonus(bonus)}
-                          className="rounded-lg px-3 py-1 text-sm font-medium text-blue-600 transition-colors hover:bg-blue-50"
+                          disabled={isDeletingBonus === bonus.id}
+                          className="rounded-lg px-3 py-1 text-sm font-medium text-blue-600 transition-colors hover:bg-blue-50 disabled:opacity-50 disabled:cursor-not-allowed"
                         >
                           Düzenle
                         </button>
                         <button
                           onClick={() => handleDeleteBonus(bonus.id)}
-                          className="rounded-lg px-3 py-1 text-sm font-medium text-red-600 transition-colors hover:bg-red-50"
+                          disabled={isDeletingBonus === bonus.id}
+                          className="rounded-lg px-3 py-1 text-sm font-medium text-red-600 transition-colors hover:bg-red-50 disabled:opacity-50 disabled:cursor-not-allowed"
                         >
-                          Sil
+                          {isDeletingBonus === bonus.id ? 'Siliniyor...' : 'Sil'}
                         </button>
                       </div>
                     </li>
@@ -621,9 +647,10 @@ const Bonuses = () => {
                             </button>
                             <button
                                 type="submit"
-                                className="px-6 py-2 bg-indigo-600 text-white rounded-lg hover:bg-indigo-700 transition-colors"
+                                disabled={isSubmittingEmployee}
+                                className="px-6 py-2 bg-indigo-600 text-white rounded-lg hover:bg-indigo-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
                             >
-                                {editingEmployee ? 'Güncelle' : 'Ekle'}
+                                {isSubmittingEmployee ? 'İşleniyor...' : (editingEmployee ? 'Güncelle' : 'Ekle')}
                             </button>
                         </div>
                     </form>
@@ -730,9 +757,10 @@ const Bonuses = () => {
                             </button>
                             <button
                                 type="submit"
-                                className="px-6 py-2 bg-indigo-600 text-white rounded-lg hover:bg-indigo-700 transition-colors"
+                                disabled={isSubmittingBonus}
+                                className="px-6 py-2 bg-indigo-600 text-white rounded-lg hover:bg-indigo-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
                             >
-                                {editingBonus ? 'Güncelle' : 'Ekle'}
+                                {isSubmittingBonus ? 'İşleniyor...' : (editingBonus ? 'Güncelle' : 'Ekle')}
                             </button>
                         </div>
                     </form>

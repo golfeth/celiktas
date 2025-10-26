@@ -43,6 +43,15 @@ const Cars = () => {
   const [showSalesModal, setShowSalesModal] = useState(false);
   const [saleProductId, setSaleProductId] = useState('');
   const [saleQuantity, setSaleQuantity] = useState('');
+  
+  // Loading states for buttons
+  const [isAddingCar, setIsAddingCar] = useState(false);
+  const [isUpdatingCar, setIsUpdatingCar] = useState(false);
+  const [isDeletingCar, setIsDeletingCar] = useState(null);
+  const [isTransferring, setIsTransferring] = useState(false);
+  const [isDeletingTransfer, setIsDeletingTransfer] = useState(null);
+  const [isUpdatingStock, setIsUpdatingStock] = useState(false);
+  const [isSavingSale, setIsSavingSale] = useState(false);
 
   // Fetch cars
   const fetchData = useCallback(async () => {
@@ -172,8 +181,10 @@ const Cars = () => {
       showError('Lütfen plaka girin');
       return;
     }
+    if (isAddingCar) return;
 
     try {
+      setIsAddingCar(true);
       const carData = {
         plate: carPlate.trim().toUpperCase(),
         productId: null, // Araç ekleme sadece plaka ile
@@ -190,6 +201,8 @@ const Cars = () => {
     } catch (error) {
       console.error('Error adding car:', error);
       showError('Araba eklenirken hata oluştu');
+    } finally {
+      setIsAddingCar(false);
     }
   };
 
@@ -205,8 +218,10 @@ const Cars = () => {
       showError('Plaka boş olamaz');
       return;
     }
+    if (isUpdatingCar) return;
 
     try {
+      setIsUpdatingCar(true);
       const carData = {
         plate: carPlate.trim().toUpperCase(),
         updatedBy: user?.id
@@ -225,6 +240,8 @@ const Cars = () => {
     } catch (error) {
       console.error('Error updating car:', error);
       showError('Araba güncellenirken hata oluştu');
+    } finally {
+      setIsUpdatingCar(false);
     }
   };
 
@@ -233,8 +250,10 @@ const Cars = () => {
     if (!window.confirm('Bu arabayı silmek istediğinizden emin misiniz?')) {
       return;
     }
+    if (isDeletingCar === carId) return;
 
     try {
+      setIsDeletingCar(carId);
       await carsAPI.delete(carId);
       
       setCars(prev => prev.filter(car => car.id !== carId));
@@ -242,6 +261,8 @@ const Cars = () => {
     } catch (error) {
       console.error('Error deleting car:', error);
       showError('Araba silinirken hata oluştu');
+    } finally {
+      setIsDeletingCar(null);
     }
   };
 
@@ -273,8 +294,10 @@ const Cars = () => {
       showError(`Miktar stoktan fazla olamaz. Mevcut stok: ${product.stock}`);
       return;
     }
+    if (isTransferring) return;
 
     try {
+      setIsTransferring(true);
       const transferData = {
         carId: selectedCar.id,
         productId: transferProductId,
@@ -310,6 +333,8 @@ const Cars = () => {
     } catch (error) {
       console.error('Error creating transfer:', error);
       showError('Transfer yapılırken hata oluştu');
+    } finally {
+      setIsTransferring(false);
     }
   };
 
@@ -325,8 +350,10 @@ const Cars = () => {
     if (!window.confirm('Bu transferi silmek istediğinizden emin misiniz? Transfer edilen stok ana stoğa geri eklenecek.')) {
       return;
     }
+    if (isDeletingTransfer === transferId) return;
 
     try {
+      setIsDeletingTransfer(transferId);
       // First, get transfer details to know what to add back to main stock
       const transfer = transfers.find(t => t.id === transferId);
       if (!transfer) {
@@ -357,6 +384,8 @@ const Cars = () => {
     } catch (error) {
       console.error('Error deleting transfer:', error);
       showError('Transfer silinirken hata oluştu');
+    } finally {
+      setIsDeletingTransfer(null);
     }
   };
 
@@ -381,8 +410,10 @@ const Cars = () => {
       showError('Miktar değişmemiş');
       return;
     }
+    if (isUpdatingStock) return;
 
     try {
+      setIsUpdatingStock(true);
       const quantityDifference = newQuantity - editingStock.quantity;
       
       if (quantityDifference > 0) {
@@ -469,6 +500,8 @@ const Cars = () => {
     } catch (error) {
       console.error('Error updating stock:', error);
       showError('Stok güncellenirken hata oluştu');
+    } finally {
+      setIsUpdatingStock(false);
     }
   };
 
@@ -598,14 +631,16 @@ const Cars = () => {
                     <div className="flex items-center gap-1">
                       <button
                         onClick={() => handleEditCar(car)}
-                        className="rounded-lg p-2 text-gray-400 transition-colors hover:bg-indigo-50 hover:text-indigo-600"
+                        disabled={isDeletingCar === car.id}
+                        className="rounded-lg p-2 text-gray-400 transition-colors hover:bg-indigo-50 hover:text-indigo-600 disabled:opacity-50 disabled:cursor-not-allowed"
                         title="Araç bilgilerini düzenle"
                       >
                         <Edit className="h-4 w-4" />
                       </button>
                       <button
                         onClick={() => handleDeleteCar(car.id)}
-                        className="rounded-lg p-2 text-gray-400 transition-colors hover:bg-red-50 hover:text-red-600"
+                        disabled={isDeletingCar === car.id}
+                        className="rounded-lg p-2 text-gray-400 transition-colors hover:bg-red-50 hover:text-red-600 disabled:opacity-50 disabled:cursor-not-allowed"
                         title="Aracı sil"
                       >
                         <Trash2 className="h-4 w-4" />
@@ -719,9 +754,10 @@ const Cars = () => {
               </button>
               <button
                 onClick={handleAddCar}
-                className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors"
+                disabled={isAddingCar}
+                className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
               >
-                Ekle
+                {isAddingCar ? 'İşleniyor...' : 'Ekle'}
               </button>
             </div>
           </div>
@@ -759,9 +795,10 @@ const Cars = () => {
               </button>
               <button
                 onClick={handleUpdateCar}
-                className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors"
+                disabled={isUpdatingCar}
+                className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
               >
-                Güncelle
+                {isUpdatingCar ? 'İşleniyor...' : 'Güncelle'}
               </button>
             </div>
           </div>
@@ -853,9 +890,10 @@ const Cars = () => {
               </button>
               <button
                 onClick={handleTransfer}
-                className="px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 transition-colors"
+                disabled={isTransferring}
+                className="px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
               >
-                Transfer Et
+                {isTransferring ? 'İşleniyor...' : 'Transfer Et'}
               </button>
             </div>
           </div>
@@ -912,7 +950,8 @@ const Cars = () => {
                         </div>
                         <button
                           onClick={() => handleDeleteTransfer(transfer.id)}
-                          className="p-2 text-gray-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors"
+                          disabled={isDeletingTransfer === transfer.id}
+                          className="p-2 text-gray-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
                         >
                           <Trash2 className="w-4 h-4" />
                         </button>
@@ -1005,9 +1044,10 @@ const Cars = () => {
               </button>
               <button
                 onClick={handleUpdateStock}
-                className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors"
+                disabled={isUpdatingStock}
+                className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
               >
-                Güncelle
+                {isUpdatingStock ? 'İşleniyor...' : 'Güncelle'}
               </button>
             </div>
           </div>
@@ -1073,7 +1113,9 @@ const Cars = () => {
               </button>
               <button
                 onClick={async () => {
+                  if (isSavingSale) return;
                   try {
+                    setIsSavingSale(true);
                     const quantity = parseInt(saleQuantity);
                     if (!saleProductId || !quantity || quantity <= 0 || isNaN(quantity)) {
                       showError('Lütfen ürün ve geçerli miktar girin');
@@ -1113,11 +1155,14 @@ const Cars = () => {
                   } catch (error) {
                     console.error('Car sale error:', error);
                     showError('Satış yapılırken hata oluştu');
+                  } finally {
+                    setIsSavingSale(false);
                   }
                 }}
-                className="px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 transition-colors"
+                disabled={isSavingSale}
+                className="px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
               >
-                Satışı Kaydet
+                {isSavingSale ? 'İşleniyor...' : 'Satışı Kaydet'}
               </button>
             </div>
           </div>

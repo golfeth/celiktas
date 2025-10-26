@@ -1,17 +1,15 @@
 // Dashboard component - Refactored into smaller components
-import React, { useEffect } from 'react';
+import React, { useEffect, useMemo } from 'react';
 import { Activity, ShoppingBag, ArrowUpRight, ArrowDownRight, Plus, Users, TrendingUp } from 'lucide-react';
 
 const DashboardAdminOverview = ({
     dashboardData,
     stats,
     serviceData,
-    cashExpenses,
     dateFilter,
     getTotalAmount,
     onServiceDataModalOpen,
     onExpenseListModalOpen,
-    fetchCashExpenses,
     setCashExpenseModalLoading,
     setShowActiveCustomersModal,
     setShowProfitModal,
@@ -19,6 +17,20 @@ const DashboardAdminOverview = ({
     onCarSoldQuantityModalOpen,
     section
 }) => {
+    // Use cashExpenses from dashboardData with memoization
+    const cashExpenses = useMemo(() => {
+        return dashboardData.expenseData || [];
+    }, [dashboardData.expenseData]);
+    
+    // Debug: Log expenseData changes
+    useEffect(() => {
+        if (section === 'cashflow') {
+            console.log('=== CASHFLOW SECTION EXPENSE DATA ===');
+            console.log('expenseData from dashboardData:', dashboardData.expenseData);
+            console.log('cashExpenses:', cashExpenses);
+            console.log('cashExpenses length:', cashExpenses.length);
+        }
+    }, [dashboardData.expenseData, cashExpenses, section]);
     // Debug log for cash expenses and service data
     useEffect(() => {
         if (section === 'cashflow') {
@@ -30,7 +42,7 @@ const DashboardAdminOverview = ({
             console.log('Service income items:', serviceData?.income?.length || 0);
             console.log('Service expense items:', serviceData?.expenses?.length || 0);
         }
-    }, [dashboardData, section, cashExpenses, serviceData]);
+    }, [dashboardData, section, serviceData]);
 
     if (section === 'sales') {
         return (
@@ -253,14 +265,8 @@ const DashboardAdminOverview = ({
                                 Servis Verisi
                             </button>
                             <button
-                                onClick={async () => {
-                                    setCashExpenseModalLoading(true);
+                                onClick={() => {
                                     onExpenseListModalOpen();
-                                    try {
-                                        await fetchCashExpenses();
-                                    } finally {
-                                        setCashExpenseModalLoading(false);
-                                    }
                                 }}
                                 className="flex items-center px-3 py-2 bg-gradient-to-r from-red-600 to-red-700 text-white rounded-lg hover:from-red-700 hover:to-red-800 text-xs font-semibold shadow-md hover:shadow-lg transition-all duration-300 hover:scale-105 active:scale-95"
                             >

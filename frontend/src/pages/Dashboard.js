@@ -55,9 +55,6 @@ const Dashboard = () => {
     const [carSoldProducts, setCarSoldProducts] = useState([]);
     const [loadingCarSoldProducts, setLoadingCarSoldProducts] = useState(false);
 
-    // Expense tracking state
-    const [cashExpenses, setCashExpenses] = useState([]);
-
     // Service form state
     const [serviceFormDraft, setServiceFormDraft] = useState({ income: [], expenses: [] });
     const [serviceFormRemoved, setServiceFormRemoved] = useState({ income: [], expenses: [] });
@@ -76,26 +73,13 @@ const Dashboard = () => {
         return items.reduce((sum, item) => sum + parseFloat(item.amount || 0), 0);
     };
 
-    // Fetch cash expenses function
-    const fetchCashExpenses = useCallback(async () => {
-        try {
-            const ceResp = await dashboardAPI.getCashExpenses({
-                date: startDate.toISOString().split('T')[0]
-            });
-            setCashExpenses(ceResp.data || []);
-        } catch (error) {
-            console.error('Cash expenses fetch error:', error);
-        }
-    }, [startDate]);
-
     // Effect to initialize data
     useEffect(() => {
+        console.log('=== DASHBOARD DATA FETCH TRIGGERED ===');
+        console.log('Start Date:', startDate.toISOString());
+        console.log('End Date:', endDate.toISOString());
         fetchDashboardData(startDate, endDate);
-        // Also fetch cash expenses for admin users
-        if (userRole === 'admin') {
-            fetchCashExpenses();
-        }
-    }, [fetchDashboardData, startDate, endDate, userRole, fetchCashExpenses]);
+    }, [fetchDashboardData, startDate, endDate]);
 
     // Effect to fetch service data when modal opens
     useEffect(() => {
@@ -118,9 +102,9 @@ const Dashboard = () => {
 
     // Effect to initialize cash expense draft
     useEffect(() => {
-        if (showExpenseListModal) {
+        if (showExpenseListModal && dashboardData.expenseData) {
             setCashExpenseDraft(
-                cashExpenses.map(expense => ({
+                (dashboardData.expenseData || []).map(expense => ({
                     ...expense,
                     amount: expense.amount,
                     isNew: false
@@ -129,7 +113,7 @@ const Dashboard = () => {
             setCashExpenseRemoved([]);
             setCashExpenseDirty(false);
         }
-    }, [showExpenseListModal, cashExpenses]);
+    }, [showExpenseListModal, dashboardData.expenseData]);
 
     // Handler functions for modals
     const handleActiveCustomersClick = async () => {
@@ -310,7 +294,6 @@ const Dashboard = () => {
             setCashExpenseDirty(false);
             // Refresh data
             await fetchAdminDashboardData(startDate, endDate);
-            await fetchCashExpenses();
         } catch (error) {
             console.error('Cash expenses save error:', error);
             showError('Kasa giderleri kaydedilemedi: ' + (error.message || 'Bilinmeyen hata'));
@@ -331,12 +314,10 @@ const Dashboard = () => {
                                 dashboardData={dashboardData}
                                 stats={stats}
                                 serviceData={serviceData}
-                                cashExpenses={cashExpenses}
                                 dateFilter={dateFilter}
                                 getTotalAmount={getTotalAmount}
                                 onServiceDataModalOpen={() => setShowServiceDataModal(true)}
                                 onExpenseListModalOpen={() => setShowExpenseListModal(true)}
-                                fetchCashExpenses={fetchCashExpenses}
                                 setCashExpenseModalLoading={setCashExpenseModalLoading}
                                 setShowActiveCustomersModal={setShowActiveCustomersModal}
                                 setShowProfitModal={setShowProfitModal}
@@ -348,12 +329,10 @@ const Dashboard = () => {
                                 dashboardData={dashboardData}
                                 stats={stats}
                                 serviceData={serviceData}
-                                cashExpenses={cashExpenses}
                                 dateFilter={dateFilter}
                                 getTotalAmount={getTotalAmount}
                                 onServiceDataModalOpen={() => setShowServiceDataModal(true)}
                                 onExpenseListModalOpen={() => setShowExpenseListModal(true)}
-                                fetchCashExpenses={fetchCashExpenses}
                                 setCashExpenseModalLoading={setCashExpenseModalLoading}
                                 setShowActiveCustomersModal={setShowActiveCustomersModal}
                                 setShowProfitModal={setShowProfitModal}
@@ -366,12 +345,10 @@ const Dashboard = () => {
                             dashboardData={dashboardData}
                             stats={stats}
                             serviceData={serviceData}
-                            cashExpenses={cashExpenses}
                             dateFilter={dateFilter}
                             getTotalAmount={getTotalAmount}
                             onServiceDataModalOpen={() => setShowServiceDataModal(true)}
                             onExpenseListModalOpen={() => setShowExpenseListModal(true)}
-                            fetchCashExpenses={fetchCashExpenses}
                             setCashExpenseModalLoading={setCashExpenseModalLoading}
                             setShowActiveCustomersModal={setShowActiveCustomersModal}
                             setShowProfitModal={setShowProfitModal}

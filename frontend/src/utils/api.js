@@ -3048,11 +3048,18 @@ export const dashboardAPI = {
       // (Removed: daily_revenue aggregation not used in cards to avoid drift)
 
       // Get service transactions
+      const serviceStartDateStr = startDate.toISOString().split('T')[0];
+      const serviceEndDateStr = endDate.toISOString().split('T')[0];
+      
+      console.log('=== SERVICE TRANSACTIONS QUERY ===');
+      console.log('Query startDate:', serviceStartDateStr);
+      console.log('Query endDate:', serviceEndDateStr);
+      
       const { data: serviceData, error: serviceError } = await supabase
         .from('service_transactions')
         .select('*')
-        .gte('date', startDate.toISOString().split('T')[0])
-        .lte('date', endDate.toISOString().split('T')[0])
+        .gte('date', serviceStartDateStr)
+        .lte('date', serviceEndDateStr)
         .order('date', { ascending: false });
 
       if (serviceError) throw serviceError;
@@ -3063,11 +3070,19 @@ export const dashboardAPI = {
       const serviceExpenseTransactions = filteredServiceTransactions.filter(transaction => transaction.type === 'expense');
 
       // Get daily expenses
+      // Convert dates to YYYY-MM-DD format for proper comparison
+      const startDateStr = startDate.toISOString().split('T')[0];
+      const endDateStr = endDate.toISOString().split('T')[0];
+      
+      console.log('=== DAILY EXPENSES QUERY ===');
+      console.log('Query startDate:', startDateStr);
+      console.log('Query endDate:', endDateStr);
+      
       const { data: expenses, error: expensesError } = await supabase
         .from('daily_expenses')
         .select('*')
-        .gte('date', startDate.toISOString().split('T')[0])
-        .lte('date', endDate.toISOString().split('T')[0])
+        .gte('date', startDateStr)
+        .lte('date', endDateStr)
         .order('date', { ascending: false });
 
       if (expensesError) throw expensesError;
@@ -3076,6 +3091,12 @@ export const dashboardAPI = {
 
       // Note: Database query already filters by date range
       const filteredExpenseRows = (expenses || []) || [];
+      
+      console.log('=== CASH EXPENSES DEBUG ===');
+      console.log('Start Date:', startDate.toISOString().split('T')[0]);
+      console.log('End Date:', endDate.toISOString().split('T')[0]);
+      console.log('Filtered Expense Rows:', filteredExpenseRows);
+      console.log('Expense Row Count:', filteredExpenseRows.length);
 
       // Calculate expenses from daily_expenses (used as cash expenses)
       const totalExpensesFromExpenses = filteredExpenseRows.reduce(
@@ -3699,7 +3720,7 @@ export const dashboardAPI = {
   // Get cash expenses (same as daily expenses but with different naming)
   getCashExpenses: async (params = {}) => {
     try {
-      const { date } = params;
+      const { date, startDate, endDate } = params;
       
       let query = supabase
         .from('daily_expenses')
@@ -3708,6 +3729,8 @@ export const dashboardAPI = {
 
       if (date) {
         query = query.eq('date', date);
+      } else if (startDate && endDate) {
+        query = query.gte('date', startDate).lte('date', endDate);
       }
 
       const { data, error } = await query;

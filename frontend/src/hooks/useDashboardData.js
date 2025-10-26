@@ -55,7 +55,8 @@ const useDashboardData = (userRole, showError) => {
             payments: [],
             transfers: [],
             returns: []
-        }
+        },
+        expenseData: []
     });
 
     // Elle beslenen servis verileri
@@ -74,6 +75,10 @@ const useDashboardData = (userRole, showError) => {
                 endDate: endDate
             });
             const dashboardSummary = dashboardResponse.data;
+            
+            console.log('=== ADMIN DASHBOARD DATA HOOK ===');
+            console.log('Dashboard Summary expenseData:', dashboardSummary.expenseData);
+            console.log('ExpenseData length:', dashboardSummary.expenseData?.length);
             setDashboardData({
                 dailyCashFlow: {
                     income: dashboardSummary.dailyCashFlow.income,
@@ -113,7 +118,8 @@ const useDashboardData = (userRole, showError) => {
                     payments: dashboardSummary.systemFlows.payments,
                     transfers: dashboardSummary.systemFlows.transfers,
                     returns: dashboardSummary.systemFlows.returns
-                }
+                },
+                expenseData: dashboardSummary.expenseData || []
             });
             // Directly use serviceData from dashboardSummary
             const apiServiceData = dashboardSummary.serviceData || { income: [], expenses: [] };
