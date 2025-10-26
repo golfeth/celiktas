@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { Search, X, User } from 'lucide-react';
 import { customersAPI } from '../utils/api';
+import { displayUpperCase } from '../utils/textUtils';
 
 const CustomerSelectModal = ({ isOpen, onClose, onSelectCustomer, selectedCustomer }) => {
   const [searchTerm, setSearchTerm] = useState('');
@@ -96,7 +97,7 @@ const CustomerSelectModal = ({ isOpen, onClose, onSelectCustomer, selectedCustom
         {/* Header */}
         <div className="p-4 border-b border-gray-200">
           <div className="flex items-center justify-between">
-            <h3 className="text-lg font-medium text-gray-900">Select Customer</h3>
+            <h3 className="text-lg font-medium text-gray-900">SELECT CUSTOMER</h3>
             <button
               onClick={onClose}
               className="text-gray-400 hover:text-gray-600"
@@ -112,7 +113,7 @@ const CustomerSelectModal = ({ isOpen, onClose, onSelectCustomer, selectedCustom
             <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400" size={20} />
             <input
               type="text"
-              placeholder="Search by customer name, phone or ID..."
+              placeholder="SEARCH BY CUSTOMER NAME, PHONE OR ID..."
               className="w-full pl-10 pr-4 py-3 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 bg-gray-50"
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
@@ -121,7 +122,7 @@ const CustomerSelectModal = ({ isOpen, onClose, onSelectCustomer, selectedCustom
           </div>
           {searchTerm && (
             <p className="text-xs text-gray-500 mt-2">
-              Searching for "{searchTerm}"...
+              SEARCHING FOR "{displayUpperCase(searchTerm)}"...
             </p>
           )}
         </div>
@@ -135,12 +136,12 @@ const CustomerSelectModal = ({ isOpen, onClose, onSelectCustomer, selectedCustom
                   <User size={16} className="text-white" />
                 </div>
                 <div>
-                  <p className="font-medium text-gray-900">{selectedCustomer.fullName}</p>
-                  <p className="text-sm text-gray-500">{selectedCustomer.phone || 'No phone'}</p>
+                  <p className="font-medium text-gray-900">{displayUpperCase(selectedCustomer.fullName)}</p>
+                  <p className="text-sm text-gray-500">{displayUpperCase(selectedCustomer.phone) || 'NO PHONE'}</p>
                 </div>
               </div>
               <div className="text-right">
-                <p className="text-sm text-blue-600 font-medium">Selected</p>
+                <p className="text-sm text-blue-600 font-medium">SELECTED</p>
                 <p className={`text-sm font-medium ${
                   selectedCustomer.balance > 0 ? 'text-red-600' :
                   selectedCustomer.balance < 0 ? 'text-green-600' : 'text-gray-600'
@@ -178,16 +179,16 @@ const CustomerSelectModal = ({ isOpen, onClose, onSelectCustomer, selectedCustom
                 >
                   <div className="flex items-center justify-between">
                     <div className="flex-1 min-w-0">
-                      <p className="font-medium text-gray-900 truncate">{customer.fullName}</p>
+                      <p className="font-medium text-gray-900 truncate">{displayUpperCase(customer.fullName)}</p>
                       <p className="text-sm text-gray-500 truncate">
-                        {customer.phone || 'No phone'}
+                        {displayUpperCase(customer.phone) || 'NO PHONE'}
                       </p>
                       {customer.tcNumber && (
-                        <p className="text-xs text-gray-400">TC: {customer.tcNumber}</p>
+                        <p className="text-xs text-gray-400">TC: {displayUpperCase(customer.tcNumber)}</p>
                       )}
                     </div>
                     <div className="text-right ml-3">
-                      <p className="text-xs text-gray-500">Balance</p>
+                      <p className="text-xs text-gray-500">BALANCE</p>
                       <p className={`text-sm font-medium ${
                         customer.balance > 0 ? 'text-red-600' :
                         customer.balance < 0 ? 'text-green-600' : 'text-gray-600'
@@ -203,11 +204,11 @@ const CustomerSelectModal = ({ isOpen, onClose, onSelectCustomer, selectedCustom
             <div className="p-8 text-center">
               <User className="w-12 h-12 mx-auto text-gray-300 mb-2" />
               <p className="text-gray-500">
-                {searchTerm ? 'No customers found' : 'Customer list is empty'}
+                {searchTerm ? 'NO CUSTOMERS FOUND' : 'CUSTOMER LIST IS EMPTY'}
               </p>
               {searchTerm && (
                 <p className="text-sm text-gray-400 mt-1">
-                  Try a different search term
+                  TRY A DIFFERENT SEARCH TERM
                 </p>
               )}
             </div>
@@ -221,14 +222,14 @@ const CustomerSelectModal = ({ isOpen, onClose, onSelectCustomer, selectedCustom
               onClick={onClose}
               className="flex-1 py-3 bg-gray-100 text-gray-700 rounded-lg font-medium hover:bg-gray-200 transition-colors"
             >
-              Cancel
+              CANCEL
             </button>
             {selectedCustomer && (
               <button
                 onClick={() => handleSelectCustomer(selectedCustomer)}
                 className="flex-1 py-3 bg-blue-600 text-white rounded-lg font-medium hover:bg-blue-700 transition-colors"
               >
-                Select
+                SELECT
               </button>
             )}
           </div>

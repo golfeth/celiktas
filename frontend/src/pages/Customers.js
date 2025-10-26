@@ -16,6 +16,7 @@ import { customersAPI } from '../utils/api';
 import { useAuth } from '../contexts/AuthContext';
 import { useNotification } from '../contexts/NotificationContext';
 import PageToolbar from '../components/PageToolbar';
+import { displayUpperCase } from '../utils/textUtils';
 
 const Customers = () => {
   const { 
@@ -59,6 +60,7 @@ const Customers = () => {
   const [showDeletedCustomers, setShowDeletedCustomers] = useState(false);
   const [deletedCustomers, setDeletedCustomers] = useState([]);
   const [deletedCustomersLoading, setDeletedCustomersLoading] = useState(false);
+  const [formSubmitting, setFormSubmitting] = useState(false);
 
 
 
@@ -305,7 +307,7 @@ const Customers = () => {
     }
     
     try {
-      setLoading(true);
+      setFormSubmitting(true);
       
       console.log('Form data being submitted:', formData);
       
@@ -348,7 +350,7 @@ const Customers = () => {
       
       showError(errorMessage);
     } finally {
-      setLoading(false);
+      setFormSubmitting(false);
     }
   };
 
@@ -356,6 +358,7 @@ const Customers = () => {
   const handleDelete = async (customerId) => {
     if (window.confirm('Bu müşteriyi ve tüm ilgili verilerini (ürün işlemleri, bakiye işlemleri) kalıcı olarak silmek istediğinizden emin misiniz? Bu işlem geri alınamaz.')) {
       try {
+        setFormSubmitting(true);
         await customersAPI.deleteCustomer(customerId);
         console.log('Customer and all related data deleted permanently');
         showSuccess('Müşteri ve tüm ilgili veriler kalıcı olarak silindi');
@@ -364,6 +367,8 @@ const Customers = () => {
         console.error('Customer could not be deleted');
         console.error('Delete error:', error);
         showError('Müşteri silinemedi: ' + (error.message || 'Bilinmeyen hata'));
+      } finally {
+        setFormSubmitting(false);
       }
     }
   };
@@ -429,6 +434,8 @@ const Customers = () => {
     }
 
     try {
+      setFormSubmitting(true);
+      
       // Auto-generate current date and time
       const transactionData = {
         ...balanceFormData,
@@ -453,6 +460,8 @@ const Customers = () => {
       } else {
         console.error('Balance transaction could not be added');
       }
+    } finally {
+      setFormSubmitting(false);
     }
   };
 
@@ -710,22 +719,22 @@ const Customers = () => {
                       >
                         <td className="px-3 py-2 whitespace-nowrap">
                           <div className="text-sm font-medium text-gray-900">
-                            {customer.fullName}
+                            {displayUpperCase(customer.fullName)}
                           </div>
                           {customer.tcNumber && (
                             <div className="text-xs text-gray-500">
-                              TC: {customer.tcNumber}
+                              TC: {displayUpperCase(customer.tcNumber)}
                             </div>
                           )}
                         </td>
                         <td className="px-3 py-2 whitespace-nowrap">
                           <div className="text-sm text-gray-900">
-                            {customer.phone || '-'}
+                            {displayUpperCase(customer.phone) || '-'}
                           </div>
                         </td>
                         <td className="px-3 py-2 whitespace-nowrap">
                           <div className="text-sm text-gray-900">
-                            {customer.city || '-'}
+                            {displayUpperCase(customer.city) || '-'}
                           </div>
                         </td>
                         <td className="px-3 py-2 whitespace-nowrap text-right">
@@ -865,7 +874,7 @@ const Customers = () => {
                         {/* Müşteri Adı */}
                         <td className="px-3 py-2 whitespace-nowrap">
                           <div className="text-sm font-medium text-gray-900">
-                            {customer.fullName}
+                            {displayUpperCase(customer.fullName)}
                           </div>
                         </td>
 
@@ -873,21 +882,21 @@ const Customers = () => {
                         {/* Telefon */}
                         <td className="px-3 py-2 whitespace-nowrap">
                           <div className="text-sm text-gray-900">
-                            {customer.phone || '-'}
+                            {displayUpperCase(customer.phone) || '-'}
                           </div>
                         </td>
 
                         {/* Şehir */}
                         <td className="px-3 py-2 whitespace-nowrap">
                           <div className="text-sm text-gray-900">
-                            {customer.city || '-'}
+                            {displayUpperCase(customer.city) || '-'}
                           </div>
                         </td>
 
                         {/* TC */}
                         <td className="px-3 py-2 whitespace-nowrap">
                           <div className="text-sm text-gray-900">
-                            {customer.tcNumber || '-'}
+                            {displayUpperCase(customer.tcNumber) || '-'}
                           </div>
                         </td>
 
@@ -939,7 +948,8 @@ const Customers = () => {
                                   e.stopPropagation();
                                   handleDelete(customer.id);
                                 }}
-                                className="inline-flex items-center p-1 border border-transparent text-xs font-medium rounded text-red-700 bg-red-100 hover:bg-red-200 focus:outline-none focus:ring-1 focus:ring-red-500 transition-colors"
+                                disabled={formSubmitting}
+                                className="inline-flex items-center p-1 border border-transparent text-xs font-medium rounded text-red-700 bg-red-100 hover:bg-red-200 focus:outline-none focus:ring-1 focus:ring-red-500 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
                                 title="Sil"
                               >
                                 <Trash2 className="w-3 h-3" />
@@ -1247,9 +1257,10 @@ const Customers = () => {
                 </button>
                 <button
                   type="submit"
-                  className="px-8 py-3 bg-blue-600 text-white rounded-lg hover:bg-blue-700 font-medium transition-colors"
+                  disabled={formSubmitting}
+                  className="px-8 py-3 bg-blue-600 text-white rounded-lg hover:bg-blue-700 font-medium transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
                 >
-                  {showEditModal ? 'Güncelle' : 'Kaydet'}
+                  {formSubmitting ? 'İşleniyor...' : (showEditModal ? 'Güncelle' : 'Kaydet')}
                 </button>
               </div>
             </form>
@@ -1317,9 +1328,10 @@ const Customers = () => {
                 </button>
                 <button
                   type="submit"
-                  className="px-6 py-2.5 bg-blue-600 text-white rounded-lg hover:bg-blue-700 font-medium transition-colors"
+                  disabled={formSubmitting}
+                  className="px-6 py-2.5 bg-blue-600 text-white rounded-lg hover:bg-blue-700 font-medium transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
                 >
-                  İşlemi Kaydet
+                  {formSubmitting ? 'İşleniyor...' : 'İşlemi Kaydet'}
                 </button>
               </div>
             </form>
@@ -1355,10 +1367,10 @@ const Customers = () => {
                         navigate(`/customers/${customer.id}`);
                       }}
                     >
-                      <div className="font-medium text-gray-900">{customer.fullName}</div>
-                      <div className="text-sm text-gray-500">{customer.phone}</div>
+                      <div className="font-medium text-gray-900">{displayUpperCase(customer.fullName)}</div>
+                      <div className="text-sm text-gray-500">{displayUpperCase(customer.phone)}</div>
                       {customer.tcNumber && (
-                        <div className="text-xs text-gray-400">TC: {customer.tcNumber}</div>
+                        <div className="text-xs text-gray-400">TC: {displayUpperCase(customer.tcNumber)}</div>
                       )}
                     </div>
                   ))}

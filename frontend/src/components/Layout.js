@@ -25,8 +25,8 @@ const Layout = ({ children, pageTitle }) => {
   const [isLoggingOut, setIsLoggingOut] = useState(false);
 
   const mainNavigationBeforeStock = [
-    { name: 'Özet', href: '/', icon: Home, permission: 'dashboard' },
-    { name: 'Müşteriler', href: '/customers', icon: UsersIcon, permission: 'customers' },
+    { name: 'ÖZET', href: '/', icon: Home, permission: 'dashboard' },
+    { name: 'MÜŞTERİLER', href: '/customers', icon: UsersIcon, permission: 'customers' },
   ].filter(item => hasPermission(item.permission));
 
   const mainNavigationAfterStock = [

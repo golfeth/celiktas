@@ -10,6 +10,7 @@ import {
     Plus,
     Package
 } from 'lucide-react';
+import { displayUpperCase } from '../../utils/textUtils';
 
 const DashboardModals = ({
     showActiveCustomersModal,
@@ -107,16 +108,16 @@ const DashboardModals = ({
                                         <div key={customer.id} className="bg-white rounded-lg shadow-sm border border-gray-200 p-6">
                                             <div className="flex items-center justify-between">
                                                 <div className="flex-1">
-                                                    <h3 className="text-lg font-semibold text-gray-900">{customer.name}</h3>
+                                                    <h3 className="text-lg font-semibold text-gray-900">{displayUpperCase(customer.name)}</h3>
                                                     <div className="mt-2 space-y-1">
                                                         <div className="flex items-center text-sm text-gray-600">
                                                             <Phone className="w-4 h-4 mr-2" />
-                                                            {customer.phone || 'Telefon bilgisi yok'}
+                                                            {displayUpperCase(customer.phone) || 'TELEFON BİLGİSİ YOK'}
                                                         </div>
                                                         {customer.email && (
                                                             <div className="flex items-center text-sm text-gray-600">
                                                                 <Mail className="w-4 h-4 mr-2" />
-                                                                {customer.email}
+                                                                {displayUpperCase(customer.email)}
                                                             </div>
                                                         )}
                                                         <div className="flex items-center text-sm text-gray-600">

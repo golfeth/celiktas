@@ -15,6 +15,7 @@ import {
 import { useNotification } from '../contexts/NotificationContext';
 import { transactionAPI } from '../utils/api';
 import PageToolbar from '../components/PageToolbar';
+import { displayUpperCase } from '../utils/textUtils';
 
 const TransactionTracking = () => {
     const { showError } = useNotification();
@@ -421,8 +422,8 @@ const TransactionTracking = () => {
                                 >
                                     <div className="flex items-center space-x-3">
                                         <div>
-                                            <p className="font-medium text-gray-900">{transaction.customerName}</p>
-                                            <p className="text-sm text-gray-500">{transaction.brand} - {transaction.productName} - {transaction.model}</p>
+                                            <p className="font-medium text-gray-900">{displayUpperCase(transaction.customerName)}</p>
+                                            <p className="text-sm text-gray-500">{displayUpperCase(transaction.brand)} - {displayUpperCase(transaction.productName)} - {displayUpperCase(transaction.model)}</p>
                                             <p className="text-sm text-gray-600">{transaction.transactionType}</p>
                                         </div>
                                     </div>
@@ -469,8 +470,8 @@ const TransactionTracking = () => {
                                 >
                                     <div className="flex items-center space-x-3">
                                         <div>
-                                            <p className="font-medium text-gray-900">{sale.productName || sale.customerName}</p>
-                                            <p className="text-sm text-gray-600">{sale.salesId}</p>
+                                            <p className="font-medium text-gray-900">{displayUpperCase(sale.productName || sale.customerName)}</p>
+                                            <p className="text-sm text-gray-600">{displayUpperCase(sale.salesId)}</p>
                                             {sale.type === 'car' && (
                                                 <p className="text-sm text-gray-700 mt-1">
                                                     {`Araç: ${sale.carPlate} • Ürün: ${sale.brand ? sale.brand + ' ' : ''}${sale.productName} • Adet: ${sale.quantity}`}

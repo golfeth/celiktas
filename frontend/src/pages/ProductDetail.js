@@ -47,6 +47,7 @@ const ProductDetail = () => {
   });
   const [salesLoading, setSalesLoading] = useState(false);
   const [editingSale, setEditingSale] = useState(null);
+  const [salesSubmitting, setSalesSubmitting] = useState(false);
 
   // Stock movements state
   const [stockMovements, setStockMovements] = useState([]);
@@ -475,6 +476,8 @@ const ProductDetail = () => {
   }
 
   try {
+  setSalesSubmitting(true);
+  
   // Find the sale to get quantity
   const saleToDelete = salesHistory.find(sale => sale.id === saleId);
   if (!saleToDelete) {
@@ -491,6 +494,8 @@ const ProductDetail = () => {
     } catch (error) {
   console.error('Delete sale error:', error);
   showError('Satış silinemedi. Lütfen tekrar deneyin.');
+  } finally {
+    setSalesSubmitting(false);
   }
   };
 
@@ -498,6 +503,8 @@ const ProductDetail = () => {
   const handleSalesSubmit = async (e) => {
     e.preventDefault();
     try {
+      setSalesSubmitting(true);
+      
       if (!product) {
         showError('Ürün bulunamadı');
         return;
@@ -534,8 +541,13 @@ const ProductDetail = () => {
           totalPrice: totalPrice
         });
 
-        // Update product stock
-        await productsAPI.updateProduct(productId, { stock: newStock }, user?.id, userRole);
+        // Update product stock using updateStock to preserve cost and price
+        await productsAPI.updateStock(productId, quantityDifference, {
+          movementType: quantityDifference > 0 ? 'in' : 'out',
+          referenceType: 'sale',
+          notes: `Satış - ${Math.abs(quantityDifference)} adet`,
+          createdBy: user?.id
+        });
 
         showSuccess('Satış başarıyla güncellendi!');
       } else {
@@ -564,6 +576,8 @@ const ProductDetail = () => {
     } catch (error) {
       console.error('Sales error:', error);
       showError('Satış işlemi başarısız. Lütfen tekrar deneyin.');
+    } finally {
+      setSalesSubmitting(false);
     }
   };
 
@@ -1039,7 +1053,8 @@ const ProductDetail = () => {
                                 </button>
                                 <button
                                   onClick={() => handleDeleteSale(item.data.id)}
-                                  className="inline-flex items-center px-2 py-1 border border-transparent text-xs font-medium rounded text-red-700 bg-red-100 hover:bg-red-200 focus:outline-none focus:ring-1 focus:ring-red-500 transition-colors"
+                                  disabled={salesSubmitting}
+                                  className="inline-flex items-center px-2 py-1 border border-transparent text-xs font-medium rounded text-red-700 bg-red-100 hover:bg-red-200 focus:outline-none focus:ring-1 focus:ring-red-500 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
                                   title="Sil"
                                 >
                                   <Trash2 className="w-3 h-3" />
@@ -1469,9 +1484,10 @@ const ProductDetail = () => {
                   </button>
                   <button
                     type="submit"
-                    className="px-8 py-3 bg-green-600 text-white rounded-lg hover:bg-green-700 font-medium transition-colors"
+                    disabled={salesSubmitting}
+                    className="px-8 py-3 bg-green-600 text-white rounded-lg hover:bg-green-700 font-medium transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
                   >
-                    {editingSale ? 'Satışı Güncelle' : 'Satış Yap'}
+                    {salesSubmitting ? 'İşleniyor...' : (editingSale ? 'Satışı Güncelle' : 'Satış Yap')}
                   </button>
                 </div>
               </form>

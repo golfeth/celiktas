@@ -488,10 +488,10 @@ export const productsAPI = {
   updateStock: async (productId, quantityToAdd, movementData = {}) => {
     try {
       
-      // First get current stock
+      // First get current product data including cost to preserve it
       const { data: product, error: fetchError } = await supabase
         .from('products')
-        .select('stock')
+        .select('stock, cost, price')
         .eq('id', productId)
         .single();
 
@@ -501,10 +501,14 @@ export const productsAPI = {
       const newStock = previousStock + quantityToAdd;
       
 
-      // Update stock
+      // Update stock while preserving cost and price
       const { data, error } = await supabase
         .from('products')
-        .update({ stock: newStock })
+        .update({
+          stock: newStock,
+          cost: product.cost, // Preserve the purchase price
+          price: product.price // Preserve the selling price
+        })
         .eq('id', productId)
         .select()
         .single();

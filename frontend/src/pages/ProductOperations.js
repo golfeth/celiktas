@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import { customersAPI } from '../utils/api';
 import { useNotification } from '../contexts/NotificationContext';
+import { displayUpperCase } from '../utils/textUtils';
 
 const ProductOperations = () => {
   const { customerId, operationId } = useParams();
@@ -47,6 +48,7 @@ const ProductOperations = () => {
   
   // Balance transactions for each detail
   const [balanceTransactions, setBalanceTransactions] = useState({});
+  const [operationSubmitting, setOperationSubmitting] = useState(false);
 
   // Fetch operation details
   const fetchOperation = useCallback(async () => {
@@ -106,6 +108,8 @@ const ProductOperations = () => {
     }
 
     try {
+      setOperationSubmitting(true);
+      
       if (editingDetail) {
         await customersAPI.updateProductOperationDetail(editingDetail.id, detailFormData);
         showSuccess('İşlem detayı başarıyla güncellendi');
@@ -128,6 +132,8 @@ const ProductOperations = () => {
     } catch (err) {
       console.error('Detail operation error:', err);
       showError('İşlem detayı işlenemedi: ' + (err.message || 'Bilinmeyen hata'));
+    } finally {
+      setOperationSubmitting(false);
     }
   };
 
@@ -145,12 +151,15 @@ const ProductOperations = () => {
   const handleDeleteDetail = async (detailId) => {
     if (window.confirm('Bu işlem detayını silmek istediğinizden emin misiniz?')) {
       try {
+        setOperationSubmitting(true);
         await customersAPI.deleteProductOperationDetail(detailId);
         showSuccess('İşlem detayı başarıyla silindi');
         fetchOperation();
       } catch (err) {
         console.error('Delete detail error:', err);
         showError('İşlem detayı silinemedi: ' + (err.message || 'Bilinmeyen hata'));
+      } finally {
+        setOperationSubmitting(false);
       }
     }
   };
@@ -158,6 +167,7 @@ const ProductOperations = () => {
   // Handle toggle status
   const handleToggleStatus = async (detail) => {
     try {
+      setOperationSubmitting(true);
       console.log('Toggle status called for detail:', detail);
       const updatedDetail = {
         ...detail,
@@ -171,6 +181,8 @@ const ProductOperations = () => {
     } catch (error) {
       console.error('Durum güncellenemedi:', error);
       showError('Durum güncellenemedi: ' + (error.message || 'Bilinmeyen hata'));
+    } finally {
+      setOperationSubmitting(false);
     }
   };
 
@@ -193,6 +205,8 @@ const ProductOperations = () => {
     }
 
     try {
+      setOperationSubmitting(true);
+      
       const transactionData = {
         type: 'payment',
         amount: parseFloat(costFormData.cost),
@@ -221,6 +235,8 @@ const ProductOperations = () => {
     } catch (err) {
       console.error('Balance transaction error:', err);
       showError('Bakiye işlemi eklenemedi: ' + (err.message || 'Bilinmeyen hata'));
+    } finally {
+      setOperationSubmitting(false);
     }
   };
 
@@ -266,12 +282,15 @@ const ProductOperations = () => {
   const handleDeleteBalance = async (transactionId) => {
     if (window.confirm('Bu bakiye işlemini silmek istediğinizden emin misiniz?')) {
       try {
+        setOperationSubmitting(true);
         await customersAPI.deleteBalanceTransaction(transactionId);
         showSuccess('Bakiye işlemi başarıyla silindi');
         fetchOperation();
       } catch (err) {
         console.error('Delete balance error:', err);
         showError('Bakiye işlemi silinemedi: ' + (err.message || 'Bilinmeyen hata'));
+      } finally {
+        setOperationSubmitting(false);
       }
     }
   };
@@ -373,8 +392,8 @@ const ProductOperations = () => {
               <ArrowLeft className="h-5 w-5 text-gray-600" />
             </button>
             <div>
-              <h1 className="text-2xl font-bold text-gray-900">{operation.productName}</h1>
-              <p className="text-sm text-gray-500">{operation.brand} - {operation.model || 'Model belirtilmemiş'}</p>
+              <h1 className="text-2xl font-bold text-gray-900">{displayUpperCase(operation.productName)}</h1>
+              <p className="text-sm text-gray-500">{displayUpperCase(operation.brand)} - {displayUpperCase(operation.model) || 'MODEL BELİRTİLMEMİŞ'}</p>
             </div>
           </div>
           <div className="flex items-center space-x-3">
@@ -411,15 +430,15 @@ const ProductOperations = () => {
             <div className="grid grid-cols-4 gap-3 text-sm">
               <div className="bg-white rounded p-3">
                 <p className="text-sm text-gray-500 mb-1">Marka</p>
-                <p className="font-semibold text-gray-900 text-base">{operation.brand}</p>
+                <p className="font-semibold text-gray-900 text-base">{displayUpperCase(operation.brand)}</p>
               </div>
               <div className="bg-white rounded p-3">
                 <p className="text-sm text-gray-500 mb-1">Model</p>
-                <p className="font-semibold text-gray-900 text-base">{operation.model || '-'}</p>
+                <p className="font-semibold text-gray-900 text-base">{displayUpperCase(operation.model) || '-'}</p>
               </div>
               <div className="bg-white rounded p-3">
                 <p className="text-sm text-gray-500 mb-1">Seri No</p>
-                <p className="font-semibold text-gray-900 text-base">{operation.serialNumber || '-'}</p>
+                <p className="font-semibold text-gray-900 text-base">{displayUpperCase(operation.serialNumber) || '-'}</p>
               </div>
               <div className="bg-white rounded p-3">
                 <p className="text-sm text-gray-500 mb-1">İşlem</p>
@@ -429,7 +448,7 @@ const ProductOperations = () => {
             {operation.notes && (
               <div className="mt-3 p-3 bg-blue-50 rounded text-sm">
                 <p className="text-blue-600 font-medium mb-1">Notlar</p>
-                <p className="text-blue-800 text-sm">{operation.notes}</p>
+                <p className="text-blue-800 text-sm">{displayUpperCase(operation.notes)}</p>
               </div>
             )}
           </div>
@@ -449,36 +468,37 @@ const ProductOperations = () => {
               ) : (
                 <div className="space-y-1">
                   {operationDetails.map((detail, index) => (
-                    <div key={detail.id || index} className="bg-white border border-gray-200 rounded p-2 hover:bg-gray-50 transition-colors">
+                    <div key={detail.id || index} className="bg-white border border-gray-200 rounded-lg p-3 hover:bg-gray-50 transition-colors shadow-sm">
                       <div className="flex items-center justify-between">
                         <div className="flex-1 min-w-0">
-                          <div className="flex items-center space-x-2 mb-1">
-                            <span className="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-blue-100 text-blue-800">
-                              {detail.operationType}
+                          <div className="flex items-center space-x-3 mb-2">
+                            <span className="inline-flex items-center px-3 py-1.5 rounded-md text-sm font-bold bg-blue-100 text-blue-800 border border-blue-200 shadow-sm">
+                              {displayUpperCase(detail.operationType)}
                             </span>
                             <span className="text-xs text-gray-500">
-                              {new Date(detail.created_at || detail.operationDate).toLocaleDateString('tr-TR', { 
-                                day: '2-digit', 
+                              {new Date(detail.created_at || detail.operationDate).toLocaleDateString('tr-TR', {
+                                day: '2-digit',
                                 month: '2-digit',
                                 year: 'numeric'
-                              })} {new Date(detail.created_at || detail.operationDate).toLocaleTimeString('tr-TR', { 
-                                hour: '2-digit', 
-                                minute: '2-digit' 
+                              })} {new Date(detail.created_at || detail.operationDate).toLocaleTimeString('tr-TR', {
+                                hour: '2-digit',
+                                minute: '2-digit'
                               })}
                             </span>
                           </div>
-                          <p className="text-xs text-gray-700 mb-1">
-                            {detail.operationDescription || 'Açıklama belirtilmemiş'}
+                          <p className="text-sm text-gray-700 mb-2 font-medium">
+                            {displayUpperCase(detail.operationDescription) || 'AÇIKLAMA BELİRTİLMEMİŞ'}
                           </p>
                         </div>
                         <div className="flex items-center space-x-1 ml-2">
                           <button
                             onClick={() => handleToggleStatus(detail)}
+                            disabled={operationSubmitting}
                             className={`w-8 h-4 rounded-full transition-colors ${
-                              detail.isActive 
-                                ? 'bg-green-500 hover:bg-green-600' 
+                              detail.isActive
+                                ? 'bg-green-500 hover:bg-green-600'
                                 : 'bg-red-500 hover:bg-red-600'
-                            }`}
+                            } disabled:opacity-50 disabled:cursor-not-allowed`}
                             title={detail.isActive ? 'Açık - Kapatmak için tıklayın' : 'Kapalı - Açmak için tıklayın'}
                           >
                             <div className={`w-3 h-3 bg-white rounded-full transition-transform ${
@@ -495,7 +515,8 @@ const ProductOperations = () => {
                             </button>
                             <button
                               onClick={() => handleDeleteDetail(detail.id)}
-                              className="p-1 text-red-600 hover:bg-red-100 rounded transition-colors"
+                              disabled={operationSubmitting}
+                              className="p-1 text-red-600 hover:bg-red-100 rounded transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
                               title="Sil"
                             >
                               <Trash2 className="h-3 w-3" />
@@ -504,44 +525,46 @@ const ProductOperations = () => {
                         </div>
                       </div>
                       {/* Balance Transactions - Always Show */}
-                      <div className="mt-2 pt-2 border-t border-gray-200">
-                        <div className="flex items-center justify-between mb-1 bg-gray-100 rounded p-2">
-                          <h4 className="text-sm font-medium text-gray-700">Bakiye İşlemleri</h4>
+                      <div className="mt-3 pt-3 border-t border-gray-200">
+                        <div className="flex items-center justify-between mb-2 bg-gray-100 rounded-lg p-3 shadow-sm">
+                          <h4 className="text-base font-bold text-gray-800">Bakiye İşlemleri</h4>
                           <button
                             onClick={() => handleAddBalance(detail)}
-                            className="flex items-center space-x-1 px-3 py-1.5 text-sm font-medium bg-green-600 text-white rounded hover:bg-green-700 transition-colors"
+                            disabled={operationSubmitting}
+                            className="flex items-center space-x-1 px-3 py-1.5 text-sm font-medium bg-green-600 text-white rounded hover:bg-green-700 transition-colors shadow-sm disabled:opacity-50 disabled:cursor-not-allowed"
                             title="Bakiye İşlemi Ekle"
                           >
                             <Plus className="h-4 w-4" />
-                            <span>Ekle</span>
+                            <span>{operationSubmitting ? 'İşleniyor...' : 'Ekle'}</span>
                           </button>
                         </div>
                         {balanceTransactions[detail.id] && balanceTransactions[detail.id].length > 0 ? (
                           <div className="space-y-1">
                             {balanceTransactions[detail.id].map((transaction, tIndex) => (
-                              <div 
-                                key={transaction.id || tIndex} 
-                                className="group flex items-center gap-2 bg-gray-50 rounded p-2 hover:bg-gray-100 transition-colors"
+                              <div
+                                key={transaction.id || tIndex}
+                                className="group flex items-center gap-3 bg-gray-50 rounded-lg p-3 hover:bg-gray-100 transition-colors shadow-sm"
                               >
                                 <span className="text-sm text-gray-500 w-20 font-medium">
-                                  {new Date(transaction.created_at || transaction.transaction_date).toLocaleDateString('tr-TR', { 
-                                    day: '2-digit', 
+                                  {new Date(transaction.created_at || transaction.transaction_date).toLocaleDateString('tr-TR', {
+                                    day: '2-digit',
                                     month: '2-digit',
                                     year: 'numeric'
                                   })}
                                 </span>
-                                <span className="text-sm font-semibold text-green-600 w-24 ml-2">
+                                <span className="text-sm font-bold text-green-600 w-24">
                                   +{parseFloat(transaction.amount).toLocaleString('tr-TR', { minimumFractionDigits: 0 })} ₺
                                 </span>
-                                <span className="flex-1 text-sm text-gray-700 truncate font-medium">
-                                  {transaction.description}
+                                <span className="flex-1 text-sm text-gray-700 truncate font-semibold">
+                                  {displayUpperCase(transaction.description)}
                                 </span>
                                 <button
                                   onClick={() => handleDeleteBalance(transaction.id)}
-                                  className="p-1 text-gray-400 hover:text-red-600 hover:bg-red-50 rounded transition-colors opacity-0 group-hover:opacity-100"
+                                  disabled={operationSubmitting}
+                                  className="p-1.5 text-gray-400 hover:text-red-600 hover:bg-red-50 rounded transition-colors opacity-0 group-hover:opacity-100 disabled:opacity-50 disabled:cursor-not-allowed"
                                   title="Sil"
                                 >
-                                  <Trash2 className="h-3 w-3" />
+                                  <Trash2 className="h-3.5 w-3.5" />
                                 </button>
                               </div>
                             ))}
@@ -620,9 +643,10 @@ const ProductOperations = () => {
                 </button>
                 <button
                   type="submit"
-                  className="px-6 py-2.5 bg-blue-600 text-white rounded-lg hover:bg-blue-700 font-medium transition-colors"
+                  disabled={operationSubmitting}
+                  className="px-6 py-2.5 bg-blue-600 text-white rounded-lg hover:bg-blue-700 font-medium transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
                 >
-                  {editingDetail ? 'Güncelle' : 'Kaydet'}
+                  {operationSubmitting ? 'İşleniyor...' : (editingDetail ? 'Güncelle' : 'Kaydet')}
                 </button>
               </div>
             </form>
@@ -679,7 +703,7 @@ const ProductOperations = () => {
               <div className="p-4 bg-blue-50 rounded-lg border border-blue-200">
                 <p className="text-sm text-blue-800 font-medium">İşlem Bilgisi:</p>
                 <p className="text-sm text-blue-700">{selectedDetailForCost.operationType}</p>
-                <p className="text-xs text-blue-600">Ürün: {operation?.productName} - {operation?.brand}</p>
+                <p className="text-xs text-blue-600">ÜRÜN: {displayUpperCase(operation?.productName)} - {displayUpperCase(operation?.brand)}</p>
               </div>
               
               <div className="flex justify-end gap-3">
@@ -692,9 +716,10 @@ const ProductOperations = () => {
                 </button>
                 <button
                   type="submit"
-                  className="px-6 py-2.5 bg-green-600 text-white rounded-lg hover:bg-green-700 font-medium transition-colors"
+                  disabled={operationSubmitting}
+                  className="px-6 py-2.5 bg-green-600 text-white rounded-lg hover:bg-green-700 font-medium transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
                 >
-                  Ücret Ekle
+                  {operationSubmitting ? 'İşleniyor...' : 'Ücret Ekle'}
                 </button>
               </div>
             </form>

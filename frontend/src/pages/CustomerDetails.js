@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
-import { 
+import {
   ArrowLeft,
   User,
   Phone,
@@ -17,6 +17,7 @@ import {
 } from 'lucide-react';
 import { customersAPI } from '../utils/api';
 import { useNotification } from '../contexts/NotificationContext';
+import { displayUpperCase } from '../utils/textUtils';
 
 const CustomerDetails = () => {
   const { id } = useParams();
@@ -46,6 +47,7 @@ const CustomerDetails = () => {
     serialNumber: '',
     notes: ''
   });
+  const [productSubmitting, setProductSubmitting] = useState(false);
   
   // Balance transactions for summary
   const [balanceTransactions, setBalanceTransactions] = useState([]);
@@ -126,6 +128,8 @@ const CustomerDetails = () => {
     }
 
     try {
+      setProductSubmitting(true);
+      
       if (editingOperation) {
         // Güncelleme
         console.log('Updating operation:', editingOperation.id);
@@ -156,6 +160,8 @@ const CustomerDetails = () => {
     } catch (err) {
       console.error('Product operation error:', err);
       showError('Ürün işlemi işlenemedi: ' + (err.message || 'Bilinmeyen hata'));
+    } finally {
+      setProductSubmitting(false);
     }
   };
 
@@ -186,6 +192,7 @@ const CustomerDetails = () => {
   const handleDeleteOperation = async (operationId) => {
     if (window.confirm('Bu işlemi silmek istediğinizden emin misiniz? Bu işlem ve ilgili bakiye işlemleri geri alınamaz.')) {
       try {
+        setProductSubmitting(true);
         await customersAPI.deleteProductOperation(operationId);
         showSuccess('İşlem ve ilgili bakiye işlemleri başarıyla silindi');
         fetchProductOperations();
@@ -196,6 +203,8 @@ const CustomerDetails = () => {
       } catch (err) {
         console.error('Delete operation error:', err);
         showError('İşlem silinemedi: ' + (err.message || 'Bilinmeyen hata'));
+      } finally {
+        setProductSubmitting(false);
       }
     }
   };
@@ -262,8 +271,8 @@ const CustomerDetails = () => {
               <ArrowLeft className="h-5 w-5 text-gray-600" />
             </button>
             <div>
-              <h1 className="text-2xl font-bold text-gray-900">{customer.fullName}</h1>
-              <p className="text-sm text-gray-500">Müşteri Detayları</p>
+              <h1 className="text-2xl font-bold text-gray-900">{displayUpperCase(customer.fullName)}</h1>
+              <p className="text-sm text-gray-500">MÜŞTERİ DETAYLARI</p>
             </div>
           </div>
           <div className="flex items-center space-x-3">
@@ -307,12 +316,12 @@ const CustomerDetails = () => {
                     <User className="h-12 w-12 text-gray-600" />
                   </div>
                   <div>
-                    <h1 className="text-3xl font-bold text-gray-900 mb-2">{customer.fullName}</h1>
+                    <h1 className="text-3xl font-bold text-gray-900 mb-2">{displayUpperCase(customer.fullName)}</h1>
                     <div className="flex items-center space-x-6 text-gray-600">
                       {customer.tcNumber && (
                         <div className="flex items-center space-x-2">
                           <span className="text-sm font-medium">TC:</span>
-                          <span className="font-mono text-gray-800">{customer.tcNumber}</span>
+                          <span className="font-mono text-gray-800">{displayUpperCase(customer.tcNumber)}</span>
                         </div>
                       )}
                     </div>
@@ -338,8 +347,8 @@ const CustomerDetails = () => {
                         <Phone className="h-5 w-5 text-gray-600" />
                       </div>
                       <div>
-                        <p className="text-sm text-gray-500">Telefon</p>
-                        <p className="font-semibold text-gray-900 text-lg">{customer.phone}</p>
+                        <p className="text-sm text-gray-500">TELEFON</p>
+                        <p className="font-semibold text-gray-900 text-lg">{displayUpperCase(customer.phone)}</p>
                       </div>
                     </div>
                   )}
@@ -351,8 +360,8 @@ const CustomerDetails = () => {
                         </svg>
                       </div>
                       <div>
-                        <p className="text-sm text-gray-500">E-posta</p>
-                        <p className="font-semibold text-gray-900 text-lg">{customer.email}</p>
+                        <p className="text-sm text-gray-500">E-POSTA</p>
+                        <p className="font-semibold text-gray-900 text-lg">{displayUpperCase(customer.email)}</p>
                       </div>
                     </div>
                   )}
@@ -374,8 +383,8 @@ const CustomerDetails = () => {
                         <MapPin className="h-5 w-5 text-gray-600" />
                       </div>
                       <div className="flex-1">
-                        <p className="text-sm text-gray-500">Adres</p>
-                        <p className="font-semibold text-gray-900 text-lg leading-relaxed">{customer.address}</p>
+                        <p className="text-sm text-gray-500">ADRES</p>
+                        <p className="font-semibold text-gray-900 text-lg leading-relaxed">{displayUpperCase(customer.address)}</p>
                       </div>
                     </div>
                   )}
@@ -388,9 +397,9 @@ const CustomerDetails = () => {
                         </svg>
                       </div>
                       <div>
-                        <p className="text-sm text-gray-500">Konum</p>
+                        <p className="text-sm text-gray-500">KONUM</p>
                         <p className="font-semibold text-gray-900 text-lg">
-                          {[customer.district, customer.city].filter(Boolean).join(', ')}
+                          {displayUpperCase([customer.district, customer.city].filter(Boolean).join(', '))}
                         </p>
                       </div>
                     </div>
@@ -406,7 +415,7 @@ const CustomerDetails = () => {
               <div className="bg-white rounded-xl shadow-sm border border-gray-200 p-6">
                 <div className="flex items-center justify-between">
                   <div>
-                    <p className="text-sm text-gray-500 mb-1">Kayıt Tarihi</p>
+                    <p className="text-sm text-gray-500 mb-1">KAYIT TARİHİ</p>
                     <p className="text-2xl font-bold text-gray-900">
                       {new Date(customer.createdAt).toLocaleDateString('tr-TR')}
                     </p>
@@ -480,16 +489,16 @@ const CustomerDetails = () => {
                             {new Date(operation.date).toLocaleDateString('tr-TR')}
                           </td>
                           <td className="px-6 py-3 whitespace-nowrap text-sm font-medium text-gray-900 truncate">
-                            {operation.brand}
+                            {displayUpperCase(operation.brand)}
                           </td>
                           <td className="px-6 py-3 whitespace-nowrap text-sm text-gray-900 truncate">
-                            {operation.model || '-'}
+                            {displayUpperCase(operation.model) || '-'}
                           </td>
                           <td className="px-6 py-3 text-sm text-gray-900">
                             <div className="max-w-xs">
-                              <div className="font-medium truncate">{operation.productName}</div>
+                              <div className="font-medium truncate">{displayUpperCase(operation.productName)}</div>
                               {operation.serialNumber && (
-                                <div className="text-gray-500 text-sm truncate">SN: {operation.serialNumber}</div>
+                                <div className="text-gray-500 text-sm truncate">SN: {displayUpperCase(operation.serialNumber)}</div>
                               )}
                             </div>
                           </td>
@@ -510,7 +519,8 @@ const CustomerDetails = () => {
                                   e.stopPropagation();
                                   handleDeleteOperation(operation.id);
                                 }}
-                                className="inline-flex items-center p-1.5 border border-transparent text-sm font-medium rounded text-red-700 bg-red-100 hover:bg-red-200 focus:outline-none focus:ring-1 focus:ring-red-500 transition-colors"
+                                disabled={productSubmitting}
+                                className="inline-flex items-center p-1.5 border border-transparent text-sm font-medium rounded text-red-700 bg-red-100 hover:bg-red-200 focus:outline-none focus:ring-1 focus:ring-red-500 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
                                 title="Sil"
                               >
                                 <Trash2 className="w-4 h-4" />
@@ -538,7 +548,7 @@ const CustomerDetails = () => {
                     <Package className="h-6 w-6 text-blue-600" />
                   </div>
                   <div className="ml-4">
-                    <p className="text-sm font-medium text-gray-500">Toplam Ürün</p>
+                    <p className="text-sm font-medium text-gray-500">TOPLAM ÜRÜN</p>
                     <p className="text-2xl font-bold text-gray-900">{productOperations.length}</p>
                   </div>
                 </div>
@@ -551,7 +561,7 @@ const CustomerDetails = () => {
                     <Calendar className="h-6 w-6 text-yellow-600" />
                   </div>
                   <div className="ml-4">
-                    <p className="text-sm font-medium text-gray-500">Bu Ay İşlem</p>
+                    <p className="text-sm font-medium text-gray-500">BU AY İŞLEM</p>
                     <p className="text-2xl font-bold text-gray-900">
                       {productOperations.filter(op => {
                         const opDate = new Date(op.date);
@@ -569,7 +579,7 @@ const CustomerDetails = () => {
                     <TrendingUp className="h-6 w-6 text-purple-600" />
                   </div>
                   <div className="ml-4">
-                    <p className="text-sm font-medium text-gray-500">Toplam İşlem</p>
+                    <p className="text-sm font-medium text-gray-500">TOPLAM İŞLEM</p>
                     <p className="text-2xl font-bold text-gray-900">
                       {productOperations.reduce((total, op) => total + (op.details ? op.details.length : 0), 0)}
                     </p>
@@ -580,7 +590,7 @@ const CustomerDetails = () => {
 
             {/* Son İşlemler Timeline */}
             <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-6">
-              <h3 className="text-lg font-semibold text-gray-900 mb-6">Son İşlemler</h3>
+              <h3 className="text-lg font-semibold text-gray-900 mb-6">SON İŞLEMLER</h3>
               <div className="space-y-4">
                 {(() => {
                   // Get product operation details (only operations, not product additions)
@@ -632,15 +642,15 @@ const CustomerDetails = () => {
                             ? 'text-gray-900' 
                             : 'text-gray-900'
                         }`}>
-                          {item.type === 'product_operation' 
-                            ? `${item.productInfo.brand} ${item.productInfo.productName} ${item.productInfo.model || ''}`.trim()
-                            : item.notes ? item.notes.replace(/^Bakiye\s+/, '') : 'Bakiye İşlemi'
+                          {item.type === 'product_operation'
+                            ? displayUpperCase(`${item.productInfo.brand} ${item.productInfo.productName} ${item.productInfo.model || ''}`.trim())
+                            : item.notes ? displayUpperCase(item.notes.replace(/^Bakiye\s+/, '')) : 'BAKİYE İŞLEMİ'
                           }
                         </p>
                         <p className="text-sm text-gray-500">
-                          {item.type === 'product_operation' 
-                            ? item.operationType || 'Ürün İşlemi'
-                            : item.description || 'Bakiye İşlemi'
+                          {item.type === 'product_operation'
+                            ? displayUpperCase(item.operationType) || 'ÜRÜN İŞLEMİ'
+                            : displayUpperCase(item.description) || 'BAKİYE İŞLEMİ'
                           }
                         </p>
                         <p className="text-xs text-gray-400">
@@ -657,11 +667,11 @@ const CustomerDetails = () => {
                             <p className="text-sm font-medium text-green-600">
                               +{parseFloat(item.amount).toLocaleString('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ₺
                             </p>
-                            <p className="text-xs text-gray-500">Bakiye İşlemi</p>
+                            <p className="text-xs text-gray-500">BAKİYE İŞLEMİ</p>
                           </div>
                         ) : (
                           <p className="text-sm text-gray-500">
-                            {item.type === 'product_operation' ? 'Ürün İşlemi' : 'Bakiye İşlemi'}
+                            {item.type === 'product_operation' ? 'ÜRÜN İŞLEMİ' : 'BAKİYE İŞLEMİ'}
                           </p>
                         )}
                       </div>
@@ -780,9 +790,10 @@ const CustomerDetails = () => {
                   </button>
                   <button
                     type="submit"
-                    className="px-6 py-2.5 bg-green-600 text-white rounded-lg hover:bg-green-700 font-medium transition-colors"
+                    disabled={productSubmitting}
+                    className="px-6 py-2.5 bg-green-600 text-white rounded-lg hover:bg-green-700 font-medium transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
                   >
-                    {editingOperation ? 'Güncelle' : 'Kaydet'}
+                    {productSubmitting ? 'İşleniyor...' : (editingOperation ? 'Güncelle' : 'Kaydet')}
                   </button>
                 </div>
               </form>
