@@ -170,6 +170,8 @@ const Products = () => {
                 const currentStock = parseFloat(formData.stock) || 0;
                 const newStock = currentStock + addAmount;
 
+                console.log('Adding stock in Products.js with amount:', addAmount, 'User role:', userRole);
+
                 // Update stock and create movement record
                 await productsAPI.updateStock(selectedProduct.id, addAmount, {
                     movementType: 'in',
@@ -177,6 +179,8 @@ const Products = () => {
                     notes: `Manuel Stok Ekleme - ${addAmount} adet`,
                     createdBy: user?.id
                 });
+
+                console.log('Stock update completed in Products.js');
 
                 setFormData(prev => ({ ...prev, stock: newStock.toString() }));
                 setStockToAdd('');

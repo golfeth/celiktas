@@ -487,6 +487,7 @@ export const productsAPI = {
 
   updateStock: async (productId, quantityToAdd, movementData = {}) => {
     try {
+      console.log('updateStock called with:', { productId, quantityToAdd, movementData });
       
       // First get current product data including cost to preserve it
       const { data: product, error: fetchError } = await supabase
@@ -500,14 +501,15 @@ export const productsAPI = {
       const previousStock = product.stock || 0;
       const newStock = previousStock + quantityToAdd;
       
+      console.log('Stock calculation:', { previousStock, quantityToAdd, newStock });
 
       // Update stock while preserving cost and price
       const { data, error } = await supabase
         .from('products')
         .update({
           stock: newStock,
-          cost: product.cost, // Preserve the purchase price
-          price: product.price // Preserve the selling price
+          cost: product.cost, // Preserve the purchase price even if null
+          price: product.price // Preserve the selling price even if null
         })
         .eq('id', productId)
         .select()
@@ -515,25 +517,80 @@ export const productsAPI = {
 
       if (error) throw error;
 
-      // Create stock movement record if movementData is provided
+      console.log('Product stock updated successfully:', data);
+
+      // Always create stock movement record if movementData is provided, regardless of cost
       if (movementData.movementType) {
+        console.log('Creating stock movement record...');
+        
+        // Prepare movement data with all required fields
+        const completeMovementData = {
+          productId: productId,
+          movementType: movementData.movementType,
+          quantity: Math.abs(quantityToAdd),
+          previousStock: previousStock,
+          newStock: newStock,
+          referenceType: movementData.referenceType || 'manual_adjustment',
+          referenceId: movementData.referenceId || null,
+          notes: movementData.notes || `Stok Girişi - ${Math.abs(quantityToAdd)} adet`,
+          createdBy: movementData.createdBy || null
+        };
+        
+        console.log('Complete movement data:', completeMovementData);
+        
         try {
-          
-          await stockMovementsAPI.create({
-            productId: productId,
-            movementType: movementData.movementType,
-            quantity: Math.abs(quantityToAdd),
-            previousStock: previousStock,
-            newStock: newStock,
-            referenceType: movementData.referenceType || 'manual_adjustment',
-            referenceId: movementData.referenceId || null,
-            notes: movementData.notes || null,
-            createdBy: movementData.createdBy || null
-          });
-          
+          await stockMovementsAPI.create(completeMovementData);
+          console.log('Stock movement created successfully');
         } catch (movementError) {
           console.error('Stock movement creation error:', movementError);
-          // Don't throw error, just log it
+          
+          // Retry with minimal data if full creation fails
+          try {
+            console.log('Retrying stock movement creation with minimal data...');
+            await stockMovementsAPI.create({
+              productId: productId,
+              movementType: movementData.movementType,
+              quantity: Math.abs(quantityToAdd),
+              previousStock: previousStock,
+              newStock: newStock,
+              referenceType: 'manual_adjustment',
+              referenceId: null,
+              notes: `Stok Hareketi - ${Math.abs(quantityToAdd)} adet`,
+              createdBy: movementData.createdBy || null
+            });
+            console.log('Retry stock movement created successfully');
+          } catch (retryError) {
+            console.error('Retry stock movement creation also failed:', retryError);
+            // Final fallback - create a basic movement record directly
+            try {
+              console.log('Final fallback: creating basic stock movement directly...');
+              const { data: fallbackData, error: fallbackError } = await supabase
+                .from('stock_movements')
+                .insert([{
+                  product_id: productId,
+                  movement_type: movementData.movementType,
+                  quantity: Math.abs(quantityToAdd),
+                  previous_stock: previousStock,
+                  new_stock: newStock,
+                  reference_type: 'manual_adjustment',
+                  notes: `Stok Girişi - ${Math.abs(quantityToAdd)} adet`,
+                  created_by: movementData.createdBy || null
+                }])
+                .select()
+                .single();
+              
+              if (fallbackError) {
+                console.error('Fallback stock movement creation failed:', fallbackError);
+                throw fallbackError;
+              }
+              
+              console.log('Fallback stock movement created successfully:', fallbackData);
+            } catch (fallbackError) {
+              console.error('All stock movement creation attempts failed:', fallbackError);
+              // Don't throw here - stock was updated successfully, just movement failed
+              console.warn('Stock was updated but movement record could not be created');
+            }
+          }
         }
       }
 
@@ -550,26 +607,39 @@ export const stockMovementsAPI = {
   // Create a stock movement record
   create: async (movementData) => {
     try {
+      console.log('Creating stock movement with data:', movementData);
+      
+      // Ensure all required fields are present and properly formatted
+      const movementRecord = {
+        product_id: movementData.productId,
+        movement_type: movementData.movementType,
+        quantity: Math.abs(movementData.quantity || 0),
+        previous_stock: movementData.previousStock || 0,
+        new_stock: movementData.newStock || 0,
+        reference_type: movementData.referenceType || 'manual_adjustment',
+        reference_id: movementData.referenceId || null,
+        notes: movementData.notes || `Stok Hareketi - ${Math.abs(movementData.quantity || 0)} adet`,
+        created_by: movementData.createdBy || null
+      };
+      
+      console.log('Formatted movement record:', movementRecord);
+      
       const { data, error } = await supabase
         .from('stock_movements')
-        .insert([{
-          product_id: movementData.productId,
-          movement_type: movementData.movementType,
-          quantity: movementData.quantity,
-          previous_stock: movementData.previousStock,
-          new_stock: movementData.newStock,
-          reference_type: movementData.referenceType,
-          reference_id: movementData.referenceId,
-          notes: movementData.notes,
-          created_by: movementData.createdBy
-        }])
+        .insert([movementRecord])
         .select()
         .single();
 
-      if (error) throw error;
+      if (error) {
+        console.error('Supabase error creating stock movement:', error);
+        throw error;
+      }
+      
+      console.log('Stock movement created successfully:', data);
       return { data };
     } catch (error) {
       console.error('Create stock movement error:', error);
+      console.error('Movement data that failed:', movementData);
       throw error;
     }
   },

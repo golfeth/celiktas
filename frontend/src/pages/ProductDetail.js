@@ -128,6 +128,8 @@ const ProductDetail = () => {
     }
 
     try {
+      console.log('Adding stock with amount:', addAmount, 'User role:', userRole);
+      
       // Update stock and create movement record
       await productsAPI.updateStock(productId, addAmount, {
         movementType: 'in',
@@ -135,6 +137,8 @@ const ProductDetail = () => {
         notes: `Manuel Stok Ekleme - ${addAmount} adet`,
         createdBy: user?.id
       });
+
+      console.log('Stock update completed, refreshing data...');
 
       // Clear the input field
       setStockToAdd('');
