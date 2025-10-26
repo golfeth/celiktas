@@ -13,12 +13,14 @@ import {
     Package
 } from 'lucide-react';
 import { useNotification } from '../contexts/NotificationContext';
+import { useAuth } from '../contexts/AuthContext';
 import { transactionAPI } from '../utils/api';
 import PageToolbar from '../components/PageToolbar';
 import { displayUpperCase } from '../utils/textUtils';
 
 const TransactionTracking = () => {
     const { showError } = useNotification();
+    const { isWarehouse } = useAuth();
 
     // State for date filtering
     const [dateFilter, setDateFilter] = useState('daily'); // daily, weekly, monthly
@@ -341,7 +343,7 @@ const TransactionTracking = () => {
             {/* Summary Cards */}
             <div className="bg-white border-b border-gray-200 px-6 py-4">
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-                    {/* Payments Card */}
+                    {/* Payments Card - Show only count for warehouse users */}
                     <div className="bg-white border border-gray-200 rounded-lg p-6">
                         <div className="flex items-center justify-between">
                             <div>
@@ -351,17 +353,23 @@ const TransactionTracking = () => {
                                 </p>
                             </div>
                             <div className="text-right">
-                                <p className="text-2xl font-bold text-gray-900">
-                                    {summary.payments.total.toLocaleString('tr-TR', {
-                                        minimumFractionDigits: 2,
-                                        maximumFractionDigits: 2
-                                    })} ₺
-                                </p>
+                                {!isWarehouse() ? (
+                                    <p className="text-2xl font-bold text-gray-900">
+                                        {summary.payments.total.toLocaleString('tr-TR', {
+                                            minimumFractionDigits: 2,
+                                            maximumFractionDigits: 2
+                                        })} ₺
+                                    </p>
+                                ) : (
+                                    <div className="text-2xl font-bold text-gray-900">
+                                        {summary.payments.count}
+                                    </div>
+                                )}
                             </div>
                         </div>
                     </div>
 
-                    {/* Sales Card */}
+                    {/* Sales Card - Show only count for warehouse users */}
                     <div className="bg-white border border-gray-200 rounded-lg p-6">
                         <div className="flex items-center justify-between">
                             <div>
@@ -371,12 +379,18 @@ const TransactionTracking = () => {
                                 </p>
                             </div>
                             <div className="text-right">
-                                <p className="text-2xl font-bold text-gray-900">
-                                    {summary.sales.total.toLocaleString('tr-TR', {
-                                        minimumFractionDigits: 2,
-                                        maximumFractionDigits: 2
-                                    })} ₺
-                                </p>
+                                {!isWarehouse() ? (
+                                    <p className="text-2xl font-bold text-gray-900">
+                                        {summary.sales.total.toLocaleString('tr-TR', {
+                                            minimumFractionDigits: 2,
+                                            maximumFractionDigits: 2
+                                        })} ₺
+                                    </p>
+                                ) : (
+                                    <div className="text-2xl font-bold text-gray-900">
+                                        {summary.sales.count}
+                                    </div>
+                                )}
                             </div>
                         </div>
                     </div>
@@ -400,7 +414,7 @@ const TransactionTracking = () => {
 
             {/* Main Content */}
             <div className="flex-1 flex overflow-hidden">
-                {/* Left Side - Balance Transactions */}
+                {/* Left Side - Balance Transactions - Hide amounts for warehouse users */}
                 <div className="flex-1 bg-white border-r border-gray-200 p-6 overflow-y-auto">
                     <div className="flex items-center justify-between mb-4">
                         <h2 className="text-lg font-semibold text-gray-900">
@@ -448,7 +462,7 @@ const TransactionTracking = () => {
                     </div>
                 </div>
 
-                {/* Middle - Sales */}
+                {/* Middle - Sales - Hide amounts for warehouse users */}
                 <div className="flex-1 bg-white border-r border-gray-200 p-6 overflow-y-auto">
                     <div className="flex items-center justify-between mb-4">
                         <h2 className="text-lg font-semibold text-gray-900">
@@ -480,13 +494,20 @@ const TransactionTracking = () => {
                                         </div>
                                     </div>
                                     <div className="text-right">
-                                        <p className="font-bold text-green-600 flex items-center justify-end">
-                                            <span>{sale.amount.toLocaleString('tr-TR', {
-                                                minimumFractionDigits: 2,
-                                                maximumFractionDigits: 2
-                                            })}</span>
-                                            <span className="ml-1">₺</span>
-                                        </p>
+                                        {!isWarehouse() ? (
+                                            <p className="font-bold text-green-600 flex items-center justify-end">
+                                                <span>{sale.amount.toLocaleString('tr-TR', {
+                                                    minimumFractionDigits: 2,
+                                                    maximumFractionDigits: 2
+                                                })}</span>
+                                                <span className="ml-1">₺</span>
+                                            </p>
+                                        ) : (
+                                            <p className="font-bold text-green-600 flex items-center justify-end">
+                                                <span>{sale.quantity || 1}</span>
+                                                <span className="ml-1">adet</span>
+                                            </p>
+                                        )}
                                         <p className="text-sm text-gray-500">{formatDateShort(new Date(sale.date))}</p>
                                     </div>
                                 </div>

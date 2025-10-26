@@ -17,6 +17,7 @@ import {
 } from 'lucide-react';
 import { customersAPI } from '../utils/api';
 import { useNotification } from '../contexts/NotificationContext';
+import { useAuth } from '../contexts/AuthContext';
 import { displayUpperCase } from '../utils/textUtils';
 
 const CustomerDetails = () => {
@@ -24,6 +25,7 @@ const CustomerDetails = () => {
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const { showSuccess, showError, showWarning } = useNotification();
+  const { isWarehouse } = useAuth();
   
   // State management
   const [customer, setCustomer] = useState(null);
@@ -86,8 +88,10 @@ const CustomerDetails = () => {
     }
   }, [id]);
 
-  // Fetch balance transactions for summary
+  // Fetch balance transactions for summary (only if not warehouse user)
   const fetchBalanceTransactions = useCallback(async () => {
+    if (isWarehouse()) return;
+    
     try {
       const response = await customersAPI.getBalanceTransactions(id, { limit: 50 });
       setBalanceTransactions(response.data.transactions);
@@ -95,7 +99,7 @@ const CustomerDetails = () => {
       console.error('Error fetching balance transactions:', err);
       setBalanceTransactions([]);
     }
-  }, [id]);
+  }, [id, isWarehouse]);
 
 
 
@@ -588,13 +592,13 @@ const CustomerDetails = () => {
               </div>
             </div>
 
-            {/* Son İşlemler Timeline */}
+            {/* Son İşlemler Timeline - Hide balance transactions for warehouse users */}
             <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-6">
               <h3 className="text-lg font-semibold text-gray-900 mb-6">SON İŞLEMLER</h3>
               <div className="space-y-4">
                 {(() => {
                   // Get product operation details (only operations, not product additions)
-                  const productOperationDetails = productOperations.flatMap(op => 
+                  const productOperationDetails = productOperations.flatMap(op =>
                     op.details ? op.details.map(detail => ({
                       ...detail,
                       productInfo: {
@@ -607,12 +611,12 @@ const CustomerDetails = () => {
                     })) : []
                   );
 
-                  // Get balance transactions
-                  const balanceTransactionsFormatted = balanceTransactions.map(transaction => ({
+                  // Get balance transactions (only if not warehouse user)
+                  const balanceTransactionsFormatted = !isWarehouse() ? balanceTransactions.map(transaction => ({
                     ...transaction,
                     type: 'balance_transaction',
                     sortDate: transaction.created_at || transaction.transaction_date
-                  }));
+                  })) : [];
 
                   // Combine and sort by creation date (newest first)
                   const allTransactions = [...productOperationDetails, ...balanceTransactionsFormatted]
@@ -623,60 +627,67 @@ const CustomerDetails = () => {
                     })
                     .slice(0, 10);
 
-                  return allTransactions.map((item, index) => (
-                    <div key={`${item.type}-${item.id || index}`} className={`flex items-center space-x-4 p-4 rounded-lg ${
-                      item.type === 'product_operation' ? 'bg-blue-50' : 'bg-green-50'
-                    }`}>
-                      <div className={`p-2 rounded-full ${
-                        item.type === 'product_operation' ? 'bg-blue-100' : 'bg-green-100'
+                  return allTransactions.map((item, index) => {
+                    // Skip balance transactions entirely for warehouse users
+                    if (isWarehouse() && item.type === 'balance_transaction') {
+                      return null;
+                    }
+
+                    return (
+                      <div key={`${item.type}-${item.id || index}`} className={`flex items-center space-x-4 p-4 rounded-lg ${
+                        item.type === 'product_operation' ? 'bg-blue-50' : 'bg-green-50'
                       }`}>
-                        {item.type === 'product_operation' ? (
-                          <Package className="h-4 w-4 text-blue-600" />
-                        ) : (
-                          <CreditCard className="h-4 w-4 text-green-600" />
-                        )}
-                      </div>
-                      <div className="flex-1">
-                        <p className={`font-medium ${
-                          item.type === 'product_operation' 
-                            ? 'text-gray-900' 
-                            : 'text-gray-900'
+                        <div className={`p-2 rounded-full ${
+                          item.type === 'product_operation' ? 'bg-blue-100' : 'bg-green-100'
                         }`}>
-                          {item.type === 'product_operation'
-                            ? displayUpperCase(`${item.productInfo.brand} ${item.productInfo.productName} ${item.productInfo.model || ''}`.trim())
-                            : item.notes ? displayUpperCase(item.notes.replace(/^Bakiye\s+/, '')) : 'BAKİYE İŞLEMİ'
-                          }
-                        </p>
-                        <p className="text-sm text-gray-500">
-                          {item.type === 'product_operation'
-                            ? displayUpperCase(item.operationType) || 'ÜRÜN İŞLEMİ'
-                            : displayUpperCase(item.description) || 'BAKİYE İŞLEMİ'
-                          }
-                        </p>
-                        <p className="text-xs text-gray-400">
-                          {new Date(item.sortDate).toLocaleDateString('tr-TR')} - 
-                          {new Date(item.sortDate).toLocaleTimeString('tr-TR', { 
-                            hour: '2-digit', 
-                            minute: '2-digit' 
-                          })}
-                        </p>
-                      </div>
-                      <div className="text-right">
-                        {item.type === 'balance_transaction' && item.amount ? (
-                          <div>
-                            <p className="text-sm font-medium text-green-600">
-                              +{parseFloat(item.amount).toLocaleString('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ₺
-                            </p>
-                            <p className="text-xs text-gray-500">BAKİYE İŞLEMİ</p>
-                          </div>
-                        ) : (
-                          <p className="text-sm text-gray-500">
-                            {item.type === 'product_operation' ? 'ÜRÜN İŞLEMİ' : 'BAKİYE İŞLEMİ'}
+                          {item.type === 'product_operation' ? (
+                            <Package className="h-4 w-4 text-blue-600" />
+                          ) : (
+                            <CreditCard className="h-4 w-4 text-green-600" />
+                          )}
+                        </div>
+                        <div className="flex-1">
+                          <p className={`font-medium ${
+                            item.type === 'product_operation'
+                              ? 'text-gray-900'
+                              : 'text-gray-900'
+                          }`}>
+                            {item.type === 'product_operation'
+                              ? displayUpperCase(`${item.productInfo.brand} ${item.productInfo.productName} ${item.productInfo.model || ''}`.trim())
+                              : item.notes ? displayUpperCase(item.notes.replace(/^Bakiye\s+/, '')) : 'BAKİYE İŞLEMİ'
+                            }
                           </p>
-                        )}
+                          <p className="text-sm text-gray-500">
+                            {item.type === 'product_operation'
+                              ? displayUpperCase(item.operationType) || 'ÜRÜN İŞLEMİ'
+                              : displayUpperCase(item.description) || 'BAKİYE İŞLEMİ'
+                            }
+                          </p>
+                          <p className="text-xs text-gray-400">
+                            {new Date(item.sortDate).toLocaleDateString('tr-TR')} -
+                            {new Date(item.sortDate).toLocaleTimeString('tr-TR', {
+                              hour: '2-digit',
+                              minute: '2-digit'
+                            })}
+                          </p>
+                        </div>
+                        <div className="text-right">
+                          {item.type === 'balance_transaction' && item.amount ? (
+                            <div>
+                              <p className="text-sm font-medium text-green-600">
+                                +{parseFloat(item.amount).toLocaleString('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ₺
+                              </p>
+                              <p className="text-xs text-gray-500">BAKİYE İŞLEMİ</p>
+                            </div>
+                          ) : (
+                            <p className="text-sm text-gray-500">
+                              {item.type === 'product_operation' ? 'ÜRÜN İŞLEMİ' : 'BAKİYE İŞLEMİ'}
+                            </p>
+                          )}
+                        </div>
                       </div>
-                    </div>
-                  ));
+                    );
+                  }).filter(Boolean); // Filter out null values
                 })()}
               </div>
             </div>

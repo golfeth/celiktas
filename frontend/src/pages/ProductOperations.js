@@ -13,12 +13,14 @@ import {
 } from 'lucide-react';
 import { customersAPI } from '../utils/api';
 import { useNotification } from '../contexts/NotificationContext';
+import { useAuth } from '../contexts/AuthContext';
 import { displayUpperCase } from '../utils/textUtils';
 
 const ProductOperations = () => {
   const { customerId, operationId } = useParams();
   const navigate = useNavigate();
   const { showSuccess, showError, showWarning } = useNotification();
+  const { isWarehouse } = useAuth();
   
   // State management
   const [operation, setOperation] = useState(null);
@@ -71,28 +73,30 @@ const ProductOperations = () => {
       const detailsResponse = await customersAPI.getProductOperationDetails(operationId);
       setOperationDetails(detailsResponse.data.details);
       
-      // Fetch balance transactions for each detail
-      const balanceData = {};
-      for (const detail of detailsResponse.data.details || []) {
-        try {
-          console.log(`Fetching balance transactions for detail ${detail.id}`);
-          const balanceResponse = await customersAPI.getBalanceTransactionsByDetail(detail.id);
-          balanceData[detail.id] = balanceResponse.data.transactions || [];
-          console.log(`Found ${balanceData[detail.id].length} balance transactions for detail ${detail.id}`);
-        } catch (err) {
-          console.error(`Error fetching balance for detail ${detail.id}:`, err);
-          balanceData[detail.id] = [];
+      // Fetch balance transactions for each detail (only if not warehouse user)
+      if (!isWarehouse()) {
+        const balanceData = {};
+        for (const detail of detailsResponse.data.details || []) {
+          try {
+            console.log(`Fetching balance transactions for detail ${detail.id}`);
+            const balanceResponse = await customersAPI.getBalanceTransactionsByDetail(detail.id);
+            balanceData[detail.id] = balanceResponse.data.transactions || [];
+            console.log(`Found ${balanceData[detail.id].length} balance transactions for detail ${detail.id}`);
+          } catch (err) {
+            console.error(`Error fetching balance for detail ${detail.id}:`, err);
+            balanceData[detail.id] = [];
+          }
         }
+        console.log('All balance data:', balanceData);
+        setBalanceTransactions(balanceData);
       }
-      console.log('All balance data:', balanceData);
-      setBalanceTransactions(balanceData);
     } catch (err) {
       console.error('Error fetching operation:', err);
       setError('İşlem bilgileri yüklenemedi');
     } finally {
       setLoading(false);
     }
-  }, [customerId, operationId]);
+  }, [customerId, operationId, isWarehouse]);
 
   useEffect(() => {
     fetchOperation();
@@ -195,8 +199,10 @@ const ProductOperations = () => {
     }));
   };
 
-  // Handle balance form submission
+  // Handle balance form submission (only for non-warehouse users)
   const handleBalanceSubmit = async (e) => {
+    if (isWarehouse()) return;
+    
     e.preventDefault();
     
     if (!costFormData.cost || !costFormData.description) {
@@ -267,8 +273,10 @@ const ProductOperations = () => {
     }
   };
 
-  // Handle add balance button click
+  // Handle add balance button click (only for non-warehouse users)
   const handleAddBalance = (detail) => {
+    if (isWarehouse()) return;
+    
     setSelectedDetailForCost(detail);
     setCostFormData({
       cost: '',
@@ -278,8 +286,10 @@ const ProductOperations = () => {
     setShowCostModal(true);
   };
 
-  // Handle delete balance transaction
+  // Handle delete balance transaction (only for non-warehouse users)
   const handleDeleteBalance = async (transactionId) => {
+    if (isWarehouse()) return;
+    
     if (window.confirm('Bu bakiye işlemini silmek istediğinizden emin misiniz?')) {
       try {
         setOperationSubmitting(true);
@@ -524,57 +534,59 @@ const ProductOperations = () => {
                           </div>
                         </div>
                       </div>
-                      {/* Balance Transactions - Always Show */}
-                      <div className="mt-3 pt-3 border-t border-gray-200">
-                        <div className="flex items-center justify-between mb-2 bg-gray-100 rounded-lg p-3 shadow-sm">
-                          <h4 className="text-base font-bold text-gray-800">Bakiye İşlemleri</h4>
-                          <button
-                            onClick={() => handleAddBalance(detail)}
-                            disabled={operationSubmitting}
-                            className="flex items-center space-x-1 px-3 py-1.5 text-sm font-medium bg-green-600 text-white rounded hover:bg-green-700 transition-colors shadow-sm disabled:opacity-50 disabled:cursor-not-allowed"
-                            title="Bakiye İşlemi Ekle"
-                          >
-                            <Plus className="h-4 w-4" />
-                            <span>{operationSubmitting ? 'İşleniyor...' : 'Ekle'}</span>
-                          </button>
-                        </div>
-                        {balanceTransactions[detail.id] && balanceTransactions[detail.id].length > 0 ? (
-                          <div className="space-y-1">
-                            {balanceTransactions[detail.id].map((transaction, tIndex) => (
-                              <div
-                                key={transaction.id || tIndex}
-                                className="group flex items-center gap-3 bg-gray-50 rounded-lg p-3 hover:bg-gray-100 transition-colors shadow-sm"
-                              >
-                                <span className="text-sm text-gray-500 w-20 font-medium">
-                                  {new Date(transaction.created_at || transaction.transaction_date).toLocaleDateString('tr-TR', {
-                                    day: '2-digit',
-                                    month: '2-digit',
-                                    year: 'numeric'
-                                  })}
-                                </span>
-                                <span className="text-sm font-bold text-green-600 w-24">
-                                  +{parseFloat(transaction.amount).toLocaleString('tr-TR', { minimumFractionDigits: 0 })} ₺
-                                </span>
-                                <span className="flex-1 text-sm text-gray-700 truncate font-semibold">
-                                  {displayUpperCase(transaction.description)}
-                                </span>
-                                <button
-                                  onClick={() => handleDeleteBalance(transaction.id)}
-                                  disabled={operationSubmitting}
-                                  className="p-1.5 text-gray-400 hover:text-red-600 hover:bg-red-50 rounded transition-colors opacity-0 group-hover:opacity-100 disabled:opacity-50 disabled:cursor-not-allowed"
-                                  title="Sil"
+                      {/* Balance Transactions - Show only for non-warehouse users */}
+                      {!isWarehouse() && (
+                        <div className="mt-3 pt-3 border-t border-gray-200">
+                          <div className="flex items-center justify-between mb-2 bg-gray-100 rounded-lg p-3 shadow-sm">
+                            <h4 className="text-base font-bold text-gray-800">Bakiye İşlemleri</h4>
+                            <button
+                              onClick={() => handleAddBalance(detail)}
+                              disabled={operationSubmitting}
+                              className="flex items-center space-x-1 px-3 py-1.5 text-sm font-medium bg-green-600 text-white rounded hover:bg-green-700 transition-colors shadow-sm disabled:opacity-50 disabled:cursor-not-allowed"
+                              title="Bakiye İşlemi Ekle"
+                            >
+                              <Plus className="h-4 w-4" />
+                              <span>{operationSubmitting ? 'İşleniyor...' : 'Ekle'}</span>
+                            </button>
+                          </div>
+                          {balanceTransactions[detail.id] && balanceTransactions[detail.id].length > 0 ? (
+                            <div className="space-y-1">
+                              {balanceTransactions[detail.id].map((transaction, tIndex) => (
+                                <div
+                                  key={transaction.id || tIndex}
+                                  className="group flex items-center gap-3 bg-gray-50 rounded-lg p-3 hover:bg-gray-100 transition-colors shadow-sm"
                                 >
-                                  <Trash2 className="h-3.5 w-3.5" />
-                                </button>
-                              </div>
-                            ))}
-                          </div>
-                        ) : (
-                          <div className="text-center py-2 text-gray-400 text-xs bg-gray-50 rounded border border-dashed border-gray-200">
-                            <p>Henüz bakiye işlemi eklenmemiş</p>
-                          </div>
-                        )}
-                      </div>
+                                  <span className="text-sm text-gray-500 w-20 font-medium">
+                                    {new Date(transaction.created_at || transaction.transaction_date).toLocaleDateString('tr-TR', {
+                                      day: '2-digit',
+                                      month: '2-digit',
+                                      year: 'numeric'
+                                    })}
+                                  </span>
+                                  <span className="text-sm font-bold text-green-600 w-24">
+                                    +{parseFloat(transaction.amount).toLocaleString('tr-TR', { minimumFractionDigits: 0 })} ₺
+                                  </span>
+                                  <span className="flex-1 text-sm text-gray-700 truncate font-semibold">
+                                    {displayUpperCase(transaction.description)}
+                                  </span>
+                                  <button
+                                    onClick={() => handleDeleteBalance(transaction.id)}
+                                    disabled={operationSubmitting}
+                                    className="p-1.5 text-gray-400 hover:text-red-600 hover:bg-red-50 rounded transition-colors opacity-0 group-hover:opacity-100 disabled:opacity-50 disabled:cursor-not-allowed"
+                                    title="Sil"
+                                  >
+                                    <Trash2 className="h-3.5 w-3.5" />
+                                  </button>
+                                </div>
+                              ))}
+                            </div>
+                          ) : (
+                            <div className="text-center py-2 text-gray-400 text-xs bg-gray-50 rounded border border-dashed border-gray-200">
+                              <p>Henüz bakiye işlemi eklenmemiş</p>
+                            </div>
+                          )}
+                        </div>
+                      )}
                     </div>
                   ))}
                 </div>
@@ -654,8 +666,8 @@ const ProductOperations = () => {
         </div>
       )}
 
-      {/* Cost Modal */}
-      {showCostModal && selectedDetailForCost && (
+      {/* Cost Modal - Only show for non-warehouse users */}
+      {!isWarehouse() && showCostModal && selectedDetailForCost && (
         <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
           <div className="bg-white rounded-lg shadow-xl w-full max-w-md max-h-[90vh] overflow-y-auto">
             <div className="px-6 py-4 border-b border-gray-200">
