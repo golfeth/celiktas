@@ -287,7 +287,7 @@ const ProductDetail = () => {
       setStockMovementsLoading(true);
 
       // Fetch stock movements, regular sales, and car sales data
-      const [movementsResponse, salesResponse, carSalesResponse] = await Promise.all([
+      const [movementsResponse, salesResponse] = await Promise.all([
         stockMovementsAPI.getByProduct(productId, {
           startDate: startDate.toISOString(),
           endDate: endDate.toISOString()
@@ -305,7 +305,6 @@ const ProductDetail = () => {
 
       const movements = movementsResponse.data || [];
       const sales = salesResponse.data?.sales || [];
-      const carSales = carSalesResponse.data || [];
 
       // Calculate summary from stock movements
       const movementsSummary = movements.reduce((acc, movement) => {

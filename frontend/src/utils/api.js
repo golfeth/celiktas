@@ -1742,7 +1742,8 @@ export const salesAPI = {
   createSale: async (saleData, userId) => {
     try {
       // First get current stock to create movement record
-      const { data: product, error: fetchError } = await supabase
+      // eslint-disable-next-line no-unused-vars
+      const { data: _, error: fetchError } = await supabase
         .from('products')
         .select('stock')
         .eq('id', saleData.productId)
@@ -1750,7 +1751,6 @@ export const salesAPI = {
 
       if (fetchError) throw fetchError;
 
-      const previousStock = product.stock || 0;
       const newStock = saleData.newStock;
 
       const { data, error } = await supabase
