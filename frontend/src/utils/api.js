@@ -3121,14 +3121,20 @@ export const dashboardAPI = {
 
       // (Removed: daily_revenue aggregation not used in cards to avoid drift)
 
-      // Get service transactions
-      const serviceStartDateStr = startDate.toISOString().split('T')[0];
-      const serviceEndDateStr = endDate.toISOString().split('T')[0];
-      
+      // Get service transactions - Use local date format to avoid UTC issues
+      const serviceStartDateStr = startDate.getFullYear() + '-' +
+        String(startDate.getMonth() + 1).padStart(2, '0') + '-' +
+        String(startDate.getDate()).padStart(2, '0');
+      const serviceEndDateStr = endDate.getFullYear() + '-' +
+        String(endDate.getMonth() + 1).padStart(2, '0') + '-' +
+        String(endDate.getDate()).padStart(2, '0');
+
       console.log('=== SERVICE TRANSACTIONS QUERY ===');
       console.log('Query startDate:', serviceStartDateStr);
       console.log('Query endDate:', serviceEndDateStr);
-      
+      console.log('Original startDate:', startDate);
+      console.log('Original endDate:', endDate);
+
       const { data: serviceData, error: serviceError } = await supabase
         .from('service_transactions')
         .select('*')
@@ -3143,15 +3149,20 @@ export const dashboardAPI = {
       const serviceIncomeTransactions = filteredServiceTransactions.filter(transaction => transaction.type === 'income');
       const serviceExpenseTransactions = filteredServiceTransactions.filter(transaction => transaction.type === 'expense');
 
-      // Get daily expenses
-      // Convert dates to YYYY-MM-DD format for proper comparison
-      const startDateStr = startDate.toISOString().split('T')[0];
-      const endDateStr = endDate.toISOString().split('T')[0];
-      
+      // Get daily expenses - Use local date format to avoid UTC issues
+      const startDateStr = startDate.getFullYear() + '-' +
+        String(startDate.getMonth() + 1).padStart(2, '0') + '-' +
+        String(startDate.getDate()).padStart(2, '0');
+      const endDateStr = endDate.getFullYear() + '-' +
+        String(endDate.getMonth() + 1).padStart(2, '0') + '-' +
+        String(endDate.getDate()).padStart(2, '0');
+
       console.log('=== DAILY EXPENSES QUERY ===');
       console.log('Query startDate:', startDateStr);
       console.log('Query endDate:', endDateStr);
-      
+      console.log('Original startDate:', startDate);
+      console.log('Original endDate:', endDate);
+
       const { data: expenses, error: expensesError } = await supabase
         .from('daily_expenses')
         .select('*')

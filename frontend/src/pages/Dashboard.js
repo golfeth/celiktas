@@ -227,7 +227,7 @@ const Dashboard = () => {
                 income: validIncomeItems,
                 expenses: validExpenseItems,
                 removed: allRemovedItems,
-                date: startDate.toISOString().split('T')[0]
+                date: startDate.getFullYear() + '-' + String(startDate.getMonth() + 1).padStart(2, '0') + '-' + String(startDate.getDate()).padStart(2, '0')
             });
             
             if (result.success) {
@@ -287,7 +287,7 @@ const Dashboard = () => {
             await dashboardAPI.saveCashExpenses({
                 expenses: validExpenses,
                 removed: cashExpenseRemoved,
-                date: startDate.toISOString().split('T')[0]
+                date: startDate.getFullYear() + '-' + String(startDate.getMonth() + 1).padStart(2, '0') + '-' + String(startDate.getDate()).padStart(2, '0')
             });
             showSuccess('Kasa giderleri kaydedildi');
             setShowExpenseListModal(false);
