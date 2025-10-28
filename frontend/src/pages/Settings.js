@@ -117,24 +117,34 @@ const Settings = () => {
       try {
         setError(null);
         setLoading(true);
-        
+
+        console.log('🗑️ Attempting to delete user:', userId);
+
         // Call Supabase Edge Function to delete user
         const { data, error: fnError } = await supabase.functions.invoke('admin-delete-user', {
           body: { userId }
         });
-        
+
         if (fnError) {
+          console.error('Function error:', fnError);
           throw new Error(fnError.message || 'Kullanıcı silinemedi');
         }
-        
+
+        // Check if the response indicates success
+        if (data && data.success === false) {
+          console.error('Function returned error:', data.error);
+          throw new Error(data.error?.message || data.error || 'Kullanıcı silinemedi');
+        }
+
         console.log('User deleted successfully:', data);
-        
+
         // Kullanıcı listesini yenile
         await loadUsers();
-        
+
       } catch (err) {
         console.error('Error deleting user:', err);
-        setError('Kullanıcı silinirken hata oluştu: ' + err.message);
+        const errorMessage = err.message || 'Kullanıcı silinirken beklenmeyen bir hata oluştu';
+        setError(`Silme işlemi başarısız: ${errorMessage}`);
       } finally {
         setLoading(false);
       }

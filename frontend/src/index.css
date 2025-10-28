@@ -130,24 +130,57 @@
     }
   }
 
+  /* Universal table scroll for all screen sizes */
+  .laptop-optimized-table,
+  .desktop-optimized-table {
+    /* Base scroll behavior for all screen sizes */
+    overflow-y: auto;
+    /* Smooth scrolling */
+    -webkit-overflow-scrolling: touch;
+  }
+
+  /* Custom scrollbar styling for webkit browsers */
+  .laptop-optimized-table::-webkit-scrollbar,
+  .desktop-optimized-table::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+  }
+
+  .laptop-optimized-table::-webkit-scrollbar-track,
+  .desktop-optimized-table::-webkit-scrollbar-track {
+    background: #f1f1f1;
+    border-radius: 4px;
+  }
+
+  .laptop-optimized-table::-webkit-scrollbar-thumb,
+  .desktop-optimized-table::-webkit-scrollbar-thumb {
+    background: #c1c1c1;
+    border-radius: 4px;
+  }
+
+  .laptop-optimized-table::-webkit-scrollbar-thumb:hover,
+  .desktop-optimized-table::-webkit-scrollbar-thumb:hover {
+    background: #a8a8a8;
+  }
+
   /* Laptop and desktop specific styles */
   @media (min-width: 1024px) and (max-width: 1440px) {
     /* Laptop screens - optimize for better list viewing */
     .laptop-optimized-table {
-      max-height: calc(100vh - 200px);
+      /* Allow natural flex growth, scroll will handle overflow */
       overflow-y: auto;
     }
-    
+
     .laptop-optimized-container {
       height: calc(100vh - 120px);
       overflow: hidden;
     }
-    
+
     /* Better spacing for laptop screens */
     .laptop-spacing {
       padding: 1rem 1.5rem;
     }
-    
+
     /* Optimize table row height for laptop */
     .laptop-table-row {
       min-height: 48px;
@@ -157,10 +190,10 @@
   /* Desktop screens - full height utilization */
   @media (min-width: 1441px) {
     .desktop-optimized-table {
-      max-height: calc(100vh - 180px);
+      /* Allow natural flex growth, scroll will handle overflow */
       overflow-y: auto;
     }
-    
+
     .desktop-optimized-container {
       height: calc(100vh - 100px);
       overflow: hidden;

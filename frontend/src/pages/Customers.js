@@ -666,8 +666,9 @@ const Customers = () => {
             />
           </div>
         </PageToolbar>
-        {/* Customers Table */}
-        <div className="flex-1 bg-white laptop-optimized-table">
+        {/* Customers Table - Scrollable content area */}
+        <div className="flex-1 bg-white overflow-hidden flex flex-col min-h-0">
+          <div className="flex-1 overflow-y-auto">
           {loading ? (
             <div className="p-12 text-center">
               <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600 mx-auto"></div>
@@ -965,10 +966,11 @@ const Customers = () => {
             </div>
           )}
         </div>
+        </div>
 
-        {/* Pagination */}
+        {/* Pagination - Fixed at bottom */}
         {totalPages > 1 && (
-          <div className="bg-white px-4 sm:px-6 py-3 border-t border-gray-200 flex items-center justify-between">
+          <div className="flex-shrink-0 bg-white border-t border-gray-200 px-4 sm:px-6 py-3 flex items-center justify-between">
             <div className="flex-1 flex justify-between sm:hidden">
               <button
                 onClick={() => setCurrentPage(prev => Math.max(prev - 1, 1))}
@@ -977,6 +979,9 @@ const Customers = () => {
               >
                 Önceki
               </button>
+              <span className="text-xs text-gray-600 self-center">
+                Sayfa {currentPage} / {totalPages}
+              </span>
               <button
                 onClick={() => setCurrentPage(prev => Math.min(prev + 1, totalPages))}
                 disabled={currentPage === totalPages}
@@ -988,6 +993,9 @@ const Customers = () => {
             <div className="hidden sm:flex-1 sm:flex sm:items-center sm:justify-between">
               <div>
                 <p className="text-xs text-gray-600">
+                  <span className="font-medium">{customers.length}</span> kayıt gösteriliyor
+                </p>
+                <p className="text-xs text-gray-600 mt-0.5">
                   Sayfa <span className="font-medium">{currentPage}</span> / <span className="font-medium">{totalPages}</span>
                 </p>
               </div>
