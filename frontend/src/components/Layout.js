@@ -30,17 +30,17 @@ const Layout = ({ children, pageTitle }) => {
   ].filter(item => hasPermission(item.permission));
 
   const mainNavigationAfterStock = [
-    { name: 'Günlük İşlemler', href: '/transactions', icon: TrendingUp, permission: 'transactions' },
-    { name: 'Çalışan Primleri', href: '/bonuses', icon: Wallet, permission: 'settings' },
+    { name: 'GÜNLÜK İŞLEMLER', href: '/transactions', icon: TrendingUp, permission: 'transactions' },
+    { name: 'ÇALIŞAN PRİMLERİ', href: '/bonuses', icon: Wallet, permission: 'settings' },
   ].filter(item => hasPermission(item.permission));
 
   const stockSubMenu = [
-    { name: 'Stok Yönetimi', href: '/products', icon: Package },
-    { name: 'Araçlar', href: '/cars', icon: Car },
+    { name: 'STOK YÖNETİMİ', href: '/products', icon: Package },
+    { name: 'ARAÇLAR', href: '/cars', icon: Car },
   ];
 
   const secondaryNavigation = [
-    { name: 'Ayarlar', href: '/settings', icon: Settings, permission: 'settings' },
+    { name: 'AYARLAR', href: '/settings', icon: Settings, permission: 'settings' },
   ].filter(item => !item.permission || hasPermission(item.permission));
 
   const handleLogout = async () => {
@@ -137,7 +137,7 @@ const Layout = ({ children, pageTitle }) => {
                       >
                         <div className="flex items-center">
                           <Package className={`h-5 w-5 ${showText ? 'mr-3' : 'mx-auto'}`} />
-                          {showText && <span className="truncate">Stok</span>}
+                          {showText && <span className="truncate">STOK</span>}
                         </div>
                         {showText && (
                           isStockMenuOpen ? (
@@ -295,7 +295,7 @@ const Layout = ({ children, pageTitle }) => {
               }`}
             >
               <Home className="h-5 w-5" />
-              <span className="text-xs mt-1">Özet</span>
+              <span className="text-xs mt-1">ÖZET</span>
             </Link>
           )}
 
@@ -308,7 +308,7 @@ const Layout = ({ children, pageTitle }) => {
               }`}
             >
               <UsersIcon className="h-5 w-5" />
-              <span className="text-xs mt-1">Müşteriler</span>
+              <span className="text-xs mt-1">MÜŞTERİLER</span>
             </Link>
           )}
 
@@ -321,7 +321,7 @@ const Layout = ({ children, pageTitle }) => {
               }`}
             >
               <Package className="h-5 w-5" />
-              <span className="text-xs mt-1">Stok</span>
+              <span className="text-xs mt-1">STOK</span>
             </Link>
           )}
 
@@ -334,7 +334,7 @@ const Layout = ({ children, pageTitle }) => {
               }`}
             >
               <TrendingUp className="h-5 w-5" />
-              <span className="text-xs mt-1">İşlemler</span>
+              <span className="text-xs mt-1">İŞLEMLER</span>
             </Link>
           )}
 
@@ -350,7 +350,7 @@ const Layout = ({ children, pageTitle }) => {
               }`}
             >
               <Settings className="h-5 w-5" />
-              <span className="text-xs mt-1">Daha</span>
+              <span className="text-xs mt-1">DAHA</span>
             </button>
           </div>
         </div>

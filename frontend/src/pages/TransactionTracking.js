@@ -414,13 +414,14 @@ const TransactionTracking = () => {
 
             {/* Main Content */}
             <div className="flex-1 flex overflow-hidden">
-                {/* Left Side - Balance Transactions - Hide amounts for warehouse users */}
-                <div className="flex-1 bg-white border-r border-gray-200 p-6 overflow-y-auto">
-                    <div className="flex items-center justify-between mb-4">
-                        <h2 className="text-lg font-semibold text-gray-900">
-                            Müşteri İşlemleri
-                        </h2>
-                    </div>
+                {/* Left Side - Balance Transactions - Completely hidden for warehouse users */}
+                {!isWarehouse() && (
+                    <div className="flex-1 bg-white border-r border-gray-200 p-6 overflow-y-auto">
+                        <div className="flex items-center justify-between mb-4">
+                            <h2 className="text-lg font-semibold text-gray-900">
+                                Müşteri İşlemleri
+                            </h2>
+                        </div>
 
                     <div className="space-y-3">
                         {loading ? (
@@ -460,7 +461,8 @@ const TransactionTracking = () => {
                             </div>
                         )}
                     </div>
-                </div>
+                    </div>
+                )}
 
                 {/* Middle - Sales - Hide amounts for warehouse users */}
                 <div className="flex-1 bg-white border-r border-gray-200 p-6 overflow-y-auto">
