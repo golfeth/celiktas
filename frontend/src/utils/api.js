@@ -170,7 +170,6 @@ export const productsAPI = {
       supabaseData.price = toDecimalOrNull(productData.price) || 0;
     }
 
-    console.log('Creating product with data:', { ...supabaseData });
 
     const { data, error } = await supabase
       .from('products')
@@ -411,7 +410,6 @@ export const productsAPI = {
       endDate.setHours(23, 59, 59, 999);
       }
 
-      console.log('Product stats date range:', { startDate, endDate, dateRange });
 
       // Get total products (all time)
       const { count: totalProducts, error: totalError } = await supabase
@@ -487,8 +485,7 @@ export const productsAPI = {
 
   updateStock: async (productId, quantityToAdd, movementData = {}) => {
     try {
-      console.log('updateStock called with:', { productId, quantityToAdd, movementData });
-      
+        
       // First get current product data including cost to preserve it
       const { data: product, error: fetchError } = await supabase
         .from('products')
@@ -500,8 +497,6 @@ export const productsAPI = {
 
       const previousStock = product.stock || 0;
       const newStock = previousStock + quantityToAdd;
-      
-      console.log('Stock calculation:', { previousStock, quantityToAdd, newStock });
 
       // Update stock while preserving cost and price
       const { data, error } = await supabase
@@ -517,12 +512,9 @@ export const productsAPI = {
 
       if (error) throw error;
 
-      console.log('Product stock updated successfully:', data);
-
       // Always create stock movement record if movementData is provided, regardless of cost
       if (movementData.movementType) {
-        console.log('Creating stock movement record...');
-        
+          
         // Prepare movement data with all required fields
         const completeMovementData = {
           productId: productId,
@@ -536,17 +528,14 @@ export const productsAPI = {
           createdBy: movementData.createdBy || null
         };
         
-        console.log('Complete movement data:', completeMovementData);
-        
+          
         try {
           await stockMovementsAPI.create(completeMovementData);
-          console.log('Stock movement created successfully');
         } catch (movementError) {
           console.error('Stock movement creation error:', movementError);
           
           // Retry with minimal data if full creation fails
           try {
-            console.log('Retrying stock movement creation with minimal data...');
             await stockMovementsAPI.create({
               productId: productId,
               movementType: movementData.movementType,
@@ -558,12 +547,10 @@ export const productsAPI = {
               notes: `Stok Hareketi - ${Math.abs(quantityToAdd)} adet`,
               createdBy: movementData.createdBy || null
             });
-            console.log('Retry stock movement created successfully');
           } catch (retryError) {
             console.error('Retry stock movement creation also failed:', retryError);
             // Final fallback - create a basic movement record directly
             try {
-              console.log('Final fallback: creating basic stock movement directly...');
               const { data: fallbackData, error: fallbackError } = await supabase
                 .from('stock_movements')
                 .insert([{
@@ -584,7 +571,6 @@ export const productsAPI = {
                 throw fallbackError;
               }
               
-              console.log('Fallback stock movement created successfully:', fallbackData);
             } catch (fallbackError) {
               console.error('All stock movement creation attempts failed:', fallbackError);
               // Don't throw here - stock was updated successfully, just movement failed
@@ -607,7 +593,6 @@ export const stockMovementsAPI = {
   // Create a stock movement record
   create: async (movementData) => {
     try {
-      console.log('Creating stock movement with data:', movementData);
       
       // Ensure all required fields are present and properly formatted
       const movementRecord = {
@@ -622,7 +607,6 @@ export const stockMovementsAPI = {
         created_by: movementData.createdBy || null
       };
       
-      console.log('Formatted movement record:', movementRecord);
       
       const { data, error } = await supabase
         .from('stock_movements')
@@ -635,7 +619,6 @@ export const stockMovementsAPI = {
         throw error;
       }
       
-      console.log('Stock movement created successfully:', data);
       return { data };
     } catch (error) {
       console.error('Create stock movement error:', error);
@@ -814,7 +797,6 @@ export const customersAPI = {
     
     // Use the current user ID if no userId is provided
     const actualUserId = currentUser?.id || userId;
-    console.log('Creating customer with userId:', actualUserId, 'Current user:', currentUser?.email);
     
     // Convert camelCase to snake_case for Supabase
     const supabaseData = {
@@ -842,7 +824,6 @@ export const customersAPI = {
   },
 
   updateCustomer: async (id, customerData, userId = null) => {
-    console.log('updateCustomer called with userId:', userId);
     
     // Get current user from Supabase to ensure we have the correct user ID
     const { data: { user: currentUser }, error: userError } = await supabase.auth.getUser();
@@ -854,8 +835,6 @@ export const customersAPI = {
     
     // Use the current user ID if no userId is provided or if it's different
     const actualUserId = currentUser?.id || userId;
-    console.log('Current user from Supabase:', currentUser?.email, 'ID:', currentUser?.id);
-    console.log('Using userId:', actualUserId);
     
     // Convert camelCase to snake_case for Supabase
     const supabaseData = {
@@ -870,7 +849,6 @@ export const customersAPI = {
       updated_by: actualUserId
     };
 
-    console.log('Supabase data being sent:', supabaseData);
 
     const { data, error } = await supabase
       .from('customers')
@@ -884,7 +862,6 @@ export const customersAPI = {
       throw error;
     }
     
-    console.log('Customer updated successfully, returned data:', data);
     return { data };
   },
 
@@ -903,7 +880,6 @@ export const customersAPI = {
 
   getStats: async (params = {}) => {
     try {
-      console.log('Fetching customer stats with params:', params);
       
       const { dateRange = 'today', selectedDate = new Date(), startDate: providedStartDate, endDate: providedEndDate } = params;
       
@@ -948,7 +924,6 @@ export const customersAPI = {
         }
       }
 
-      console.log('Date range:', { startDate, endDate, dateRange });
 
       // Get total customers (all time)
       const { data: allCustomers, count: totalCustomers, error: totalError } = await supabase
@@ -956,7 +931,6 @@ export const customersAPI = {
         .select('*', { count: 'exact' })
         .eq('is_active', true);
 
-      console.log('Total customers query result:', { allCustomers, totalCustomers, totalError });
 
       if (totalError) {
         console.error('Error fetching total customers:', totalError);
@@ -971,7 +945,6 @@ export const customersAPI = {
         .gte('created_at', startDate.toISOString())
         .lte('created_at', endDate.toISOString());
 
-      console.log('New customers in period query result:', { newCustomers, newInPeriod, newError });
 
       if (newError) {
         console.error('Error fetching new customers:', newError);
@@ -986,7 +959,6 @@ export const customersAPI = {
         .lte('created_at', endDate.toISOString())
         .not('customer_id', 'is', null);
 
-      console.log('Active customers query result:', { activeCustomers, activeError });
 
       if (activeError) {
         console.error('Error fetching active customers:', activeError);
@@ -1004,7 +976,6 @@ export const customersAPI = {
         }
       };
 
-      console.log('Final stats result:', result);
       return result;
     } catch (error) {
       console.error('Error fetching customer stats:', error);
@@ -1014,13 +985,11 @@ export const customersAPI = {
 
   testConnection: async () => {
     try {
-      console.log('Testing Supabase connection...');
       const { data, error } = await supabase
         .from('customers')
         .select('id, first_name, last_name')
         .limit(5);
       
-      console.log('Test connection result:', { data, error });
       return { data, error };
     } catch (error) {
       console.error('Test connection error:', error);
@@ -1187,8 +1156,6 @@ export const customersAPI = {
   },
 
   getBalanceTransactionsByDetail: async (detailId) => {
-    console.log('getBalanceTransactionsByDetail called with:', { detailId });
-    
     const { data, error } = await supabase
       .from('balance_transactions')
       .select('*')
@@ -1201,12 +1168,10 @@ export const customersAPI = {
       throw error;
     }
 
-    console.log('Fetched balance transactions by detail:', data);
     return { data: { transactions: data } };
   },
 
   deleteBalanceTransaction: async (transactionId) => {
-    console.log('deleteBalanceTransaction called with:', { transactionId });
     
     try {
       // Get current user from Supabase
@@ -1266,7 +1231,6 @@ export const customersAPI = {
         console.error('Failed to update daily revenue after deleting balance transaction:', revError);
       }
 
-      console.log('Successfully deleted balance transaction:', data);
       return { data };
     } catch (error) {
       console.error('deleteBalanceTransaction error:', error);
@@ -1275,8 +1239,6 @@ export const customersAPI = {
   },
 
   addProductOperation: async (customerId, operationData) => {
-    console.log('addProductOperation called with:', { customerId, operationData });
-    
     try {
       // First, test if the table exists by trying to select from it
       const { error: testError } = await supabase
@@ -1295,7 +1257,6 @@ export const customersAPI = {
         throw new Error(`Database table error: ${testError.message}. Please check if the product_operations table exists in your database.`);
       }
       
-      console.log('Table test successful, table exists');
       
       // Get current user from Supabase
       const { data: { user: currentUser }, error: userError } = await supabase.auth.getUser();
@@ -1305,7 +1266,6 @@ export const customersAPI = {
         throw userError;
       }
 
-      console.log('Current user:', currentUser?.id);
 
       const insertData = {
         customer_id: customerId,
@@ -1318,7 +1278,6 @@ export const customersAPI = {
         created_by: currentUser?.id
       };
 
-      console.log('Inserting data:', insertData);
 
       // Create product operation record with new structure
       const { data, error } = await supabase
@@ -1338,7 +1297,6 @@ export const customersAPI = {
         throw error;
       }
 
-      console.log('Successfully inserted:', data);
       return { data };
     } catch (error) {
       console.error('addProductOperation error:', error);
@@ -1460,7 +1418,6 @@ export const customersAPI = {
 
   // Product Operation Details API
   addProductOperationDetail: async (productOperationId, detailData) => {
-    console.log('addProductOperationDetail called with:', { productOperationId, detailData });
     
     try {
       // Get current user from Supabase
@@ -1481,7 +1438,6 @@ export const customersAPI = {
         created_by: currentUser?.id
       };
 
-      console.log('Inserting operation detail:', insertData);
 
       const { data, error } = await supabase
         .from('product_operation_details')
@@ -1494,7 +1450,6 @@ export const customersAPI = {
         throw error;
       }
 
-      console.log('Successfully inserted operation detail:', data);
       return { data };
     } catch (error) {
       console.error('addProductOperationDetail error:', error);
@@ -1503,7 +1458,6 @@ export const customersAPI = {
   },
 
   getProductOperationDetails: async (productOperationId) => {
-    console.log('getProductOperationDetails called for operation:', productOperationId);
     
     const { data, error } = await supabase
       .from('product_operation_details')
@@ -1516,7 +1470,6 @@ export const customersAPI = {
       throw error;
     }
 
-    console.log('Fetched operation details:', data);
     
     // Convert snake_case to camelCase for frontend
     const details = data.map(detail => ({
@@ -1542,7 +1495,6 @@ export const customersAPI = {
   },
 
   updateProductOperationDetail: async (detailId, detailData) => {
-    console.log('updateProductOperationDetail called with:', { detailId, detailData });
     
     try {
       // Get current user from Supabase
@@ -1561,7 +1513,6 @@ export const customersAPI = {
         updated_by: currentUser?.id
       };
 
-      console.log('Updating operation detail:', updateData);
 
       const { data, error } = await supabase
         .from('product_operation_details')
@@ -1575,7 +1526,6 @@ export const customersAPI = {
         throw error;
       }
 
-      console.log('Successfully updated operation detail:', data);
       return { data };
     } catch (error) {
       console.error('updateProductOperationDetail error:', error);
@@ -1835,7 +1785,6 @@ export const salesAPI = {
         }
       }
 
-      console.log('Sales stats date range:', { startDate, endDate, dateRange });
 
       // Get stock sales in the selected period
       const stockPeriodPromise = supabase
@@ -3162,12 +3111,6 @@ export const dashboardAPI = {
 
       // Note: Database query already filters by date range
       const filteredExpenseRows = (expenses || []) || [];
-      
-      console.log('=== CASH EXPENSES DEBUG ===');
-      console.log('Start Date:', startDate.toISOString().split('T')[0]);
-      console.log('End Date:', endDate.toISOString().split('T')[0]);
-      console.log('Filtered Expense Rows:', filteredExpenseRows);
-      console.log('Expense Row Count:', filteredExpenseRows.length);
 
       // Calculate expenses from daily_expenses (used as cash expenses)
       const totalExpensesFromExpenses = filteredExpenseRows.reduce(
@@ -3610,7 +3553,6 @@ export const dashboardAPI = {
   // Save service data (income and expenses)
   saveServiceData: async (saveData) => {
     try {
-      console.log('API: Save service data called with:', saveData);
       
       const { data: { user: currentUser }, error: userError } = await supabase.auth.getUser();
 
@@ -3711,7 +3653,6 @@ export const dashboardAPI = {
         target_date: date
       });
 
-      console.log('API: Service data saved successfully');
       return { data: { success: true } };
     } catch (error) {
       console.error('Save service data error:', error);
