@@ -351,6 +351,21 @@ const Dashboard = () => {
                             setShowProfitModal={setShowProfitModal}
                             section="cashflow"
                         />
+
+                        {/* Finansal Özet - Tam Genişlik */}
+                        <DashboardAdminOverview
+                            dashboardData={dashboardData}
+                            stats={stats}
+                            serviceData={serviceData}
+                            dateFilter={dateFilter}
+                            getTotalAmount={getTotalAmount}
+                            onServiceDataModalOpen={() => setShowServiceDataModal(true)}
+                            onExpenseListModalOpen={() => setShowExpenseListModal(true)}
+                            setCashExpenseModalLoading={setCashExpenseModalLoading}
+                            setShowActiveCustomersModal={setShowActiveCustomersModal}
+                            setShowProfitModal={setShowProfitModal}
+                            section="financial-summary"
+                        />
                     </div>
                 );
 

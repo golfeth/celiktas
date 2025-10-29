@@ -386,6 +386,122 @@ const DashboardAdminOverview = ({
         );
     }
 
+    if (section === 'financial-summary') {
+        return (
+            <>
+                {/* Günlük Finansal Özet */}
+                <div className="bg-white p-6 rounded-2xl border border-gray-200 shadow-lg hover:shadow-xl transition-all duration-300 hover:-translate-y-1">
+                    <div className="mb-6">
+                        <h2 className="text-2xl font-black text-gray-900 mb-2 tracking-tight">FİNANSAL ÖZET</h2>
+                        <p className="text-sm text-gray-600 font-medium">Günlük, haftalık, aylık ve yıllık ciro bilgileri</p>
+                    </div>
+
+                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+                        {/* Günlük */}
+                        <div className="bg-blue-50 p-5 rounded-2xl border border-blue-200 shadow-md">
+                            <h4 className="text-sm font-bold text-blue-900 mb-4 tracking-wide">GÜNLÜK</h4>
+                            <div className="space-y-3">
+                                <div>
+                                    <div className="text-xs text-gray-600 mb-1">Gelir</div>
+                                    <div className="text-lg font-bold text-green-600">
+                                        {(dashboardData.financialSummary?.daily?.totalIncome || 0).toLocaleString('tr-TR', { minimumFractionDigits: 0 })} ₺
+                                    </div>
+                                </div>
+                                <div>
+                                    <div className="text-xs text-gray-600 mb-1">Gider</div>
+                                    <div className="text-lg font-bold text-red-600">
+                                        {(dashboardData.financialSummary?.daily?.totalExpense || 0).toLocaleString('tr-TR', { minimumFractionDigits: 0 })} ₺
+                                    </div>
+                                </div>
+                                <div className="border-t border-blue-200 pt-2">
+                                    <div className="text-xs text-gray-600 mb-1">Net</div>
+                                    <div className={`text-xl font-black ${(dashboardData.financialSummary?.daily?.netAmount || 0) >= 0 ? 'text-green-600' : 'text-red-600'}`}>
+                                        {(dashboardData.financialSummary?.daily?.netAmount || 0).toLocaleString('tr-TR', { minimumFractionDigits: 0 })} ₺
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        {/* Haftalık */}
+                        <div className="bg-purple-50 p-5 rounded-2xl border border-purple-200 shadow-md">
+                            <h4 className="text-sm font-bold text-purple-900 mb-4 tracking-wide">HAFTALIK</h4>
+                            <div className="space-y-3">
+                                <div>
+                                    <div className="text-xs text-gray-600 mb-1">Gelir</div>
+                                    <div className="text-lg font-bold text-green-600">
+                                        {(dashboardData.financialSummary?.weekly?.totalIncome || 0).toLocaleString('tr-TR', { minimumFractionDigits: 0 })} ₺
+                                    </div>
+                                </div>
+                                <div>
+                                    <div className="text-xs text-gray-600 mb-1">Gider</div>
+                                    <div className="text-lg font-bold text-red-600">
+                                        {(dashboardData.financialSummary?.weekly?.totalExpense || 0).toLocaleString('tr-TR', { minimumFractionDigits: 0 })} ₺
+                                    </div>
+                                </div>
+                                <div className="border-t border-purple-200 pt-2">
+                                    <div className="text-xs text-gray-600 mb-1">Net</div>
+                                    <div className={`text-xl font-black ${(dashboardData.financialSummary?.weekly?.netAmount || 0) >= 0 ? 'text-green-600' : 'text-red-600'}`}>
+                                        {(dashboardData.financialSummary?.weekly?.netAmount || 0).toLocaleString('tr-TR', { minimumFractionDigits: 0 })} ₺
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        {/* Aylık */}
+                        <div className="bg-amber-50 p-5 rounded-2xl border border-amber-200 shadow-md">
+                            <h4 className="text-sm font-bold text-amber-900 mb-4 tracking-wide">AYLIK</h4>
+                            <div className="space-y-3">
+                                <div>
+                                    <div className="text-xs text-gray-600 mb-1">Gelir</div>
+                                    <div className="text-lg font-bold text-green-600">
+                                        {(dashboardData.financialSummary?.monthly?.totalIncome || 0).toLocaleString('tr-TR', { minimumFractionDigits: 0 })} ₺
+                                    </div>
+                                </div>
+                                <div>
+                                    <div className="text-xs text-gray-600 mb-1">Gider</div>
+                                    <div className="text-lg font-bold text-red-600">
+                                        {(dashboardData.financialSummary?.monthly?.totalExpense || 0).toLocaleString('tr-TR', { minimumFractionDigits: 0 })} ₺
+                                    </div>
+                                </div>
+                                <div className="border-t border-amber-200 pt-2">
+                                    <div className="text-xs text-gray-600 mb-1">Net</div>
+                                    <div className={`text-xl font-black ${(dashboardData.financialSummary?.monthly?.netAmount || 0) >= 0 ? 'text-green-600' : 'text-red-600'}`}>
+                                        {(dashboardData.financialSummary?.monthly?.netAmount || 0).toLocaleString('tr-TR', { minimumFractionDigits: 0 })} ₺
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        {/* Yıllık */}
+                        <div className="bg-indigo-50 p-5 rounded-2xl border border-indigo-200 shadow-md">
+                            <h4 className="text-sm font-bold text-indigo-900 mb-4 tracking-wide">YILLIK</h4>
+                            <div className="space-y-3">
+                                <div>
+                                    <div className="text-xs text-gray-600 mb-1">Gelir</div>
+                                    <div className="text-lg font-bold text-green-600">
+                                        {(dashboardData.financialSummary?.yearly?.totalIncome || 0).toLocaleString('tr-TR', { minimumFractionDigits: 0 })} ₺
+                                    </div>
+                                </div>
+                                <div>
+                                    <div className="text-xs text-gray-600 mb-1">Gider</div>
+                                    <div className="text-lg font-bold text-red-600">
+                                        {(dashboardData.financialSummary?.yearly?.totalExpense || 0).toLocaleString('tr-TR', { minimumFractionDigits: 0 })} ₺
+                                    </div>
+                                </div>
+                                <div className="border-t border-indigo-200 pt-2">
+                                    <div className="text-xs text-gray-600 mb-1">Net</div>
+                                    <div className={`text-xl font-black ${(dashboardData.financialSummary?.yearly?.netAmount || 0) >= 0 ? 'text-green-600' : 'text-red-600'}`}>
+                                        {(dashboardData.financialSummary?.yearly?.netAmount || 0).toLocaleString('tr-TR', { minimumFractionDigits: 0 })} ₺
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </>
+        );
+    }
+
     return null;
 };
 

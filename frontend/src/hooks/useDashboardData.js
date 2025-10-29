@@ -56,7 +56,13 @@ const useDashboardData = (userRole, showError) => {
             transfers: [],
             returns: []
         },
-        expenseData: []
+        expenseData: [],
+        financialSummary: {
+            daily: { totalIncome: 0, totalExpense: 0, netAmount: 0 },
+            weekly: { totalIncome: 0, totalExpense: 0, netAmount: 0 },
+            monthly: { totalIncome: 0, totalExpense: 0, netAmount: 0 },
+            yearly: { totalIncome: 0, totalExpense: 0, netAmount: 0 }
+        }
     });
 
     // Elle beslenen servis verileri
@@ -117,9 +123,48 @@ const useDashboardData = (userRole, showError) => {
                 },
                 expenseData: dashboardSummary.expenseData || []
             });
+
+            // Fetch financial summary data
+            try {
+                const [dailySummary, weeklySummary, monthlySummary, yearlySummary] = await Promise.all([
+                    dashboardAPI.getFinancialSummaryByPeriod('daily'),
+                    dashboardAPI.getFinancialSummaryByPeriod('weekly'),
+                    dashboardAPI.getFinancialSummaryByPeriod('monthly'),
+                    dashboardAPI.getFinancialSummaryByPeriod('yearly')
+                ]);
+
+                setDashboardData(prevData => ({
+                    ...prevData,
+                    financialSummary: {
+                        daily: {
+                            totalIncome: dailySummary.data.totalIncome,
+                            totalExpense: dailySummary.data.totalExpense,
+                            netAmount: dailySummary.data.netAmount
+                        },
+                        weekly: {
+                            totalIncome: weeklySummary.data.totalIncome,
+                            totalExpense: weeklySummary.data.totalExpense,
+                            netAmount: weeklySummary.data.netAmount
+                        },
+                        monthly: {
+                            totalIncome: monthlySummary.data.totalIncome,
+                            totalExpense: monthlySummary.data.totalExpense,
+                            netAmount: monthlySummary.data.netAmount
+                        },
+                        yearly: {
+                            totalIncome: yearlySummary.data.totalIncome,
+                            totalExpense: yearlySummary.data.totalExpense,
+                            netAmount: yearlySummary.data.netAmount
+                        }
+                    }
+                }));
+            } catch (summaryError) {
+                console.error('Error fetching financial summary:', summaryError);
+            }
+
             // Directly use serviceData from dashboardSummary
             const apiServiceData = dashboardSummary.serviceData || { income: [], expenses: [] };
-            
+
             setServiceData({
                 income: (apiServiceData.income || []).map(item => ({
                     id: item.id,

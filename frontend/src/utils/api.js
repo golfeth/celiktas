@@ -3468,6 +3468,52 @@ export const dashboardAPI = {
     }
   },
 
+  // Manually trigger daily summary save for a specific date
+  triggerDailySummarySave: async (date) => {
+    try {
+      const targetDate = date instanceof Date ? date : new Date(date);
+      const startDate = new Date(targetDate);
+      startDate.setHours(0, 0, 0, 0);
+      const endDate = new Date(targetDate);
+      endDate.setHours(23, 59, 59, 999);
+
+      // Get dashboard data for the date
+      const dashboardResponse = await this.getDashboardSummary({
+        startDate,
+        endDate
+      });
+
+      const summaryData = dashboardResponse.data;
+
+      // Calculate financial summary
+      const totalIncome = summaryData.dailyCashFlow.income || 0;
+      const totalExpense = summaryData.dailyCashFlow.expenses || 0;
+      const netAmount = totalIncome - totalExpense;
+
+      // Save to daily_financial_summary table
+      const { data, error } = await supabase
+        .from('daily_financial_summary')
+        .upsert({
+          date: targetDate.toISOString().split('T')[0],
+          total_income: totalIncome,
+          total_expense: totalExpense,
+          net_amount: netAmount,
+          updated_at: new Date().toISOString()
+        }, {
+          onConflict: 'date'
+        })
+        .select()
+        .single();
+
+      if (error) throw error;
+
+      return { data, success: true };
+    } catch (error) {
+      console.error('Trigger daily summary save error:', error);
+      throw error;
+    }
+  },
+
   // Add service transaction
   addServiceTransaction: async (transactionData) => {
     try {
@@ -4531,6 +4577,148 @@ export const employeeBonusesAPI = {
       };
     } catch (error) {
       console.error('Get bonus stats error:', error);
+      throw error;
+    }
+  },
+
+  // Daily Financial Summary Management
+  saveDailyFinancialSummary: async (date, summaryData) => {
+    try {
+      const { data: { user }, error: userError } = await supabase.auth.getUser();
+      if (userError) throw userError;
+      if (!user?.id) throw new Error('User not authenticated');
+
+      const { totalIncome, totalExpense, netAmount } = summaryData;
+      const dateStr = date instanceof Date ? date.toISOString().split('T')[0] : date;
+
+      // Check if record exists for this date
+      const { data: existing } = await supabase
+        .from('daily_financial_summary')
+        .select('*')
+        .eq('date', dateStr)
+        .single();
+
+      if (existing) {
+        // Update existing record
+        const { data, error } = await supabase
+          .from('daily_financial_summary')
+          .update({
+            total_income: totalIncome,
+            total_expense: totalExpense,
+            net_amount: netAmount,
+            updated_at: new Date().toISOString()
+          })
+          .eq('date', dateStr)
+          .select()
+          .single();
+
+        if (error) throw error;
+        return { data };
+      } else {
+        // Insert new record
+        const { data, error } = await supabase
+          .from('daily_financial_summary')
+          .insert({
+            date: dateStr,
+            total_income: totalIncome,
+            total_expense: totalExpense,
+            net_amount: netAmount,
+            created_at: new Date().toISOString(),
+            updated_at: new Date().toISOString()
+          })
+          .select()
+          .single();
+
+        if (error) throw error;
+        return { data };
+      }
+    } catch (error) {
+      console.error('Save daily financial summary error:', error);
+      throw error;
+    }
+  },
+
+  getDailyFinancialSummary: async (startDate, endDate) => {
+    try {
+      const startDateStr = startDate.toISOString().split('T')[0];
+      const endDateStr = endDate.toISOString().split('T')[0];
+
+      const { data, error } = await supabase
+        .from('daily_financial_summary')
+        .select('*')
+        .gte('date', startDateStr)
+        .lte('date', endDateStr)
+        .order('date', { ascending: false });
+
+      if (error) throw error;
+
+      return { data: data || [] };
+    } catch (error) {
+      console.error('Get daily financial summary error:', error);
+      throw error;
+    }
+  },
+
+  getFinancialSummaryByPeriod: async (period = 'month') => {
+    try {
+      const today = new Date();
+      let startDate, endDate;
+
+      if (period === 'daily') {
+        startDate = new Date(today);
+        startDate.setHours(0, 0, 0, 0);
+        endDate = new Date(today);
+        endDate.setHours(23, 59, 59, 999);
+      } else if (period === 'weekly') {
+        const startOfWeek = new Date(today);
+        startOfWeek.setDate(today.getDate() - today.getDay());
+        startOfWeek.setHours(0, 0, 0, 0);
+        startDate = startOfWeek;
+        endDate = new Date(startOfWeek);
+        endDate.setDate(startOfWeek.getDate() + 6);
+        endDate.setHours(23, 59, 59, 999);
+      } else if (period === 'monthly') {
+        startDate = new Date(today.getFullYear(), today.getMonth(), 1);
+        startDate.setHours(0, 0, 0, 0);
+        endDate = new Date(today.getFullYear(), today.getMonth() + 1, 0);
+        endDate.setHours(23, 59, 59, 999);
+      } else if (period === 'yearly') {
+        startDate = new Date(today.getFullYear(), 0, 1);
+        startDate.setHours(0, 0, 0, 0);
+        endDate = new Date(today.getFullYear(), 11, 31);
+        endDate.setHours(23, 59, 59, 999);
+      }
+
+      const startDateStr = startDate.toISOString().split('T')[0];
+      const endDateStr = endDate.toISOString().split('T')[0];
+
+      const { data, error } = await supabase
+        .from('daily_financial_summary')
+        .select('*')
+        .gte('date', startDateStr)
+        .lte('date', endDateStr)
+        .order('date', { ascending: true });
+
+      if (error) throw error;
+
+      // Calculate totals
+      const totalIncome = data.reduce((sum, day) => sum + parseFloat(day.total_income || 0), 0);
+      const totalExpense = data.reduce((sum, day) => sum + parseFloat(day.total_expense || 0), 0);
+      const netAmount = totalIncome - totalExpense;
+
+      return {
+        data: {
+          period,
+          startDate: startDateStr,
+          endDate: endDateStr,
+          totalIncome,
+          totalExpense,
+          netAmount,
+          dailyData: data || []
+        }
+      };
+    } catch (error) {
+      console.error('Get financial summary by period error:', error);
       throw error;
     }
   }

@@ -1,0 +1,11 @@
+# Supabase Edge Function Configuration
+# This function runs automatically at midnight every day
+
+[functions.save-daily-summary]
+verify_jwt = false
+
+# Cron schedule: Run every day at 00:00 (midnight)
+# Format: minute hour day month weekday command
+# 0 0 * * * = At 00:00 every day
+[functions.save-daily-summary.schedule]
+cron = "0 0 * * *"
