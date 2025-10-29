@@ -66,29 +66,50 @@ const DashboardModals = ({
         <>
             {/* Active Customers Modal */}
             {showActiveCustomersModal && (
-                <div className="fixed inset-0 bg-black bg-opacity-60 flex items-center justify-center z-50 p-4 md:p-8">
-                    <div className="bg-white rounded-2xl shadow-2xl w-full max-w-4xl max-h-[90vh] overflow-hidden flex flex-col">
-                        <div className="px-8 py-6 border-b border-gray-200 bg-white">
-                            <div className="flex flex-col md:flex-row md:items-start md:justify-between gap-4">
+                <div className="fixed inset-0 bg-black bg-opacity-60 flex items-center justify-center z-50 p-4">
+                    <div className="bg-white rounded-2xl shadow-2xl w-full max-w-6xl max-h-[90vh] overflow-hidden flex flex-col">
+                        <div className="px-6 py-4 border-b border-gray-200 bg-white">
+                            <div className="flex flex-col lg:flex-row lg:items-start lg:justify-between gap-4">
                                 <div>
                                     <h2 className="text-2xl font-semibold text-gray-900 flex items-center gap-3">
                                         <Phone className="w-7 h-7 text-green-600" />
                                         Aktif Müşteriler
                                     </h2>
                                     <p className="text-sm text-gray-500 mt-1">
-                                        Son 30 günde işlem yapmış müşteriler.
+                                        Son 30 günde işlem yapmış müşterilerin detaylı listesi
                                     </p>
                                 </div>
-                                <button
-                                    onClick={() => setShowActiveCustomersModal(false)}
-                                    className="text-gray-400 hover:text-gray-600 transition-colors"
-                                >
-                                    <X className="w-6 h-6" />
-                                </button>
+                                <div className="flex items-center gap-2">
+                                    <button
+                                        onClick={() => {
+                                            const csvContent = "data:text/csv;charset=utf-8,"
+                                                + "Ad Soyad,Telefon,E-posta,Son İşlem Tarihi,Toplam Bakiye (₺)\n"
+                                                + activeCustomers.map(c =>
+                                                    `"${displayUpperCase(c.name)}","${displayUpperCase(c.phone || '')}","${c.email || ''}","${new Date(c.last_transaction_date).toLocaleDateString('tr-TR')}",${(c.total_balance || 0).toFixed(2)}`
+                                                  ).join('\n');
+                                            const encodedUri = encodeURI(csvContent);
+                                            const link = document.createElement("a");
+                                            link.setAttribute("href", encodedUri);
+                                            link.setAttribute("download", "aktif-musteriler.csv");
+                                            document.body.appendChild(link);
+                                            link.click();
+                                            document.body.removeChild(link);
+                                        }}
+                                        className="px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 text-sm font-medium transition-colors"
+                                    >
+                                        CSV Export
+                                    </button>
+                                    <button
+                                        onClick={() => setShowActiveCustomersModal(false)}
+                                        className="text-gray-400 hover:text-gray-600 transition-colors"
+                                    >
+                                        <X className="w-6 h-6" />
+                                    </button>
+                                </div>
                             </div>
                         </div>
 
-                        <div className="flex-1 overflow-y-auto bg-gray-50 px-6 py-6">
+                        <div className="flex-1 overflow-hidden bg-gray-50">
                             {loadingActiveCustomers ? (
                                 <div className="flex h-full items-center justify-center">
                                     <div className="flex flex-col items-center text-gray-500">
@@ -97,45 +118,95 @@ const DashboardModals = ({
                                     </div>
                                 </div>
                             ) : activeCustomers.length === 0 ? (
-                                <div className="text-center py-12 text-gray-500">
-                                    <Phone className="h-16 w-16 mx-auto mb-4 text-gray-300" />
-                                    <p className="text-lg font-medium">Aktif müşteri bulunamadı</p>
-                                    <p className="text-sm mt-1">Son 30 günde işlem yapmış müşteri yoktur.</p>
+                                <div className="flex h-full items-center justify-center">
+                                    <div className="text-center py-12 text-gray-500">
+                                        <Phone className="h-16 w-16 mx-auto mb-4 text-gray-300" />
+                                        <p className="text-lg font-medium">Aktif müşteri bulunamadı</p>
+                                        <p className="text-sm mt-1">Son 30 günde işlem yapmış müşteri yoktur.</p>
+                                    </div>
                                 </div>
                             ) : (
-                                <div className="space-y-4">
-                                    {activeCustomers.map((customer) => (
-                                        <div key={customer.id} className="bg-white rounded-lg shadow-sm border border-gray-200 p-6">
-                                            <div className="flex items-center justify-between">
-                                                <div className="flex-1">
-                                                    <h3 className="text-lg font-semibold text-gray-900">{displayUpperCase(customer.name)}</h3>
-                                                    <div className="mt-2 space-y-1">
-                                                        <div className="flex items-center text-sm text-gray-600">
-                                                            <Phone className="w-4 h-4 mr-2" />
-                                                            {displayUpperCase(customer.phone) || 'TELEFON BİLGİSİ YOK'}
-                                                        </div>
-                                                        {customer.email && (
-                                                            <div className="flex items-center text-sm text-gray-600">
-                                                                <Mail className="w-4 h-4 mr-2" />
-                                                                {displayUpperCase(customer.email)}
+                                <>
+                                    <div className="overflow-x-auto">
+                                        <table className="min-w-full divide-y divide-gray-200">
+                                            <thead className="bg-gray-100">
+                                                <tr>
+                                                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                                                        Ad Soyad
+                                                    </th>
+                                                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                                                        Telefon
+                                                    </th>
+                                                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                                                        E-posta
+                                                    </th>
+                                                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                                                        Son İşlem
+                                                    </th>
+                                                    <th className="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">
+                                                        Toplam Bakiye
+                                                    </th>
+                                                </tr>
+                                            </thead>
+                                            <tbody className="bg-white divide-y divide-gray-200">
+                                                {activeCustomers.map((customer, index) => (
+                                                    <tr key={customer.id} className={index % 2 === 0 ? 'bg-white' : 'bg-gray-50'}>
+                                                        <td className="px-6 py-4 whitespace-nowrap">
+                                                            <div className="text-sm font-medium text-gray-900">
+                                                                {displayUpperCase(customer.name)}
                                                             </div>
-                                                        )}
-                                                        <div className="flex items-center text-sm text-gray-600">
-                                                            <Calendar className="w-4 h-4 mr-2" />
-                                                            Son işlem: {new Date(customer.last_transaction_date).toLocaleDateString('tr-TR')}
-                                                        </div>
-                                                    </div>
+                                                        </td>
+                                                        <td className="px-6 py-4 whitespace-nowrap">
+                                                            <div className="text-sm text-gray-600">
+                                                                {displayUpperCase(customer.phone) || '-'}
+                                                            </div>
+                                                        </td>
+                                                        <td className="px-6 py-4 whitespace-nowrap">
+                                                            <div className="text-sm text-gray-600">
+                                                                {customer.email || '-'}
+                                                            </div>
+                                                        </td>
+                                                        <td className="px-6 py-4 whitespace-nowrap">
+                                                            <div className="text-sm text-gray-600">
+                                                                {new Date(customer.last_transaction_date).toLocaleDateString('tr-TR')}
+                                                            </div>
+                                                        </td>
+                                                        <td className="px-6 py-4 whitespace-nowrap text-right">
+                                                            <div className="text-sm font-bold text-green-600">
+                                                                {customer.total_balance?.toLocaleString('tr-TR', { minimumFractionDigits: 2 })} ₺
+                                                            </div>
+                                                        </td>
+                                                    </tr>
+                                                ))}
+                                            </tbody>
+                                        </table>
+                                    </div>
+
+                                    {/* Özet Kartı */}
+                                    <div className="p-6 bg-white border-t border-gray-200">
+                                        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                                            <div className="bg-green-50 p-4 rounded-lg border border-green-200">
+                                                <div className="text-sm font-medium text-green-600 mb-1">Toplam Aktif Müşteri</div>
+                                                <div className="text-2xl font-bold text-green-700">{activeCustomers.length} kişi</div>
+                                            </div>
+                                            <div className="bg-blue-50 p-4 rounded-lg border border-blue-200">
+                                                <div className="text-sm font-medium text-blue-600 mb-1">Toplam Bakiye</div>
+                                                <div className="text-2xl font-bold text-blue-700">
+                                                    {activeCustomers.reduce((sum, c) => sum + (c.total_balance || 0), 0).toLocaleString('tr-TR', { minimumFractionDigits: 2 })} ₺
                                                 </div>
-                                                <div className="text-right">
-                                                    <div className="text-2xl font-bold text-green-600">
-                                                        {customer.total_balance?.toLocaleString('tr-TR', { minimumFractionDigits: 2 })} ₺
-                                                    </div>
-                                                    <div className="text-sm text-gray-500">Toplam Bakiye</div>
+                                            </div>
+                                            <div className="bg-purple-50 p-4 rounded-lg border border-purple-200">
+                                                <div className="text-sm font-medium text-purple-600 mb-1">Ortalama Bakiye</div>
+                                                <div className="text-2xl font-bold text-purple-700">
+                                                    {activeCustomers.length > 0
+                                                        ? (activeCustomers.reduce((sum, c) => sum + (c.total_balance || 0), 0) / activeCustomers.length).toLocaleString('tr-TR', { minimumFractionDigits: 2 })
+                                                        : '0.00'
+                                                    } ₺
                                                 </div>
                                             </div>
                                         </div>
-                                    ))}
-                                </div>
+                                    </div>
+                                </>
                             )}
                         </div>
                     </div>
@@ -243,100 +314,168 @@ const DashboardModals = ({
 
             {/* Profit Modal */}
             {showProfitModal && (
-                <div className="fixed inset-0 bg-black bg-opacity-60 flex items-center justify-center z-50 p-4 md:p-8">
-                    <div className="bg-white rounded-2xl shadow-2xl w-full max-w-4xl max-h-[90vh] overflow-hidden flex flex-col">
-                        <div className="px-8 py-6 border-b border-gray-200 bg-white">
-                            <div className="flex flex-col md:flex-row md:items-start md:justify-between gap-4">
+                <div className="fixed inset-0 bg-black bg-opacity-60 flex items-center justify-center z-50 p-4">
+                    <div className="bg-white rounded-2xl shadow-2xl w-full max-w-7xl max-h-[90vh] overflow-hidden flex flex-col">
+                        <div className="px-6 py-4 border-b border-gray-200 bg-white">
+                            <div className="flex flex-col lg:flex-row lg:items-start lg:justify-between gap-4">
                                 <div>
                                     <h2 className="text-2xl font-semibold text-gray-900 flex items-center gap-3">
                                         <Package className="w-7 h-7 text-green-600" />
                                         Kar Analizi
                                     </h2>
                                     <p className="text-sm text-gray-500 mt-1">
-                                        Ürün bazlı kar analizi ve detayları.
+                                        {getDateRangeText()} dönemine ait ürün bazlı detaylı kar analizi ve performans raporu
                                     </p>
                                 </div>
-                                <button
-                                    onClick={() => setShowProfitModal(false)}
-                                    className="text-gray-400 hover:text-gray-600 transition-colors"
-                                >
-                                    <X className="w-6 h-6" />
-                                </button>
+                                <div className="flex items-center gap-2">
+                                    <button
+                                        onClick={() => {
+                                            const csvContent = "data:text/csv;charset=utf-8,"
+                                                + "Ürün Adı,Marka,Stok (adet),Satılan (adet),Alış Fiyatı (₺),Satış Fiyatı (₺),Kar (₺),Kar Marjı (%)\n"
+                                                + (dashboardData.productProfits?.products || []).map(p => {
+                                                    const costPrice = p.unitCost || 0;
+                                                    const salePrice = p.unitPrice || 0;
+                                                    const profit = p.profit || 0;
+                                                    const profitMargin = p.profitMargin || 0;
+                                                    return `"${p.name}","${p.brand || ''}",${p.stock || 0},${p.quantity || 0},${costPrice.toFixed(2)},${salePrice.toFixed(2)},${profit.toFixed(2)},${profitMargin.toFixed(1)}`;
+                                                  }).join('\n');
+                                            const encodedUri = encodeURI(csvContent);
+                                            const link = document.createElement("a");
+                                            link.setAttribute("href", encodedUri);
+                                            link.setAttribute("download", "kar-analizi.csv");
+                                            document.body.appendChild(link);
+                                            link.click();
+                                            document.body.removeChild(link);
+                                        }}
+                                        className="px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 text-sm font-medium transition-colors"
+                                    >
+                                        CSV Export
+                                    </button>
+                                    <button
+                                        onClick={() => setShowProfitModal(false)}
+                                        className="text-gray-400 hover:text-gray-600 transition-colors"
+                                    >
+                                        <X className="w-6 h-6" />
+                                    </button>
+                                </div>
                             </div>
                         </div>
 
-                        <div className="p-6 overflow-y-auto max-h-[calc(90vh-120px)]">
-                            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-                                {/* Genel Kar Bilgileri */}
-                                <div className="space-y-4">
-                                    <h3 className="text-lg font-semibold text-gray-900">Genel Kar Bilgileri</h3>
-                                    <div className="space-y-3">
-                                        <div className="p-4 bg-blue-50 rounded-lg">
-                                            <div className="text-center">
-                                                <div className="text-3xl font-bold text-blue-600">
-                                                    {dashboardData.productProfits.totalProfit.toLocaleString('tr-TR', { minimumFractionDigits: 2 })} ₺
-                                                </div>
-                                                <div className="text-sm text-gray-600">Toplam Kar</div>
-                                            </div>
+                        <div className="flex-1 overflow-hidden bg-gray-50">
+                            <div className="p-6 bg-white border-b border-gray-200">
+                                <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+                                    <div className="bg-blue-50 p-4 rounded-lg border border-blue-200">
+                                        <div className="text-sm font-medium text-blue-600 mb-1">Toplam Kar</div>
+                                        <div className="text-2xl font-bold text-blue-700">
+                                            {dashboardData.productProfits?.totalProfit?.toLocaleString('tr-TR', { minimumFractionDigits: 2 }) || '0.00'} ₺
                                         </div>
-                                        <div className="p-4 bg-green-50 rounded-lg">
-                                            <div className="text-center">
-                                                <div className="text-2xl font-bold text-green-600">
-                                                    {dashboardData.productProfits.totalProfit > 0 && dashboardData.productProfits.profitMargin > 0 ? `%${dashboardData.productProfits.profitMargin.toFixed(1)}` : '0%'}
-                                                </div>
-                                                <div className="text-sm text-gray-600">Kar Marjı</div>
-                                            </div>
+                                    </div>
+                                    <div className="bg-green-50 p-4 rounded-lg border border-green-200">
+                                        <div className="text-sm font-medium text-green-600 mb-1">Kar Marjı</div>
+                                        <div className="text-2xl font-bold text-green-700">
+                                            {`%${(dashboardData.productProfits?.profitMargin || 0).toFixed(1)}`}
+                                        </div>
+                                    </div>
+                                    <div className="bg-purple-50 p-4 rounded-lg border border-purple-200">
+                                        <div className="text-sm font-medium text-purple-600 mb-1">Toplam Ürün</div>
+                                        <div className="text-2xl font-bold text-purple-700">
+                                            {(dashboardData.productProfits?.products || []).length} adet
+                                        </div>
+                                    </div>
+                                    <div className="bg-amber-50 p-4 rounded-lg border border-amber-200">
+                                        <div className="text-sm font-medium text-amber-600 mb-1">Karlı Ürün</div>
+                                        <div className="text-2xl font-bold text-amber-700">
+                                            {(dashboardData.productProfits?.products || []).filter(p => (p.profit || 0) > 0).length} adet
                                         </div>
                                     </div>
                                 </div>
+                            </div>
 
-                                {/* En Karlı Ürünler */}
-                                <div className="space-y-4">
-                                    <h3 className="text-lg font-semibold text-gray-900">En Karlı Ürünler</h3>
-                                    <div className="space-y-3">
-                                        {dashboardData.productProfits.topProducts.map((product, index) => (
-                                            <div key={product.id} className="flex justify-between items-center p-3 bg-gray-50 rounded-lg">
-                                                <div className="flex-1">
-                                                    <p className="font-medium text-gray-900">{product.name}</p>
-                                                    <p className="text-sm text-gray-600">
-                                                        {product.brand}
-                                                    </p>
-                                                    <div className="flex gap-4 mt-1">
-                                                        <p className="text-xs text-blue-600">
-                                                            Stok: {product.stock || 0} adet
+                            <div className="overflow-x-auto overflow-y-auto max-h-[calc(90vh-300px)]">
+                                <table className="min-w-full divide-y divide-gray-200">
+                                    <thead className="bg-gray-100 sticky top-0 z-10">
+                                        <tr>
+                                            <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                                                Ürün Adı
+                                            </th>
+                                            <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                                                Marka
+                                            </th>
+                                            <th className="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">
+                                                Stok
+                                            </th>
+                                            <th className="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">
+                                                Satılan
+                                            </th>
+                                            <th className="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">
+                                                Alış Fiyat
+                                            </th>
+                                            <th className="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">
+                                                Satış Fiyat
+                                            </th>
+                                            <th className="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">
+                                                Kar (₺)
+                                            </th>
+                                            <th className="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">
+                                                Kar Marjı
+                                            </th>
+                                        </tr>
+                                    </thead>
+                                    <tbody className="bg-white divide-y divide-gray-200">
+                                        {(dashboardData.productProfits?.products || []).length === 0 ? (
+                                            <tr>
+                                                <td colSpan="8" className="px-6 py-12 text-center">
+                                                    <div className="flex flex-col items-center justify-center">
+                                                        <Package className="h-16 w-16 mx-auto mb-4 text-gray-300" />
+                                                        <p className="text-lg font-medium text-gray-900">Kar analizi bulunamadı</p>
+                                                        <p className="text-sm text-gray-500 mt-1">
+                                                            Seçili dönemde satış verisi bulunmamaktadır veya ürünlerin maliyet/satış fiyat bilgileri eksiktir.
                                                         </p>
-                                                        <p className="text-xs text-green-600">
-                                                            Satılan: {product.quantity || 0} adet
-                                                        </p>
                                                     </div>
-                                                    <p className="text-xs text-gray-500">
-                                                        Kar Marjı: {product.profit > 0 && product.profitMargin > 0 ? `%${product.profitMargin.toFixed(1)}` : '0%'}
-                                                    </p>
-                                                </div>
-                                                <div className="text-right">
-                                                    <div className="text-lg font-bold text-green-600">
-                                                        {product.profit.toLocaleString('tr-TR', { minimumFractionDigits: 0 })} ₺
-                                                    </div>
-                                                    <div className="text-sm text-gray-600">
-                                                        {(
-                                                            (typeof product.unitPrice === 'number' && !isNaN(product.unitPrice))
-                                                                ? product.unitPrice
-                                                                : (typeof product.price === 'number' && !isNaN(product.price))
-                                                                    ? product.price
-                                                                    : 0
-                                                        ).toLocaleString('tr-TR', { minimumFractionDigits: 2 })} ₺
-                                                    </div>
-                                                </div>
-                                            </div>
-                                        ))}
-                                        {dashboardData.productProfits.topProducts.length === 0 && (
-                                            <div className="text-center py-8 text-gray-500">
-                                                <Package className="h-12 w-12 mx-auto mb-4 text-gray-300" />
-                                                <p>Henüz kar analizi yapılabilecek ürün bulunmuyor</p>
-                                            </div>
+                                                </td>
+                                            </tr>
+                                        ) : (
+                                            (dashboardData.productProfits?.products || []).map((product, index) => {
+                                            const costPrice = product.unitCost || 0;
+                                            const salePrice = product.unitPrice || 0;
+                                            const profit = product.profit || 0;
+                                            const profitMargin = product.profitMargin || 0;
+                                            return (
+                                                <tr key={product.id || index} className={index % 2 === 0 ? 'bg-white' : 'bg-gray-50'}>
+                                                    <td className="px-6 py-4 whitespace-nowrap">
+                                                        <div className="text-sm font-medium text-gray-900">{product.name}</div>
+                                                    </td>
+                                                    <td className="px-6 py-4 whitespace-nowrap">
+                                                        <div className="text-sm text-gray-600">{product.brand || '-'}</div>
+                                                    </td>
+                                                    <td className="px-6 py-4 whitespace-nowrap text-right">
+                                                        <div className="text-sm font-semibold text-gray-900">{(product.stock || 0).toLocaleString('tr-TR')} adet</div>
+                                                    </td>
+                                                    <td className="px-6 py-4 whitespace-nowrap text-right">
+                                                        <div className="text-sm font-semibold text-gray-900">{(product.quantity || 0).toLocaleString('tr-TR')} adet</div>
+                                                    </td>
+                                                    <td className="px-6 py-4 whitespace-nowrap text-right">
+                                                        <div className="text-sm font-semibold text-gray-900">{costPrice.toLocaleString('tr-TR', { minimumFractionDigits: 2 })} ₺</div>
+                                                    </td>
+                                                    <td className="px-6 py-4 whitespace-nowrap text-right">
+                                                        <div className="text-sm font-semibold text-gray-900">{salePrice.toLocaleString('tr-TR', { minimumFractionDigits: 2 })} ₺</div>
+                                                    </td>
+                                                    <td className="px-6 py-4 whitespace-nowrap text-right">
+                                                        <div className={`text-sm font-bold ${profit >= 0 ? 'text-green-600' : 'text-red-600'}`}>
+                                                            {profit.toLocaleString('tr-TR', { minimumFractionDigits: 2 })} ₺
+                                                        </div>
+                                                    </td>
+                                                    <td className="px-6 py-4 whitespace-nowrap text-right">
+                                                        <div className={`text-sm font-bold ${profitMargin >= 0 ? 'text-green-600' : 'text-red-600'}`}>
+                                                            {profitMargin.toFixed(1)}%
+                                                        </div>
+                                                    </td>
+                                                </tr>
+                                            );
+                                            })
                                         )}
-                                    </div>
-                                </div>
+                                    </tbody>
+                                </table>
                             </div>
                         </div>
                     </div>
@@ -544,12 +683,12 @@ const DashboardModals = ({
                                             </button>
                                         </div>
                                         <div className="px-6 py-5 space-y-4">
-                                            {serviceFormDraft.income.length === 0 ? (
+                                            {(serviceFormDraft.income || []).length === 0 ? (
                                                 <div className="rounded-xl border border-dashed border-green-200 bg-green-50 py-10 text-center text-sm text-green-700">
                                                     Henüz gelir eklenmemiş. İlk kaydı ekleyin.
                                                 </div>
                                             ) : (
-                                                serviceFormDraft.income.map((item, index) => (
+                                                (serviceFormDraft.income || []).map((item, index) => (
                                                     <div key={item.id} className="rounded-xl border border-green-100 bg-white shadow-sm transition-shadow hover:shadow-md">
                                                         <div className="grid gap-4 md:grid-cols-[minmax(0,1fr)_180px_auto] items-start p-5">
                                                             <div className="space-y-2">
@@ -601,7 +740,7 @@ const DashboardModals = ({
                                         <div className="flex items-center justify-between rounded-b-2xl border-t border-green-100 bg-green-50 px-6 py-4">
                                             <span className="text-sm font-medium text-gray-700">Toplam Gelir</span>
                                             <span className="text-xl font-semibold text-green-700">
-                                                {getTotalAmount(serviceFormDraft.income).toLocaleString('tr-TR', { minimumFractionDigits: 2 })} ₺
+                                                {getTotalAmount(serviceFormDraft.income || []).toLocaleString('tr-TR', { minimumFractionDigits: 2 })} ₺
                                             </span>
                                         </div>
                                     </section>
@@ -622,12 +761,12 @@ const DashboardModals = ({
                                             </button>
                                         </div>
                                         <div className="px-6 py-5 space-y-4">
-                                            {serviceFormDraft.expenses.length === 0 ? (
+                                            {(serviceFormDraft.expenses || []).length === 0 ? (
                                                 <div className="rounded-xl border border-dashed border-red-200 bg-red-50 py-10 text-center text-sm text-red-700">
                                                     Henüz gider eklenmemiş. İlk kaydı ekleyin.
                                                 </div>
                                             ) : (
-                                                serviceFormDraft.expenses.map((item, index) => (
+                                                (serviceFormDraft.expenses || []).map((item, index) => (
                                                     <div key={item.id} className="rounded-xl border border-red-100 bg-white shadow-sm transition-shadow hover:shadow-md">
                                                         <div className="grid gap-4 md:grid-cols-[minmax(0,1fr)_180px_auto] items-start p-5">
                                                             <div className="space-y-2">
@@ -679,7 +818,7 @@ const DashboardModals = ({
                                         <div className="flex items-center justify-between rounded-b-2xl border-t border-red-100 bg-red-50 px-6 py-4">
                                             <span className="text-sm font-medium text-gray-700">Toplam Gider</span>
                                             <span className="text-xl font-semibold text-red-700">
-                                                {getTotalAmount(serviceFormDraft.expenses).toLocaleString('tr-TR', { minimumFractionDigits: 2 })} ₺
+                                                {getTotalAmount(serviceFormDraft.expenses || []).toLocaleString('tr-TR', { minimumFractionDigits: 2 })} ₺
                                             </span>
                                         </div>
                                     </section>
@@ -695,19 +834,19 @@ const DashboardModals = ({
                                             <div className="flex items-center justify-between">
                                                 <span className="text-sm text-gray-600">Toplam Gelir</span>
                                                 <span className="text-lg font-semibold text-green-600">
-                                                    {getTotalAmount(serviceFormDraft.income).toLocaleString('tr-TR', { minimumFractionDigits: 2 })} ₺
+                                                    {getTotalAmount(serviceFormDraft.income || []).toLocaleString('tr-TR', { minimumFractionDigits: 2 })} ₺
                                                 </span>
                                             </div>
                                             <div className="flex items-center justify-between">
                                                 <span className="text-sm text-gray-600">Toplam Gider</span>
                                                 <span className="text-lg font-semibold text-red-600">
-                                                    {getTotalAmount(serviceFormDraft.expenses).toLocaleString('tr-TR', { minimumFractionDigits: 2 })} ₺
+                                                    {getTotalAmount(serviceFormDraft.expenses || []).toLocaleString('tr-TR', { minimumFractionDigits: 2 })} ₺
                                                 </span>
                                             </div>
                                             <div className="flex items-center justify-between">
                                                 <span className="text-sm text-gray-600">Net Servis Akışı</span>
-                                                <span className={`text-lg font-semibold ${getTotalAmount(serviceFormDraft.income) - getTotalAmount(serviceFormDraft.expenses) >= 0 ? 'text-green-600' : 'text-red-600'}`}>
-                                                    {(getTotalAmount(serviceFormDraft.income) - getTotalAmount(serviceFormDraft.expenses)).toLocaleString('tr-TR', { minimumFractionDigits: 2 })} ₺
+                                                <span className={`text-lg font-semibold ${getTotalAmount(serviceFormDraft.income || []) - getTotalAmount(serviceFormDraft.expenses || []) >= 0 ? 'text-green-600' : 'text-red-600'}`}>
+                                                    {(getTotalAmount(serviceFormDraft.income || []) - getTotalAmount(serviceFormDraft.expenses || [])).toLocaleString('tr-TR', { minimumFractionDigits: 2 })} ₺
                                                 </span>
                                             </div>
                                         </div>
@@ -727,13 +866,13 @@ const DashboardModals = ({
                             <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
                                 <div className="flex flex-wrap gap-6 text-sm text-gray-600">
                                     <span>
-                                        <span className="font-medium text-gray-900">Toplam Gelir:</span> {getTotalAmount(serviceFormDraft.income).toLocaleString('tr-TR', { minimumFractionDigits: 2 })} ₺
+                                        <span className="font-medium text-gray-900">Toplam Gelir:</span> {getTotalAmount(serviceFormDraft.income || []).toLocaleString('tr-TR', { minimumFractionDigits: 2 })} ₺
                                     </span>
                                     <span>
-                                        <span className="font-medium text-gray-900">Toplam Gider:</span> {getTotalAmount(serviceFormDraft.expenses).toLocaleString('tr-TR', { minimumFractionDigits: 2 })} ₺
+                                        <span className="font-medium text-gray-900">Toplam Gider:</span> {getTotalAmount(serviceFormDraft.expenses || []).toLocaleString('tr-TR', { minimumFractionDigits: 2 })} ₺
                                     </span>
                                     <span>
-                                        <span className="font-medium text-gray-900">Net:</span> {(getTotalAmount(serviceFormDraft.income) - getTotalAmount(serviceFormDraft.expenses)).toLocaleString('tr-TR', { minimumFractionDigits: 2 })} ₺
+                                        <span className="font-medium text-gray-900">Net:</span> {(getTotalAmount(serviceFormDraft.income || []) - getTotalAmount(serviceFormDraft.expenses || [])).toLocaleString('tr-TR', { minimumFractionDigits: 2 })} ₺
                                     </span>
                                 </div>
                                 <div className="flex items-center gap-3">
@@ -760,29 +899,50 @@ const DashboardModals = ({
 
             {/* Sold Quantity Modal */}
             {showSoldQuantityModal && (
-                <div className="fixed inset-0 bg-black bg-opacity-60 flex items-center justify-center z-50 p-4 md:p-8">
-                    <div className="bg-white rounded-2xl shadow-2xl w-full max-w-4xl max-h-[90vh] overflow-hidden flex flex-col">
-                        <div className="px-8 py-6 border-b border-gray-200 bg-white">
-                            <div className="flex flex-col md:flex-row md:items-start md:justify-between gap-4">
+                <div className="fixed inset-0 bg-black bg-opacity-60 flex items-center justify-center z-50 p-4">
+                    <div className="bg-white rounded-2xl shadow-2xl w-full max-w-6xl max-h-[90vh] overflow-hidden flex flex-col">
+                        <div className="px-6 py-4 border-b border-gray-200 bg-white">
+                            <div className="flex flex-col lg:flex-row lg:items-start lg:justify-between gap-4">
                                 <div>
                                     <h2 className="text-2xl font-semibold text-gray-900 flex items-center gap-3">
                                         <Package className="w-7 h-7 text-green-600" />
                                         Satılan Ürünler
                                     </h2>
                                     <p className="text-sm text-gray-500 mt-1">
-                                        Kasa satışlarında satılan ürünlerin detayları.
+                                        Kasa satışlarında satılan ürünlerin detaylı raporu
                                     </p>
                                 </div>
-                                <button
-                                    onClick={() => setShowSoldQuantityModal(false)}
-                                    className="text-gray-400 hover:text-gray-600 transition-colors"
-                                >
-                                    <X className="w-6 h-6" />
-                                </button>
+                                <div className="flex items-center gap-2">
+                                    <button
+                                        onClick={() => {
+                                            const csvContent = "data:text/csv;charset=utf-8,"
+                                                + "Ürün Adı,Miktar (adet),Birim Fiyat (₺),Toplam Tutar (₺)\n"
+                                                + soldProducts.map(p =>
+                                                    `"${p.name}",${p.quantity},${(p.price || 0).toFixed(2)},${(p.quantity * (p.price || 0)).toFixed(2)}`
+                                                  ).join('\n');
+                                            const encodedUri = encodeURI(csvContent);
+                                            const link = document.createElement("a");
+                                            link.setAttribute("href", encodedUri);
+                                            link.setAttribute("download", "satis-raporu.csv");
+                                            document.body.appendChild(link);
+                                            link.click();
+                                            document.body.removeChild(link);
+                                        }}
+                                        className="px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 text-sm font-medium transition-colors"
+                                    >
+                                        CSV Export
+                                    </button>
+                                    <button
+                                        onClick={() => setShowSoldQuantityModal(false)}
+                                        className="text-gray-400 hover:text-gray-600 transition-colors"
+                                    >
+                                        <X className="w-6 h-6" />
+                                    </button>
+                                </div>
                             </div>
                         </div>
 
-                        <div className="flex-1 overflow-y-auto bg-gray-50 px-6 py-6">
+                        <div className="flex-1 overflow-hidden bg-gray-50">
                             {loadingSoldProducts ? (
                                 <div className="flex h-full items-center justify-center">
                                     <div className="flex flex-col items-center text-gray-500">
@@ -791,28 +951,80 @@ const DashboardModals = ({
                                     </div>
                                 </div>
                             ) : soldProducts.length === 0 ? (
-                                <div className="text-center py-12 text-gray-500">
-                                    <Package className="h-16 w-16 mx-auto mb-4 text-gray-300" />
-                                    <p className="text-lg font-medium">Satılan ürün bulunamadı</p>
-                                    <p className="text-sm mt-1">Bu dönemde kasa satışında ürün satışı yapılmamış.</p>
+                                <div className="flex h-full items-center justify-center">
+                                    <div className="text-center py-12 text-gray-500">
+                                        <Package className="h-16 w-16 mx-auto mb-4 text-gray-300" />
+                                        <p className="text-lg font-medium">Satılan ürün bulunamadı</p>
+                                        <p className="text-sm mt-1">Bu dönemde kasa satışında ürün satışı yapılmamış.</p>
+                                    </div>
                                 </div>
                             ) : (
-                                <div className="space-y-4">
-                                    {soldProducts.map((product) => (
-                                        <div key={product.id} className="bg-white rounded-lg shadow-sm border border-gray-200 p-6">
-                                            <div className="flex items-center justify-between">
-                                                <div className="flex-1">
-                                                    <h3 className="text-lg font-semibold text-gray-900">{product.name}</h3>
-                                                    <div className="mt-2">
-                                                        <div className="text-sm text-gray-600">
-                                                            Satılan Miktar: {product.quantity} adet
-                                                        </div>
-                                                    </div>
+                                <>
+                                    <div className="overflow-x-auto">
+                                        <table className="min-w-full divide-y divide-gray-200">
+                                            <thead className="bg-gray-100">
+                                                <tr>
+                                                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                                                        Ürün Adı
+                                                    </th>
+                                                    <th className="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">
+                                                        Miktar (adet)
+                                                    </th>
+                                                    <th className="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">
+                                                        Birim Fiyat (₺)
+                                                    </th>
+                                                    <th className="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">
+                                                        Toplam Tutar (₺)
+                                                    </th>
+                                                </tr>
+                                            </thead>
+                                            <tbody className="bg-white divide-y divide-gray-200">
+                                                {soldProducts.map((product, index) => {
+                                                    const unitPrice = product.price || 0;
+                                                    const totalPrice = (product.quantity || 0) * unitPrice;
+                                                    return (
+                                                        <tr key={`${product.id}-${index}`} className={index % 2 === 0 ? 'bg-white' : 'bg-gray-50'}>
+                                                            <td className="px-6 py-4 whitespace-nowrap">
+                                                                <div className="text-sm font-medium text-gray-900">{product.name}</div>
+                                                            </td>
+                                                            <td className="px-6 py-4 whitespace-nowrap text-right">
+                                                                <div className="text-sm font-semibold text-gray-900">{product.quantity?.toLocaleString('tr-TR')} adet</div>
+                                                            </td>
+                                                            <td className="px-6 py-4 whitespace-nowrap text-right">
+                                                                <div className="text-sm font-semibold text-gray-900">{unitPrice.toLocaleString('tr-TR', { minimumFractionDigits: 2 })} ₺</div>
+                                                            </td>
+                                                            <td className="px-6 py-4 whitespace-nowrap text-right">
+                                                                <div className="text-sm font-bold text-green-600">{totalPrice.toLocaleString('tr-TR', { minimumFractionDigits: 2 })} ₺</div>
+                                                            </td>
+                                                        </tr>
+                                                    );
+                                                })}
+                                            </tbody>
+                                        </table>
+                                    </div>
+
+                                    {/* Özet Kartı */}
+                                    <div className="p-6 bg-white border-t border-gray-200">
+                                        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                                            <div className="bg-blue-50 p-4 rounded-lg border border-blue-200">
+                                                <div className="text-sm font-medium text-blue-600 mb-1">Toplam Ürün Çeşidi</div>
+                                                <div className="text-2xl font-bold text-blue-700">{soldProducts.length}</div>
+                                            </div>
+                                            <div className="bg-green-50 p-4 rounded-lg border border-green-200">
+                                                <div className="text-sm font-medium text-green-600 mb-1">Toplam Satış Adedi</div>
+                                                <div className="text-2xl font-bold text-green-700">
+                                                    {soldProducts.reduce((sum, p) => sum + (p.quantity || 0), 0).toLocaleString('tr-TR')} adet
+                                                </div>
+                                            </div>
+                                            <div className="bg-purple-50 p-4 rounded-lg border border-purple-200">
+                                                <div className="text-sm font-medium text-purple-600 mb-1">Toplam Gelir</div>
+                                                <div className="text-2xl font-bold text-purple-700">
+                                                    {soldProducts.reduce((sum, p) => sum + ((p.quantity || 0) * (p.price || 0)), 0).toLocaleString('tr-TR', { minimumFractionDigits: 2 })} ₺
                                                 </div>
                                             </div>
                                         </div>
-                                    ))}
-                                </div>
+                                    </div>
+                                </>
                             )}
                         </div>
                     </div>
@@ -821,29 +1033,50 @@ const DashboardModals = ({
 
             {/* Car Sold Quantity Modal */}
             {showCarSoldQuantityModal && (
-                <div className="fixed inset-0 bg-black bg-opacity-60 flex items-center justify-center z-50 p-4 md:p-8">
-                    <div className="bg-white rounded-2xl shadow-2xl w-full max-w-4xl max-h-[90vh] overflow-hidden flex flex-col">
-                        <div className="px-8 py-6 border-b border-gray-200 bg-white">
-                            <div className="flex flex-col md:flex-row md:items-start md:justify-between gap-4">
+                <div className="fixed inset-0 bg-black bg-opacity-60 flex items-center justify-center z-50 p-4">
+                    <div className="bg-white rounded-2xl shadow-2xl w-full max-w-6xl max-h-[90vh] overflow-hidden flex flex-col">
+                        <div className="px-6 py-4 border-b border-gray-200 bg-white">
+                            <div className="flex flex-col lg:flex-row lg:items-start lg:justify-between gap-4">
                                 <div>
                                     <h2 className="text-2xl font-semibold text-gray-900 flex items-center gap-3">
                                         <Package className="w-7 h-7 text-blue-600" />
                                         Araç Satış Ürünleri
                                     </h2>
                                     <p className="text-sm text-gray-500 mt-1">
-                                        Araç satışlarında satılan ürünlerin detayları ve kullanılan araçlar.
+                                        Araç satışlarında satılan ürünlerin detaylı raporu
                                     </p>
                                 </div>
-                                <button
-                                    onClick={() => setShowCarSoldQuantityModal(false)}
-                                    className="text-gray-400 hover:text-gray-600 transition-colors"
-                                >
-                                    <X className="w-6 h-6" />
-                                </button>
+                                <div className="flex items-center gap-2">
+                                    <button
+                                        onClick={() => {
+                                            const csvContent = "data:text/csv;charset=utf-8,"
+                                                + "Ürün Adı,Plaka,Satılan Miktar (adet)\n"
+                                                + carSoldProducts.map(item =>
+                                                    `"${item.productName}","${item.carPlate}",${item.quantity}`
+                                                  ).join('\n');
+                                            const encodedUri = encodeURI(csvContent);
+                                            const link = document.createElement("a");
+                                            link.setAttribute("href", encodedUri);
+                                            link.setAttribute("download", "arac-satis-raporu.csv");
+                                            document.body.appendChild(link);
+                                            link.click();
+                                            document.body.removeChild(link);
+                                        }}
+                                        className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 text-sm font-medium transition-colors"
+                                    >
+                                        CSV Export
+                                    </button>
+                                    <button
+                                        onClick={() => setShowCarSoldQuantityModal(false)}
+                                        className="text-gray-400 hover:text-gray-600 transition-colors"
+                                    >
+                                        <X className="w-6 h-6" />
+                                    </button>
+                                </div>
                             </div>
                         </div>
 
-                        <div className="flex-1 overflow-y-auto bg-gray-50 px-6 py-6">
+                        <div className="flex-1 overflow-hidden bg-gray-50">
                             {loadingCarSoldProducts ? (
                                 <div className="flex h-full items-center justify-center">
                                     <div className="flex flex-col items-center text-gray-500">
@@ -852,34 +1085,76 @@ const DashboardModals = ({
                                     </div>
                                 </div>
                             ) : carSoldProducts.length === 0 ? (
-                                <div className="text-center py-12 text-gray-500">
-                                    <Package className="h-16 w-16 mx-auto mb-4 text-gray-300" />
-                                    <p className="text-lg font-medium">Araç satış ürünü bulunamadı</p>
-                                    <p className="text-sm mt-1">Bu dönemde araç satışında ürün satışı yapılmamış.</p>
+                                <div className="flex h-full items-center justify-center">
+                                    <div className="text-center py-12 text-gray-500">
+                                        <Package className="h-16 w-16 mx-auto mb-4 text-gray-300" />
+                                        <p className="text-lg font-medium">Araç satış ürünü bulunamadı</p>
+                                        <p className="text-sm mt-1">Bu dönemde araç satışında ürün satışı yapılmamış.</p>
+                                    </div>
                                 </div>
                             ) : (
-                                <div className="space-y-4">
-                                    {carSoldProducts.map((item, index) => (
-                                        <div key={`${item.productId}-${item.carId}-${index}`} className="bg-white rounded-lg shadow-sm border border-gray-200 p-6">
-                                            <div className="flex items-center justify-between">
-                                                <div className="flex-1">
-                                                    <h3 className="text-lg font-semibold text-gray-900">{item.productName}</h3>
-                                                    <div className="mt-2 space-y-1">
-                                                        <div className="flex items-center text-sm text-gray-600">
-                                                            <span className="font-medium">Araç:</span>
-                                                            <span className="ml-2 px-2 py-1 bg-blue-100 text-blue-800 rounded text-xs font-medium">
+                                <>
+                                    <div className="overflow-x-auto">
+                                        <table className="min-w-full divide-y divide-gray-200">
+                                            <thead className="bg-gray-100">
+                                                <tr>
+                                                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                                                        Ürün Adı
+                                                    </th>
+                                                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                                                        Araç Plakası
+                                                    </th>
+                                                    <th className="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">
+                                                        Satılan Miktar (adet)
+                                                    </th>
+                                                </tr>
+                                            </thead>
+                                            <tbody className="bg-white divide-y divide-gray-200">
+                                                {carSoldProducts.map((item, index) => (
+                                                    <tr key={`${item.productId}-${item.carId}-${index}`} className={index % 2 === 0 ? 'bg-white' : 'bg-gray-50'}>
+                                                        <td className="px-6 py-4 whitespace-nowrap">
+                                                            <div className="text-sm font-medium text-gray-900">{item.productName}</div>
+                                                        </td>
+                                                        <td className="px-6 py-4 whitespace-nowrap">
+                                                            <span className="px-3 py-1 bg-blue-100 text-blue-800 rounded-full text-sm font-medium">
                                                                 {item.carPlate}
                                                             </span>
-                                                        </div>
-                                                        <div className="text-sm text-gray-600">
-                                                            Satılan Miktar: {item.quantity} adet
-                                                        </div>
-                                                    </div>
+                                                        </td>
+                                                        <td className="px-6 py-4 whitespace-nowrap text-right">
+                                                            <div className="text-sm font-semibold text-gray-900">
+                                                                {item.quantity?.toLocaleString('tr-TR')} adet
+                                                            </div>
+                                                        </td>
+                                                    </tr>
+                                                ))}
+                                            </tbody>
+                                        </table>
+                                    </div>
+
+                                    {/* Özet Kartı */}
+                                    <div className="p-6 bg-white border-t border-gray-200">
+                                        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                                            <div className="bg-blue-50 p-4 rounded-lg border border-blue-200">
+                                                <div className="text-sm font-medium text-blue-600 mb-1">Toplam Ürün Çeşidi</div>
+                                                <div className="text-2xl font-bold text-blue-700">
+                                                    {new Set(carSoldProducts.map(item => item.productId)).size}
+                                                </div>
+                                            </div>
+                                            <div className="bg-green-50 p-4 rounded-lg border border-green-200">
+                                                <div className="text-sm font-medium text-green-600 mb-1">Toplam Araç</div>
+                                                <div className="text-2xl font-bold text-green-700">
+                                                    {new Set(carSoldProducts.map(item => item.carId)).size} araç
+                                                </div>
+                                            </div>
+                                            <div className="bg-purple-50 p-4 rounded-lg border border-purple-200">
+                                                <div className="text-sm font-medium text-purple-600 mb-1">Toplam Satış</div>
+                                                <div className="text-2xl font-bold text-purple-700">
+                                                    {carSoldProducts.reduce((sum, item) => sum + (item.quantity || 0), 0).toLocaleString('tr-TR')} adet
                                                 </div>
                                             </div>
                                         </div>
-                                    ))}
-                                </div>
+                                    </div>
+                                </>
                             )}
                         </div>
                     </div>

@@ -75,9 +75,6 @@ const Dashboard = () => {
 
     // Effect to initialize data
     useEffect(() => {
-        console.log('=== DASHBOARD DATA FETCH TRIGGERED ===');
-        console.log('Start Date:', startDate.toISOString());
-        console.log('End Date:', endDate.toISOString());
         fetchDashboardData(startDate, endDate);
     }, [fetchDashboardData, startDate, endDate]);
 

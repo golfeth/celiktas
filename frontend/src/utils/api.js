@@ -3119,8 +3119,6 @@ export const dashboardAPI = {
         return time >= startTime && time <= endTime;
       };
 
-      // (Removed: daily_revenue aggregation not used in cards to avoid drift)
-
       // Get service transactions - Use local date format to avoid UTC issues
       const serviceStartDateStr = startDate.getFullYear() + '-' +
         String(startDate.getMonth() + 1).padStart(2, '0') + '-' +
@@ -3128,12 +3126,6 @@ export const dashboardAPI = {
       const serviceEndDateStr = endDate.getFullYear() + '-' +
         String(endDate.getMonth() + 1).padStart(2, '0') + '-' +
         String(endDate.getDate()).padStart(2, '0');
-
-      console.log('=== SERVICE TRANSACTIONS QUERY ===');
-      console.log('Query startDate:', serviceStartDateStr);
-      console.log('Query endDate:', serviceEndDateStr);
-      console.log('Original startDate:', startDate);
-      console.log('Original endDate:', endDate);
 
       const { data: serviceData, error: serviceError } = await supabase
         .from('service_transactions')
@@ -3156,12 +3148,6 @@ export const dashboardAPI = {
       const endDateStr = endDate.getFullYear() + '-' +
         String(endDate.getMonth() + 1).padStart(2, '0') + '-' +
         String(endDate.getDate()).padStart(2, '0');
-
-      console.log('=== DAILY EXPENSES QUERY ===');
-      console.log('Query startDate:', startDateStr);
-      console.log('Query endDate:', endDateStr);
-      console.log('Original startDate:', startDate);
-      console.log('Original endDate:', endDate);
 
       const { data: expenses, error: expensesError } = await supabase
         .from('daily_expenses')
@@ -3256,28 +3242,39 @@ export const dashboardAPI = {
       const productProfits = salesData?.map(sale => {
         const product = sale.products;
         const currentProduct = productsMap[sale.product_id];
-        if (!product || !product.cost || !product.price) return null;
-        
-        const unitProfit = parseFloat(product.price) - parseFloat(product.cost);
+
+        if (!product) return null;
+
+        const costValue = product.cost !== undefined && product.cost !== null ? product.cost : currentProduct?.cost;
+        const priceValue = product.price !== undefined && product.price !== null ? product.price : currentProduct?.price;
+
+        if (costValue === undefined || costValue === null || priceValue === undefined || priceValue === null) {
+          return null;
+        }
+
+        const cost = parseFloat(costValue);
+        const price = parseFloat(priceValue);
+
+        const unitProfit = price - cost;
         const totalProfit = unitProfit * sale.quantity;
-        const profitMargin = product.cost > 0 ? (unitProfit / parseFloat(product.cost)) * 100 : 0;
-        
+        const profitMargin = cost > 0 ? (unitProfit / cost) * 100 : 0;
+
         return {
           id: product.id,
           name: product.name,
           brand: product.brand || '',
           profit: totalProfit,
           profitMargin: profitMargin,
-          quantity: sale.quantity, // Satılan miktar
-          stock: currentProduct?.stock || 0, // Mevcut stok (products tablosundan)
-          unitPrice: parseFloat(product.price),
-          unitCost: parseFloat(product.cost)
+          quantity: sale.quantity,
+          stock: currentProduct?.stock || 0,
+          unitPrice: price,
+          unitCost: cost
         };
-      }).filter(Boolean).sort((a, b) => b.profit - a.profit) || [];
+      }).filter(product => product !== null).sort((a, b) => b.profit - a.profit) || [];
 
       const totalProfit = productProfits.reduce((sum, product) => sum + product.profit, 0);
       const averageProfitMargin = productProfits.length > 0 && totalProfit > 0
-        ? productProfits.reduce((sum, product) => sum + product.profitMargin, 0) / productProfits.length 
+        ? productProfits.reduce((sum, product) => sum + product.profitMargin, 0) / productProfits.length
         : 0;
 
       // Sales total for selected period
@@ -3434,7 +3431,7 @@ export const dashboardAPI = {
           productProfits: {
             totalProfit: totalProfit,
             profitMargin: averageProfitMargin,
-            topProducts: productProfits.slice(0, 5)
+            products: productProfits
           },
           salesSummary: {
             totalSalesAmount,
@@ -3590,11 +3587,9 @@ export const dashboardAPI = {
 
       // Insert/update income transactions
       if (income && income.length > 0) {
-        console.log('API: Processing income transactions:', income);
         for (const item of income) {
           if (item.isNew || !item.id) {
             // Insert new income
-            console.log('API: Inserting new income:', item);
             const { error: insertError } = await supabase
               .from('service_transactions')
               .insert({
@@ -3607,10 +3602,8 @@ export const dashboardAPI = {
               });
 
             if (insertError) {
-              console.error('API: Error inserting income:', insertError);
               throw insertError;
             }
-            console.log('API: Successfully inserted income:', item);
           } else {
             // Update existing income
             const { error: updateError } = await supabase
@@ -3632,11 +3625,9 @@ export const dashboardAPI = {
       // Insert/update expense transactions (filter out empty items)
       const validExpenseItems = (expenses || []).filter(item => item.name && parseFloat(item.amount || 0) > 0);
       if (validExpenseItems.length > 0) {
-        console.log('API: Processing expense transactions:', validExpenseItems);
         for (const item of validExpenseItems) {
           if (item.isNew || !item.id) {
             // Insert new expense
-            console.log('API: Inserting new expense:', item);
             const { error: insertError } = await supabase
               .from('service_transactions')
               .insert({
@@ -3649,10 +3640,8 @@ export const dashboardAPI = {
               });
 
             if (insertError) {
-              console.error('API: Error inserting expense:', insertError);
               throw insertError;
             }
-            console.log('API: Successfully inserted expense:', item);
           } else {
             // Update existing expense
             const { error: updateError } = await supabase

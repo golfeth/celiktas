@@ -36,7 +36,7 @@ const useDashboardData = (userRole, showError) => {
         productProfits: {
             totalProfit: 0,
             profitMargin: 0,
-            topProducts: []
+            products: []
         },
         revenue: {
             daily: 0,
@@ -75,10 +75,6 @@ const useDashboardData = (userRole, showError) => {
                 endDate: endDate
             });
             const dashboardSummary = dashboardResponse.data;
-            
-            console.log('=== ADMIN DASHBOARD DATA HOOK ===');
-            console.log('Dashboard Summary expenseData:', dashboardSummary.expenseData);
-            console.log('ExpenseData length:', dashboardSummary.expenseData?.length);
             setDashboardData({
                 dailyCashFlow: {
                     income: dashboardSummary.dailyCashFlow.income,
@@ -99,7 +95,7 @@ const useDashboardData = (userRole, showError) => {
                 productProfits: {
                     totalProfit: dashboardSummary.productProfits.totalProfit,
                     profitMargin: dashboardSummary.productProfits.profitMargin,
-                    topProducts: dashboardSummary.productProfits.topProducts
+                    products: dashboardSummary.productProfits.products
                 },
                 revenue: {
                     daily: dashboardSummary.revenue.daily,

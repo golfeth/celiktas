@@ -21,28 +21,6 @@ const DashboardAdminOverview = ({
     const cashExpenses = useMemo(() => {
         return dashboardData.expenseData || [];
     }, [dashboardData.expenseData]);
-    
-    // Debug: Log expenseData changes
-    useEffect(() => {
-        if (section === 'cashflow') {
-            console.log('=== CASHFLOW SECTION EXPENSE DATA ===');
-            console.log('expenseData from dashboardData:', dashboardData.expenseData);
-            console.log('cashExpenses:', cashExpenses);
-            console.log('cashExpenses length:', cashExpenses.length);
-        }
-    }, [dashboardData.expenseData, cashExpenses, section]);
-    // Debug log for cash expenses and service data
-    useEffect(() => {
-        if (section === 'cashflow') {
-            console.log('Dashboard cash expenses array:', cashExpenses);
-            console.log('Dashboard cash expenses total (API):', dashboardData.dailyCashFlow.cashExpenses);
-            console.log('Dashboard cash expenses total (calculated):', getTotalAmount(cashExpenses));
-            console.log('Dashboard daily cash flow:', dashboardData.dailyCashFlow);
-            console.log('Dashboard service data:', serviceData);
-            console.log('Service income items:', serviceData?.income?.length || 0);
-            console.log('Service expense items:', serviceData?.expenses?.length || 0);
-        }
-    }, [dashboardData, section, serviceData]);
 
     if (section === 'sales') {
         return (
@@ -78,10 +56,10 @@ const DashboardAdminOverview = ({
                                     <p className="text-sm font-bold text-gray-700 mb-2 tracking-wide">TOPLAM KAR</p>
                                 </div>
                                 <p className="text-3xl font-black text-gray-900 mb-2 tracking-tight">
-                                    {dashboardData.productProfits.totalProfit.toLocaleString('tr-TR', { minimumFractionDigits: 0 })} ₺
+                                    {(dashboardData.productProfits?.totalProfit || 0).toLocaleString('tr-TR', { minimumFractionDigits: 0 })} ₺
                                 </p>
                                 <p className="text-xs text-gray-600 font-medium">
-                                    {dashboardData.productProfits.totalProfit > 0 && dashboardData.productProfits.profitMargin > 0
+                                    {dashboardData.productProfits?.profitMargin > 0
                                         ? `Kar Marjı: +${dashboardData.productProfits.profitMargin.toFixed(1)}%`
                                         : 'Detaylar için tıklayın'}
                                 </p>
@@ -261,7 +239,7 @@ const DashboardAdminOverview = ({
                                 <div className="mb-5">
                                     <h5 className="text-sm font-bold text-gray-700 mb-3 tracking-wide">GELEN</h5>
                                     <div className="space-y-2.5">
-                                        {serviceData.income.map((item, index) => (
+                                        {(serviceData.income || []).map((item, index) => (
                                             <div key={item.id} className="flex items-center justify-between p-3 bg-white rounded-xl border border-gray-200 shadow-sm hover:shadow-md transition-all duration-200">
                                                 <span className="text-sm font-medium text-gray-700">{item.name || `Gelir ${index + 1}`}</span>
                                                 <span className="font-bold text-green-600">{item.amount.toLocaleString('tr-TR', { minimumFractionDigits: 0 })} ₺</span>
@@ -269,7 +247,7 @@ const DashboardAdminOverview = ({
                                         ))}
                                         <div className="flex items-center justify-between p-3 bg-green-50 rounded-xl border-2 border-green-200 shadow-sm">
                                             <span className="text-sm font-bold text-gray-800">TOPLAM SERVİS GELİRİ</span>
-                                            <span className="font-bold text-lg text-green-600">{getTotalAmount(serviceData.income).toLocaleString('tr-TR', { minimumFractionDigits: 0 })} ₺</span>
+                                            <span className="font-bold text-lg text-green-600">{getTotalAmount(serviceData.income || []).toLocaleString('tr-TR', { minimumFractionDigits: 0 })} ₺</span>
                                         </div>
                                     </div>
                                 </div>
@@ -278,7 +256,7 @@ const DashboardAdminOverview = ({
                                 <div>
                                     <h5 className="text-sm font-bold text-gray-700 mb-3 tracking-wide">GİDEN</h5>
                                     <div className="space-y-2.5">
-                                        {serviceData.expenses.map((item, index) => (
+                                        {(serviceData.expenses || []).map((item, index) => (
                                             <div key={item.id} className="flex items-center justify-between p-3 bg-white rounded-xl border border-gray-200 shadow-sm hover:shadow-md transition-all duration-200">
                                                 <span className="text-sm font-medium text-gray-700">{item.name || `Gider ${index + 1}`}</span>
                                                 <span className="font-bold text-red-600">-{item.amount.toLocaleString('tr-TR', { minimumFractionDigits: 0 })} ₺</span>
@@ -286,7 +264,7 @@ const DashboardAdminOverview = ({
                                         ))}
                                         <div className="flex items-center justify-between p-3 bg-red-50 rounded-xl border-2 border-red-200 shadow-sm">
                                             <span className="text-sm font-bold text-gray-800">TOPLAM SERVİS GİDERİ</span>
-                                            <span className="font-bold text-lg text-red-600">-{getTotalAmount(serviceData.expenses).toLocaleString('tr-TR', { minimumFractionDigits: 0 })} ₺</span>
+                                            <span className="font-bold text-lg text-red-600">-{getTotalAmount(serviceData.expenses || []).toLocaleString('tr-TR', { minimumFractionDigits: 0 })} ₺</span>
                                         </div>
                                     </div>
                                 </div>
