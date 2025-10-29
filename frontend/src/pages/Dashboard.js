@@ -309,7 +309,7 @@ const Dashboard = () => {
                 return (
                     <div className="space-y-4">
                         {/* Ana Bölümler - Yan Yana */}
-                        <div className="grid grid-cols-1 xl:grid-cols-3 gap-4">
+                        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
                             <DashboardAdminOverview
                                 dashboardData={dashboardData}
                                 stats={stats}
@@ -359,53 +359,39 @@ const Dashboard = () => {
 
             case 'reception':
                 return (
-                    <div className="space-y-4">
-                        <div className="bg-white p-4 rounded-lg border border-gray-200 shadow-md hover:shadow-lg transition-all duration-300">
-                            <div className="flex items-center mb-4">
-                                <div className="p-2 bg-blue-100 rounded-lg mr-3">
-                                    <Users className="w-5 h-5 text-blue-600" />
-                                </div>
-                                <div>
-                                    <h2 className="text-lg font-bold text-gray-900">Müşteri Yönetimi</h2>
-                                    <p className="text-xs text-gray-600">Müşteri bilgileri ve istatistikleri</p>
-                                </div>
+                    <div className="space-y-6">
+                        <div className="bg-white p-6 rounded-2xl border border-gray-200 shadow-lg hover:shadow-xl transition-all duration-300 hover:-translate-y-1">
+                            <div className="mb-6">
+                                <h2 className="text-2xl font-black text-gray-900 mb-2 tracking-tight">MÜŞTERİ YÖNETİMİ</h2>
+                                <p className="text-sm text-gray-600 font-medium">Müşteri bilgileri ve istatistikler</p>
                             </div>
-                            
-                            <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-                                <div className="p-4 bg-gradient-to-br from-blue-50 to-blue-100 rounded-lg border border-blue-200 hover:shadow-md transition-all duration-300">
-                                    <div className="flex items-center justify-between">
-                                        <div>
-                                            <p className="text-xs font-semibold text-blue-700 mb-1">TOPLAM MÜŞTERİ</p>
-                                            <p className="text-xl font-bold text-blue-900">{stats.customers.total}</p>
-                                        </div>
-                                        <div className="p-2 bg-blue-200 rounded-lg">
-                                            <Users className="w-5 h-5 text-blue-700" />
-                                        </div>
+
+                            <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+                                <div className="group relative overflow-hidden">
+                                    <div className="absolute inset-0 bg-primary-50 rounded-xl"></div>
+                                    <div className="relative p-5 bg-white rounded-xl border border-gray-200 shadow-md hover:shadow-xl transition-all duration-300 hover:scale-[1.02] hover:border-primary-300">
+                                        <p className="text-sm font-bold text-gray-700 mb-2 tracking-wide">TOPLAM MÜŞTERİ</p>
+                                        <p className="text-3xl font-black text-gray-900 mb-2 tracking-tight">{stats.customers.total}</p>
+                                        <p className="text-xs text-gray-600 font-medium">Kayıtlı müşteri sayısı</p>
                                     </div>
                                 </div>
-                                
-                                <div className="p-4 bg-gradient-to-br from-green-50 to-green-100 rounded-lg border border-green-200 hover:shadow-md transition-all duration-300">
-                                    <div className="flex items-center justify-between">
-                                        <div>
-                                            <p className="text-xs font-semibold text-green-700 mb-1">BU AY YENİ</p>
-                                            <p className="text-xl font-bold text-green-900">{stats.customers.newThisPeriod}</p>
-                                        </div>
-                                        <div className="p-2 bg-green-200 rounded-lg">
-                                            <Users className="w-5 h-5 text-green-700" />
-                                        </div>
+
+                                <div className="group relative overflow-hidden">
+                                    <div className="absolute inset-0 bg-primary-50 rounded-xl"></div>
+                                    <div className="relative p-5 bg-white rounded-xl border border-gray-200 shadow-md hover:shadow-xl transition-all duration-300 hover:scale-[1.02] hover:border-primary-300">
+                                        <p className="text-sm font-bold text-gray-700 mb-2 tracking-wide">BU AY YENİ</p>
+                                        <p className="text-3xl font-black text-gray-900 mb-2 tracking-tight">{stats.customers.newThisPeriod}</p>
+                                        <p className="text-xs text-gray-600 font-medium">Yeni kayıt sayısı</p>
                                     </div>
                                 </div>
-                                
-                                <div className="p-4 bg-gradient-to-br from-purple-50 to-purple-100 rounded-lg border border-purple-200 cursor-pointer hover:shadow-md hover:scale-[1.01] transition-all duration-300 active:scale-[0.99]" onClick={handleActiveCustomersClick}>
-                                    <div className="flex items-center justify-between">
-                                        <div>
-                                            <p className="text-xs font-semibold text-purple-700 mb-1">AKTİF MÜŞTERİ</p>
-                                            <p className="text-xl font-bold text-purple-900 mb-1">{stats.customers.active}</p>
-                                            <p className="text-xs text-purple-600">DETAYLARI GÖRMEK İÇİN TIKLAYIN</p>
-                                        </div>
-                                        <div className="p-2 bg-purple-200 rounded-lg">
-                                            <Users className="w-5 h-5 text-purple-700" />
-                                        </div>
+
+                                <div className="group relative overflow-hidden cursor-pointer" onClick={handleActiveCustomersClick}>
+                                    <div className="absolute inset-0 bg-primary-50 rounded-xl"></div>
+                                    <div className="relative p-5 bg-white rounded-xl border border-gray-200 shadow-md hover:shadow-xl transition-all duration-300 hover:scale-[1.02] active:scale-[0.98] hover:border-primary-300">
+                                        <p className="text-sm font-bold text-gray-700 mb-2 tracking-wide">AKTİF MÜŞTERİ</p>
+                                        <p className="text-3xl font-black text-gray-900 mb-2 tracking-tight">{stats.customers.active}</p>
+                                        <p className="text-xs text-gray-600 font-medium">Aktif müşteri sayısı</p>
+                                        <p className="text-xs text-primary-600 mt-1 font-medium">DETAYLARI GÖRMEK İÇİN TIKLAYIN</p>
                                     </div>
                                 </div>
                             </div>
@@ -415,52 +401,38 @@ const Dashboard = () => {
 
             case 'warehouse':
                 return (
-                    <div className="space-y-4">
-                        <div className="bg-white p-4 rounded-lg border border-gray-200 shadow-md hover:shadow-lg transition-all duration-300">
-                            <div className="flex items-center mb-4">
-                                <div className="p-2 bg-green-100 rounded-lg mr-3">
-                                    <Package className="w-5 h-5 text-green-600" />
-                                </div>
-                                <div>
-                                    <h2 className="text-lg font-bold text-gray-900">Ürün Yönetimi</h2>
-                                    <p className="text-xs text-gray-600">Stok durumu ve ürün istatistikleri</p>
-                                </div>
+                    <div className="space-y-6">
+                        <div className="bg-white p-6 rounded-2xl border border-gray-200 shadow-lg hover:shadow-xl transition-all duration-300 hover:-translate-y-1">
+                            <div className="mb-6">
+                                <h2 className="text-2xl font-black text-gray-900 mb-2 tracking-tight">ÜRÜN YÖNETİMİ</h2>
+                                <p className="text-sm text-gray-600 font-medium">Stok durumu ve ürün istatistikleri</p>
                             </div>
-                            
-                            <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-                                <div className="p-4 bg-gradient-to-br from-blue-50 to-blue-100 rounded-lg border border-blue-200 hover:shadow-md transition-all duration-300">
-                                    <div className="flex items-center justify-between">
-                                        <div>
-                                            <p className="text-xs font-semibold text-blue-700 mb-1">Toplam Ürün</p>
-                                            <p className="text-xl font-bold text-blue-900">{stats.products.total}</p>
-                                        </div>
-                                        <div className="p-2 bg-blue-200 rounded-lg">
-                                            <Package className="w-5 h-5 text-blue-700" />
-                                        </div>
+
+                            <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+                                <div className="group relative overflow-hidden">
+                                    <div className="absolute inset-0 bg-primary-50 rounded-xl"></div>
+                                    <div className="relative p-5 bg-white rounded-xl border border-gray-200 shadow-md hover:shadow-xl transition-all duration-300 hover:scale-[1.02] hover:border-primary-300">
+                                        <p className="text-sm font-bold text-gray-700 mb-2 tracking-wide">TOPLAM ÜRÜN</p>
+                                        <p className="text-3xl font-black text-gray-900 mb-2 tracking-tight">{stats.products.total}</p>
+                                        <p className="text-xs text-gray-600 font-medium">Toplam ürün çeşidi</p>
                                     </div>
                                 </div>
-                                
-                                <div className="p-4 bg-gradient-to-br from-orange-50 to-orange-100 rounded-lg border border-orange-200 hover:shadow-md transition-all duration-300">
-                                    <div className="flex items-center justify-between">
-                                        <div>
-                                            <p className="text-xs font-semibold text-orange-700 mb-1">Düşük Stok</p>
-                                            <p className="text-xl font-bold text-orange-900">{stats.products.lowStock}</p>
-                                        </div>
-                                        <div className="p-2 bg-orange-200 rounded-lg">
-                                            <Package className="w-5 h-5 text-orange-700" />
-                                        </div>
+
+                                <div className="group relative overflow-hidden">
+                                    <div className="absolute inset-0 bg-amber-50 rounded-xl"></div>
+                                    <div className="relative p-5 bg-white rounded-xl border border-amber-200 shadow-md hover:shadow-xl transition-all duration-300 hover:scale-[1.02] hover:border-amber-300">
+                                        <p className="text-sm font-bold text-gray-700 mb-2 tracking-wide">DÜŞÜK STOK</p>
+                                        <p className="text-3xl font-black text-gray-900 mb-2 tracking-tight">{stats.products.lowStock}</p>
+                                        <p className="text-xs text-gray-600 font-medium">Dikkat gerektiren</p>
                                     </div>
                                 </div>
-                                
-                                <div className="p-4 bg-gradient-to-br from-red-50 to-red-100 rounded-lg border border-red-200 hover:shadow-md transition-all duration-300">
-                                    <div className="flex items-center justify-between">
-                                        <div>
-                                            <p className="text-xs font-semibold text-red-700 mb-1">Stokta Yok</p>
-                                            <p className="text-xl font-bold text-red-900">{stats.products.outOfStock}</p>
-                                        </div>
-                                        <div className="p-2 bg-red-200 rounded-lg">
-                                            <Package className="w-5 h-5 text-red-700" />
-                                        </div>
+
+                                <div className="group relative overflow-hidden">
+                                    <div className="absolute inset-0 bg-red-50 rounded-xl"></div>
+                                    <div className="relative p-5 bg-white rounded-xl border border-red-200 shadow-md hover:shadow-xl transition-all duration-300 hover:scale-[1.02] hover:border-red-300">
+                                        <p className="text-sm font-bold text-gray-700 mb-2 tracking-wide">STOKTA YOK</p>
+                                        <p className="text-3xl font-black text-gray-900 mb-2 tracking-tight">{stats.products.outOfStock}</p>
+                                        <p className="text-xs text-gray-600 font-medium">Acil sipariş gerekli</p>
                                     </div>
                                 </div>
                             </div>
@@ -477,21 +449,28 @@ const Dashboard = () => {
         return (
             <div className="min-h-screen bg-gray-50 flex items-center justify-center">
                 <div className="text-center">
-                    <div className="relative">
-                        <div className="animate-spin rounded-full h-16 w-16 border-4 border-blue-200 border-t-blue-600 mx-auto"></div>
+                    <div className="relative mb-6">
+                        <div className="animate-spin rounded-full h-20 w-20 border-4 border-gray-200 border-t-primary-600 mx-auto shadow-2xl"></div>
                         <div className="absolute inset-0 flex items-center justify-center">
-                            <div className="w-8 h-8 bg-blue-600 rounded-full animate-pulse"></div>
+                            <div className="w-10 h-10 bg-primary-600 rounded-full animate-pulse shadow-lg"></div>
                         </div>
                     </div>
-                    <p className="mt-4 text-lg font-semibold text-gray-700">Dashboard yükleniyor...</p>
-                    <p className="mt-2 text-sm text-gray-500">Verileriniz hazırlanıyor</p>
+                    <h3 className="text-2xl font-bold text-gray-900 mb-2">
+                        Dashboard Yükleniyor
+                    </h3>
+                    <p className="text-gray-600 font-medium">Verileriniz hazırlanıyor, lütfen bekleyin...</p>
+                    <div className="flex items-center justify-center mt-4 space-x-1">
+                        <div className="w-2 h-2 bg-primary-600 rounded-full animate-bounce" style={{ animationDelay: '0ms' }}></div>
+                        <div className="w-2 h-2 bg-primary-700 rounded-full animate-bounce" style={{ animationDelay: '150ms' }}></div>
+                        <div className="w-2 h-2 bg-primary-600 rounded-full animate-bounce" style={{ animationDelay: '300ms' }}></div>
+                    </div>
                 </div>
             </div>
         );
     }
 
     return (
-        <div className="min-h-screen bg-gradient-to-br from-gray-50 via-blue-50 to-indigo-50 text-gray-900">
+        <div className="min-h-screen bg-gray-50 text-gray-900">
             <PageToolbar
                 subtitle={getDateRangeText()}
                 right={
@@ -554,9 +533,70 @@ const Dashboard = () => {
                         <ChevronRight className="w-5 h-5" />
                     </button>
                 </div>
+                <div className="flex items-center gap-2 mt-2 lg:mt-0">
+                    <button
+                        onClick={() => {
+                            const today = new Date();
+                            today.setHours(0, 0, 0, 0);
+                            setStartDate(today);
+                            const end = new Date(today);
+                            end.setHours(23, 59, 59, 999);
+                            setEndDate(end);
+                        }}
+                        className="px-3 py-1 text-xs font-medium text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-50 transition-colors"
+                    >
+                        Bugün
+                    </button>
+                    <button
+                        onClick={() => {
+                            const today = new Date();
+                            const startOfWeek = new Date(today);
+                            startOfWeek.setDate(today.getDate() - today.getDay());
+                            startOfWeek.setHours(0, 0, 0, 0);
+                            setStartDate(startOfWeek);
+
+                            const endOfWeek = new Date(startOfWeek);
+                            endOfWeek.setDate(startOfWeek.getDate() + 6);
+                            endOfWeek.setHours(23, 59, 59, 999);
+                            setEndDate(endOfWeek);
+                        }}
+                        className="px-3 py-1 text-xs font-medium text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-50 transition-colors"
+                    >
+                        Bu Hafta
+                    </button>
+                    <button
+                        onClick={() => {
+                            const today = new Date();
+                            const startOfMonth = new Date(today.getFullYear(), today.getMonth(), 1);
+                            startOfMonth.setHours(0, 0, 0, 0);
+                            setStartDate(startOfMonth);
+
+                            const endOfMonth = new Date(today.getFullYear(), today.getMonth() + 1, 0);
+                            endOfMonth.setHours(23, 59, 59, 999);
+                            setEndDate(endOfMonth);
+                        }}
+                        className="px-3 py-1 text-xs font-medium text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-50 transition-colors"
+                    >
+                        Bu Ay
+                    </button>
+                    <button
+                        onClick={() => {
+                            const startOfYear = new Date(new Date().getFullYear(), 0, 1);
+                            startOfYear.setHours(0, 0, 0, 0);
+                            setStartDate(startOfYear);
+
+                            const endOfYear = new Date(new Date().getFullYear(), 11, 31);
+                            endOfYear.setHours(23, 59, 59, 999);
+                            setEndDate(endOfYear);
+                        }}
+                        className="px-3 py-1 text-xs font-medium text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-50 transition-colors"
+                    >
+                        Tümü
+                    </button>
+                </div>
             </PageToolbar>
 
-            <div className="px-2 py-4">
+            <div className="px-4 py-4">
                 {getDashboardContent()}
 
                 <DashboardModals
