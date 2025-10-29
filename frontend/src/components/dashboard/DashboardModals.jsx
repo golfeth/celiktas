@@ -2,8 +2,6 @@ import React from 'react';
 import {
     X,
     Phone,
-    Mail,
-    Calendar,
     Activity,
     ArrowUpRight,
     ArrowDownRight,
@@ -80,25 +78,6 @@ const DashboardModals = ({
                                     </p>
                                 </div>
                                 <div className="flex items-center gap-2">
-                                    <button
-                                        onClick={() => {
-                                            const csvContent = "data:text/csv;charset=utf-8,"
-                                                + "Ad Soyad,Telefon,E-posta,Son İşlem Tarihi,Toplam Bakiye (₺)\n"
-                                                + activeCustomers.map(c =>
-                                                    `"${displayUpperCase(c.name)}","${displayUpperCase(c.phone || '')}","${c.email || ''}","${new Date(c.last_transaction_date).toLocaleDateString('tr-TR')}",${(c.total_balance || 0).toFixed(2)}`
-                                                  ).join('\n');
-                                            const encodedUri = encodeURI(csvContent);
-                                            const link = document.createElement("a");
-                                            link.setAttribute("href", encodedUri);
-                                            link.setAttribute("download", "aktif-musteriler.csv");
-                                            document.body.appendChild(link);
-                                            link.click();
-                                            document.body.removeChild(link);
-                                        }}
-                                        className="px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 text-sm font-medium transition-colors"
-                                    >
-                                        CSV Export
-                                    </button>
                                     <button
                                         onClick={() => setShowActiveCustomersModal(false)}
                                         className="text-gray-400 hover:text-gray-600 transition-colors"
@@ -328,29 +307,6 @@ const DashboardModals = ({
                                     </p>
                                 </div>
                                 <div className="flex items-center gap-2">
-                                    <button
-                                        onClick={() => {
-                                            const csvContent = "data:text/csv;charset=utf-8,"
-                                                + "Ürün Adı,Marka,Stok (adet),Satılan (adet),Alış Fiyatı (₺),Satış Fiyatı (₺),Kar (₺),Kar Marjı (%)\n"
-                                                + (dashboardData.productProfits?.products || []).map(p => {
-                                                    const costPrice = p.unitCost || 0;
-                                                    const salePrice = p.unitPrice || 0;
-                                                    const profit = p.profit || 0;
-                                                    const profitMargin = p.profitMargin || 0;
-                                                    return `"${p.name}","${p.brand || ''}",${p.stock || 0},${p.quantity || 0},${costPrice.toFixed(2)},${salePrice.toFixed(2)},${profit.toFixed(2)},${profitMargin.toFixed(1)}`;
-                                                  }).join('\n');
-                                            const encodedUri = encodeURI(csvContent);
-                                            const link = document.createElement("a");
-                                            link.setAttribute("href", encodedUri);
-                                            link.setAttribute("download", "kar-analizi.csv");
-                                            document.body.appendChild(link);
-                                            link.click();
-                                            document.body.removeChild(link);
-                                        }}
-                                        className="px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 text-sm font-medium transition-colors"
-                                    >
-                                        CSV Export
-                                    </button>
                                     <button
                                         onClick={() => setShowProfitModal(false)}
                                         className="text-gray-400 hover:text-gray-600 transition-colors"
@@ -914,25 +870,6 @@ const DashboardModals = ({
                                 </div>
                                 <div className="flex items-center gap-2">
                                     <button
-                                        onClick={() => {
-                                            const csvContent = "data:text/csv;charset=utf-8,"
-                                                + "Ürün Adı,Miktar (adet),Birim Fiyat (₺),Toplam Tutar (₺)\n"
-                                                + soldProducts.map(p =>
-                                                    `"${p.name}",${p.quantity},${(p.price || 0).toFixed(2)},${(p.quantity * (p.price || 0)).toFixed(2)}`
-                                                  ).join('\n');
-                                            const encodedUri = encodeURI(csvContent);
-                                            const link = document.createElement("a");
-                                            link.setAttribute("href", encodedUri);
-                                            link.setAttribute("download", "satis-raporu.csv");
-                                            document.body.appendChild(link);
-                                            link.click();
-                                            document.body.removeChild(link);
-                                        }}
-                                        className="px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 text-sm font-medium transition-colors"
-                                    >
-                                        CSV Export
-                                    </button>
-                                    <button
                                         onClick={() => setShowSoldQuantityModal(false)}
                                         className="text-gray-400 hover:text-gray-600 transition-colors"
                                     >
@@ -1047,25 +984,6 @@ const DashboardModals = ({
                                     </p>
                                 </div>
                                 <div className="flex items-center gap-2">
-                                    <button
-                                        onClick={() => {
-                                            const csvContent = "data:text/csv;charset=utf-8,"
-                                                + "Ürün Adı,Plaka,Satılan Miktar (adet)\n"
-                                                + carSoldProducts.map(item =>
-                                                    `"${item.productName}","${item.carPlate}",${item.quantity}`
-                                                  ).join('\n');
-                                            const encodedUri = encodeURI(csvContent);
-                                            const link = document.createElement("a");
-                                            link.setAttribute("href", encodedUri);
-                                            link.setAttribute("download", "arac-satis-raporu.csv");
-                                            document.body.appendChild(link);
-                                            link.click();
-                                            document.body.removeChild(link);
-                                        }}
-                                        className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 text-sm font-medium transition-colors"
-                                    >
-                                        CSV Export
-                                    </button>
                                     <button
                                         onClick={() => setShowCarSoldQuantityModal(false)}
                                         className="text-gray-400 hover:text-gray-600 transition-colors"

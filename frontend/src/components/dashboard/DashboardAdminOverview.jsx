@@ -237,7 +237,7 @@ const DashboardAdminOverview = ({
 
                                 {/* Gelen */}
                                 <div className="mb-5">
-                                    <h5 className="text-sm font-bold text-gray-700 mb-3 tracking-wide">GELEN</h5>
+                                    <h5 className="text-sm font-bold text-gray-700 mb-3 tracking-wide">GELİR</h5>
                                     <div className="space-y-2.5">
                                         {(serviceData.income || []).map((item, index) => (
                                             <div key={item.id} className="flex items-center justify-between p-3 bg-white rounded-xl border border-gray-200 shadow-sm hover:shadow-md transition-all duration-200">
@@ -254,7 +254,7 @@ const DashboardAdminOverview = ({
 
                                 {/* Giden */}
                                 <div>
-                                    <h5 className="text-sm font-bold text-gray-700 mb-3 tracking-wide">GİDEN</h5>
+                                    <h5 className="text-sm font-bold text-gray-700 mb-3 tracking-wide">GİDER</h5>
                                     <div className="space-y-2.5">
                                         {(serviceData.expenses || []).map((item, index) => (
                                             <div key={item.id} className="flex items-center justify-between p-3 bg-white rounded-xl border border-gray-200 shadow-sm hover:shadow-md transition-all duration-200">
@@ -263,7 +263,7 @@ const DashboardAdminOverview = ({
                                             </div>
                                         ))}
                                         <div className="flex items-center justify-between p-3 bg-red-50 rounded-xl border-2 border-red-200 shadow-sm">
-                                            <span className="text-sm font-bold text-gray-800">TOPLAM SERVİS GİDERİ</span>
+                                            <span className="text-sm font-bold text-gray-800">SERVİS GİDERİ</span>
                                             <span className="font-bold text-lg text-red-600">-{getTotalAmount(serviceData.expenses || []).toLocaleString('tr-TR', { minimumFractionDigits: 0 })} ₺</span>
                                         </div>
                                     </div>
@@ -278,7 +278,7 @@ const DashboardAdminOverview = ({
 
                                 {/* Kasa Gelen */}
                                 <div className="mb-5">
-                                    <h5 className="text-sm font-bold text-gray-700 mb-3 tracking-wide">KASA GELEN</h5>
+                                    <h5 className="text-sm font-bold text-gray-700 mb-3 tracking-wide">KASA GELİR</h5>
                                     <div className="space-y-2.5">
                                         <div className="flex items-center justify-between p-3 bg-white rounded-xl border border-gray-200 shadow-sm hover:shadow-md transition-all duration-200">
                                             <span className="text-sm font-medium text-gray-700">Müşteri Ödemeleri</span>
@@ -289,7 +289,7 @@ const DashboardAdminOverview = ({
                                             <span className="font-bold text-green-600">{(dashboardData.dailyCashFlow.cashSalesIncome || 0).toLocaleString('tr-TR', { minimumFractionDigits: 0 })} ₺</span>
                                         </div>
                                         <div className="flex items-center justify-between p-3 bg-green-50 rounded-xl border-2 border-green-200 shadow-sm">
-                                            <span className="text-sm font-bold text-gray-800">TOPLAM KASA GELEN</span>
+                                            <span className="text-sm font-bold text-gray-800">TOPLAM KASA GELİRİ</span>
                                             <span className="font-bold text-lg text-green-600">{(dashboardData.dailyCashFlow.cashIncome || 0).toLocaleString('tr-TR', { minimumFractionDigits: 0 })} ₺</span>
                                         </div>
                                     </div>
@@ -297,7 +297,7 @@ const DashboardAdminOverview = ({
 
                                 {/* Kasa Giden */}
                                 <div>
-                                    <h5 className="text-sm font-bold text-gray-700 mb-3 tracking-wide">KASA GİDEN</h5>
+                                    <h5 className="text-sm font-bold text-gray-700 mb-3 tracking-wide">KASA GİDER</h5>
                                     <div className="space-y-2.5">
                                         {cashExpenses.length > 0 ? (
                                             <>
@@ -314,7 +314,7 @@ const DashboardAdminOverview = ({
                                                     ))}
                                                 </div>
                                                 <div className="flex items-center justify-between p-3 bg-red-50 rounded-xl border-2 border-red-200 shadow-sm">
-                                                    <span className="text-sm font-bold text-gray-800">TOPLAM KASA GİDEN</span>
+                                                    <span className="text-sm font-bold text-gray-800">KASA GİDERİ</span>
                                                     <span className="font-bold text-lg text-red-600">-{getTotalAmount(cashExpenses).toLocaleString('tr-TR', { minimumFractionDigits: 0 })} ₺</span>
                                                 </div>
                                             </>
@@ -389,11 +389,10 @@ const DashboardAdminOverview = ({
     if (section === 'financial-summary') {
         return (
             <>
-                {/* Günlük Finansal Özet */}
+                {/* Günlük Rapor */}
                 <div className="bg-white p-6 rounded-2xl border border-gray-200 shadow-lg hover:shadow-xl transition-all duration-300 hover:-translate-y-1">
                     <div className="mb-6">
-                        <h2 className="text-2xl font-black text-gray-900 mb-2 tracking-tight">FİNANSAL ÖZET</h2>
-                        <p className="text-sm text-gray-600 font-medium">Günlük, haftalık, aylık ve yıllık ciro bilgileri</p>
+                        <h2 className="text-2xl font-black text-gray-900 mb-2 tracking-tight">RAPOR</h2>
                     </div>
 
                     <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">

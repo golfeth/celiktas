@@ -352,7 +352,7 @@ const Dashboard = () => {
                             section="cashflow"
                         />
 
-                        {/* Finansal Özet - Tam Genişlik */}
+                        {/* Rapor - Tam Genişlik */}
                         <DashboardAdminOverview
                             dashboardData={dashboardData}
                             stats={stats}
@@ -459,23 +459,19 @@ const Dashboard = () => {
 
     if (loading) {
         return (
-            <div className="min-h-screen bg-gray-50 flex items-center justify-center">
-                <div className="text-center">
-                    <div className="relative mb-6">
-                        <div className="animate-spin rounded-full h-20 w-20 border-4 border-gray-200 border-t-primary-600 mx-auto shadow-2xl"></div>
-                        <div className="absolute inset-0 flex items-center justify-center">
-                            <div className="w-10 h-10 bg-primary-600 rounded-full animate-pulse shadow-lg"></div>
+            <div className="min-h-screen bg-gray-50 flex items-center justify-center p-4">
+                <div className="bg-white p-8 rounded-2xl shadow-xl border border-gray-200 text-center max-w-md w-full">
+                    <div className="flex justify-center mb-6">
+                        <div className="relative">
+                            <div className="w-16 h-16 border-4 border-gray-200 border-t-blue-600 rounded-full animate-spin"></div>
                         </div>
                     </div>
-                    <h3 className="text-2xl font-bold text-gray-900 mb-2">
-                        Dashboard Yükleniyor
+                    <h3 className="text-xl font-bold text-gray-900 mb-2">
+                        Yükleniyor
                     </h3>
-                    <p className="text-gray-600 font-medium">Verileriniz hazırlanıyor, lütfen bekleyin...</p>
-                    <div className="flex items-center justify-center mt-4 space-x-1">
-                        <div className="w-2 h-2 bg-primary-600 rounded-full animate-bounce" style={{ animationDelay: '0ms' }}></div>
-                        <div className="w-2 h-2 bg-primary-700 rounded-full animate-bounce" style={{ animationDelay: '150ms' }}></div>
-                        <div className="w-2 h-2 bg-primary-600 rounded-full animate-bounce" style={{ animationDelay: '300ms' }}></div>
-                    </div>
+                    <p className="text-gray-600 text-sm">
+                        Veriler getiriliyor...
+                    </p>
                 </div>
             </div>
         );
