@@ -415,11 +415,8 @@ const DashboardAdminOverview = ({
                         </div>
                     </div>
 
-                    {/* Financial Summary Tabs */}
-                    {((dashboardData.financialSummary?.daily?.dailyData && dashboardData.financialSummary.daily.dailyData.length > 0) ||
-                      (dashboardData.financialSummary?.weekly?.dailyData && dashboardData.financialSummary.weekly.dailyData.length > 0) ||
-                      (dashboardData.financialSummary?.monthly?.dailyData && dashboardData.financialSummary.monthly.dailyData.length > 0)) && (
-                        <div className="bg-white rounded-2xl border border-gray-200 shadow-md overflow-hidden mb-8">
+                    {/* Financial Summary Tabs - Always Visible */}
+                    <div className="bg-white rounded-2xl border border-gray-200 shadow-md overflow-hidden mb-8">
                             <div className="bg-gradient-to-r from-gray-50 to-gray-100 px-6 py-4 border-b border-gray-200">
                                 <h3 className="text-lg font-bold text-gray-900 flex items-center gap-2">
                                     <BarChart3 className="w-5 h-5 text-primary-600" />
@@ -609,7 +606,7 @@ const DashboardAdminOverview = ({
                                 </table>
                             </div>
                         </div>
-                    )}
+                    </div>
 
                     {/* Summary Cards */}
                     <div className="grid grid-cols-1 md:grid-cols-3 xl:grid-cols-5 gap-6 mb-8">
@@ -634,7 +631,7 @@ const DashboardAdminOverview = ({
                                     <Calendar className="w-6 h-6 text-blue-600" />
                                 </div>
                                 <div className="space-y-1 max-h-96 overflow-y-auto pr-2">
-                                    {dashboardData.financialSummary?.daily?.dailyData && dashboardData.financialSummary.daily.dailyData.length > 0 ? (
+                                    {(dashboardData.financialSummary?.daily?.dailyData && dashboardData.financialSummary.daily.dailyData.length > 0) ? (
                                         dashboardData.financialSummary.daily.dailyData
                                             .sort((a, b) => new Date(b.date) - new Date(a.date))
                                             .slice(0, 7)
@@ -684,7 +681,8 @@ const DashboardAdminOverview = ({
                                     ) : (
                                         <div className="text-center py-12 text-blue-600/80 text-sm">
                                             <Calendar className="w-12 h-12 mx-auto mb-3 opacity-50" />
-                                            Henüz veri bulunamadı
+                                            <p className="text-sm text-blue-700/80">Veri bulunamadı</p>
+                                            <p className="text-xs text-blue-600/60 mt-1">Sistem her gece otomatik veri toplar</p>
                                         </div>
                                     )}
                                 </div>
@@ -803,18 +801,7 @@ const DashboardAdminOverview = ({
                         </div>
                     </div>
 
-                    {/* Empty State */}
-                    {(!dashboardData.financialSummary?.daily?.dailyData || dashboardData.financialSummary.daily.dailyData.length === 0) &&
-                     (!dashboardData.financialSummary?.weekly?.dailyData || dashboardData.financialSummary.weekly.dailyData.length === 0) &&
-                     (!dashboardData.financialSummary?.monthly?.dailyData || dashboardData.financialSummary.monthly.dailyData.length === 0) && (
-                        <div className="bg-gray-50 rounded-2xl border border-dashed border-gray-300 p-12 text-center">
-                            <BarChart3 className="w-16 h-16 text-gray-400 mx-auto mb-4" />
-                            <h3 className="text-lg font-medium text-gray-900 mb-2">Henüz rapor verisi bulunmuyor</h3>
-                            <p className="text-sm text-gray-600">
-                                Günlük, haftalık ve aylık finansal özetler burada görünecek. Sistem her gece otomatik olarak veri toplar.
-                            </p>
-                        </div>
-                    )}
+                    {/* Empty State - REMOVED: Cards are always visible */}
                 </div>
             </>
         );

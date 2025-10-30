@@ -14,6 +14,7 @@ import TransactionTracking from './pages/TransactionTracking';
 import Cars from './pages/Cars';
 import Settings from './pages/Settings';
 import Bonuses from './pages/Bonuses';
+import Debug from './pages/Debug';
 
 // Protected Route component (currently unused but kept for future use)
 // const ProtectedRoute = ({ children }) => {
@@ -202,6 +203,17 @@ const AppRoutes = () => {
           <PermissionRoute permission="settings">
             <Layout pageTitle="Çalışan Primleri">
               <Bonuses />
+            </Layout>
+          </PermissionRoute>
+        }
+      />
+
+      <Route
+        path="/debug"
+        element={
+          <PermissionRoute permission="settings">
+            <Layout pageTitle="Debug">
+              <Debug />
             </Layout>
           </PermissionRoute>
         }

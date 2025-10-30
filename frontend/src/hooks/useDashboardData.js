@@ -163,6 +163,7 @@ const useDashboardData = (userRole, showError) => {
                 }));
             } catch (summaryError) {
                 console.error('Error fetching financial summary:', summaryError);
+                showError('Finansal rapor verileri yüklenemedi: ' + (summaryError.message || 'Bilinmeyen hata'));
             }
 
             // Directly use serviceData from dashboardSummary
@@ -183,6 +184,22 @@ const useDashboardData = (userRole, showError) => {
         } catch (error) {
             console.error('Admin dashboard data fetch error:', error);
             showError('Admin dashboard verileri yüklenemedi: ' + (error.message || 'Bilinmeyen hata'));
+            // Also set empty state to prevent undefined errors
+            setDashboardData({
+                dailyCashFlow: { income: 0, expenses: 0, netFlow: 0, transactions: [] },
+                productProfits: { totalProfit: 0, profitMargin: 0, products: [] },
+                revenue: { daily: 0, weekly: 0, monthly: 0, growth: 0 },
+                expenses: { daily: 0, weekly: 0, monthly: 0, categories: [] },
+                systemFlows: { sales: [], payments: [], transfers: [], returns: [] },
+                expenseData: [],
+                financialSummary: {
+                    daily: { totalIncome: 0, totalExpense: 0, netAmount: 0, dailyData: [] },
+                    weekly: { totalIncome: 0, totalExpense: 0, netAmount: 0, dailyData: [] },
+                    monthly: { totalIncome: 0, totalExpense: 0, netAmount: 0, dailyData: [] },
+                    yearly: { totalIncome: 0, totalExpense: 0, netAmount: 0, dailyData: [] }
+                }
+            });
+            setServiceData({ income: [], expenses: [] });
         }
     }, [showError]);
 
