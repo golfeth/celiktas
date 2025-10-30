@@ -1009,7 +1009,8 @@ export const customersAPI = {
           customer_id,
           customers!inner(
             id,
-            name,
+            first_name,
+            last_name,
             phone,
             email,
             balance,
@@ -1025,8 +1026,11 @@ export const customersAPI = {
       const customerMap = new Map();
       operations.forEach(op => {
         if (op.customers && !customerMap.has(op.customer_id)) {
+          // Combine first_name and last_name into name
+          const fullName = `${op.customers.first_name || ''} ${op.customers.last_name || ''}`.trim();
           customerMap.set(op.customer_id, {
             ...op.customers,
+            name: fullName,  // Add the combined name field
             lastOperationDate: op.created_at
           });
         }
