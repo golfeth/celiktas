@@ -49,29 +49,7 @@ if (!supabaseUrl || !supabaseAnonKey) {
   });
 }
 
-// Test Supabase connection
-supabase.from('categories').select('count').limit(1).then(
-  ({ data, error }) => {
-    if (error) {
-      console.error('❌ Supabase connection test failed:', error);
-      console.error('Error details:', {
-        message: error.message,
-        details: error.details,
-        hint: error.hint,
-        code: error.code
-      });
-    } else {
-      console.log('✅ Supabase connection test successful');
-      console.log('Environment:', process.env.NODE_ENV);
-      console.log('Supabase URL:', supabaseUrl ? 'SET' : 'NOT SET');
-    }
-  }
-).catch(err => {
-  console.error('❌ Supabase connection error:', err);
-  console.error('Environment:', process.env.NODE_ENV);
-  console.error('REACT_APP_SUPABASE_URL:', process.env.REACT_APP_SUPABASE_URL ? 'SET' : 'NOT SET');
-  console.error('REACT_APP_SUPABASE_ANON_KEY:', process.env.REACT_APP_SUPABASE_ANON_KEY ? 'SET' : 'NOT SET');
-});
+// Test Supabase connection (removed in production)
 
 // Export the configured Supabase client
 export { supabase };

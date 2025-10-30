@@ -162,7 +162,6 @@ const useDashboardData = (userRole, showError) => {
                     }
                 }));
             } catch (summaryError) {
-                console.error('Error fetching financial summary:', summaryError);
                 showError('Finansal rapor verileri yüklenemedi: ' + (summaryError.message || 'Bilinmeyen hata'));
             }
 
@@ -182,7 +181,6 @@ const useDashboardData = (userRole, showError) => {
                 }))
             });
         } catch (error) {
-            console.error('Admin dashboard data fetch error:', error);
             showError('Admin dashboard verileri yüklenemedi: ' + (error.message || 'Bilinmeyen hata'));
             // Also set empty state to prevent undefined errors
             setDashboardData({
@@ -215,12 +213,9 @@ const useDashboardData = (userRole, showError) => {
             try {
                 customerStats = await customersAPI.getStats({
                     startDate: startDate,
-                    endDate: endDate,
-                    _t: Date.now()
+                    endDate: endDate
                 });
-                console.log('Customer stats received:', customerStats);
             } catch (error) {
-                console.error('Customer stats error:', error);
                 showError('Müşteri istatistikleri yüklenemedi: ' + (error.message || 'Bilinmeyen hata'));
             }
 
@@ -230,7 +225,7 @@ const useDashboardData = (userRole, showError) => {
                     endDate: endDate
                 });
             } catch (error) {
-                console.error('Product stats error:', error);
+                // Silent fail for product stats
             }
 
             try {
@@ -238,9 +233,8 @@ const useDashboardData = (userRole, showError) => {
                     startDate: startDate,
                     endDate: endDate
                 });
-                console.log('Sales stats received:', salesStats);
             } catch (error) {
-                console.error('Sales stats error:', error);
+                // Silent fail for sales stats
             }
 
             // Update stats
@@ -266,7 +260,6 @@ const useDashboardData = (userRole, showError) => {
                 }
             };
 
-            console.log('Setting dashboard stats:', newStats);
             setStats(prevStats => ({
                 ...prevStats,
                 ...newStats
@@ -278,7 +271,7 @@ const useDashboardData = (userRole, showError) => {
             }
 
         } catch (error) {
-            console.error('Dashboard data fetch error:', error);
+            // Silent fail for dashboard data
         } finally {
             setLoading(false);
         }
