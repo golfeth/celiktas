@@ -1,7 +1,5 @@
 import React from 'react';
 import { ChevronLeft, ChevronRight, Calendar } from 'lucide-react';
-import DatePicker from 'react-datepicker';
-import { tr } from 'date-fns/locale';
 import 'react-datepicker/dist/react-datepicker.css';
 
 const PageToolbar = ({

@@ -131,9 +131,11 @@ export const getServiceDataSummary = async (params) => {
     }
 };
 
-export default {
+const serviceDataService = {
     getServiceData,
     saveServiceData,
     deleteServiceItem,
     getServiceDataSummary
 };
+
+export default serviceDataService;
