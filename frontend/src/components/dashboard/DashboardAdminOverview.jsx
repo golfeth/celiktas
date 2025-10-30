@@ -1,6 +1,6 @@
 // Dashboard component - Refactored into smaller components
 import React, { useMemo, useState } from 'react';
-import { Plus, TrendingUp, TrendingDown, Calendar, BarChart3, DollarSign, Target, Clock } from 'lucide-react';
+import { Plus, TrendingUp, TrendingDown, Calendar, BarChart3, Target, Clock } from 'lucide-react';
 
 const DashboardAdminOverview = ({
     dashboardData,
@@ -766,9 +766,8 @@ const DashboardAdminOverview = ({
                         <div className="relative overflow-hidden bg-gradient-to-br from-indigo-50 to-blue-100 rounded-2xl p-6 shadow-lg hover:shadow-xl transition-all duration-300 hover:scale-[1.02] border border-indigo-200">
                             <div className="absolute top-0 right-0 w-32 h-32 bg-indigo-300/20 rounded-full -mr-16 -mt-16"></div>
                             <div className="relative">
-                                <div className="flex items-center justify-between mb-4">
+                                <div className="mb-4">
                                     <h4 className="text-sm font-bold uppercase tracking-wide text-indigo-900">Yıllık Toplam</h4>
-                                    <DollarSign className="w-5 h-5 text-indigo-600" />
                                 </div>
                                 <div className="space-y-3">
                                     <div>
