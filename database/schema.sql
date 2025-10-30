@@ -767,10 +767,18 @@ CREATE EXTENSION IF NOT EXISTS pg_cron;
 -- Create function to schedule daily summary edge function
 DO $$
 DECLARE
-    project_url TEXT := 'https://wwhyrrcjrdcjgbyujgjg.supabase.co';
+    project_url TEXT := 'https://wfapschtpremfjtqebmz.supabase.co';
+    existing_job_id bigint;
 BEGIN
-    -- Delete existing job if it exists
-    PERFORM cron.unschedule('save-daily-summary-midnight');
+    -- Check if job exists and delete if it does
+    SELECT jobid INTO existing_job_id
+    FROM cron.job
+    WHERE jobname = 'save-daily-summary-midnight';
+
+    IF FOUND THEN
+        PERFORM cron.unschedule('save-daily-summary-midnight');
+        RAISE NOTICE 'Existing cron job removed';
+    END IF;
 
     -- Schedule the Edge Function to run at midnight every day
     PERFORM cron.schedule(
