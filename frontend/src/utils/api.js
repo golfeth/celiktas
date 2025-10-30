@@ -3254,7 +3254,8 @@ export const dashboardAPI = {
           customers(
             id,
             first_name,
-            last_name
+            last_name,
+            phone
           )
         `)
         .gte('transaction_date', startDate.toISOString().split('T')[0])
@@ -3307,6 +3308,7 @@ export const dashboardAPI = {
         return {
           id: tx.id,
           customerName: `${tx.customers?.first_name || ''} ${tx.customers?.last_name || ''}`.trim(),
+          phone: tx.customers?.phone || '',
           productName: operationDetail?.product_operations?.product_name || tx.description,
           model: operationDetail?.product_operations?.model || '',
           brand: operationDetail?.product_operations?.brand || '',

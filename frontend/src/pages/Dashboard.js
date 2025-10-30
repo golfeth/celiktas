@@ -42,8 +42,6 @@ const Dashboard = () => {
 
     // Modal state'leri
     const [showActiveCustomersModal, setShowActiveCustomersModal] = useState(false);
-    const [activeCustomers, setActiveCustomers] = useState([]);
-    const [loadingActiveCustomers, setLoadingActiveCustomers] = useState(false);
     const [showExpenseListModal, setShowExpenseListModal] = useState(false);
     const [showCashFlowModal, setShowCashFlowModal] = useState(false);
     const [showProfitModal, setShowProfitModal] = useState(false);
@@ -113,20 +111,6 @@ const Dashboard = () => {
     }, [showExpenseListModal, dashboardData.expenseData]);
 
     // Handler functions for modals
-    const handleActiveCustomersClick = async () => {
-        setShowActiveCustomersModal(true);
-        setLoadingActiveCustomers(true);
-        try {
-            const response = await dashboardAPI.getActiveCustomers();
-            setActiveCustomers(response.data || []);
-        } catch (error) {
-            console.error('Active customers fetch error:', error);
-            showError('Aktif müşteriler yüklenemedi');
-        } finally {
-            setLoadingActiveCustomers(false);
-        }
-    };
-
     const handleSoldQuantityClick = async () => {
         setShowSoldQuantityModal(true);
         await fetchSoldProducts();
@@ -397,13 +381,13 @@ const Dashboard = () => {
                                     </div>
                                 </div>
 
-                                <div className="group relative overflow-hidden cursor-pointer" onClick={handleActiveCustomersClick}>
+                                <div className="group relative overflow-hidden cursor-pointer" onClick={() => setShowActiveCustomersModal(true)}>
                                     <div className="absolute inset-0 bg-primary-50 rounded-xl"></div>
                                     <div className="relative p-5 bg-white rounded-xl border border-gray-200 shadow-md hover:shadow-xl transition-all duration-300 hover:scale-[1.02] active:scale-[0.98] hover:border-primary-300">
                                         <p className="text-sm font-bold text-gray-700 mb-2 tracking-wide">AKTİF MÜŞTERİ</p>
                                         <p className="text-3xl font-black text-gray-900 mb-2 tracking-tight">{stats.customers.active}</p>
                                         <p className="text-xs text-gray-600 font-medium">Aktif müşteri sayısı</p>
-                                        <p className="text-xs text-primary-600 mt-1 font-medium">DETAYLARI GÖRMEK İÇİN TIKLAYIN</p>
+                                        <p className="text-xs text-primary-600 mt-1 font-medium">MÜŞTERİ ÖDEMELERİNİ GÖRÜNTÜLE</p>
                                     </div>
                                 </div>
                             </div>
@@ -610,8 +594,6 @@ const Dashboard = () => {
                 <DashboardModals
                     showActiveCustomersModal={showActiveCustomersModal}
                     setShowActiveCustomersModal={setShowActiveCustomersModal}
-                    activeCustomers={activeCustomers}
-                    loadingActiveCustomers={loadingActiveCustomers}
                     showCashFlowModal={showCashFlowModal}
                     setShowCashFlowModal={setShowCashFlowModal}
                     dashboardData={dashboardData}

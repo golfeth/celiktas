@@ -1,20 +1,19 @@
 import React from 'react';
 import {
     X,
-    Phone,
+    User,
     Activity,
     ArrowUpRight,
     ArrowDownRight,
     Plus,
-    Package
+    Package,
+    CreditCard
 } from 'lucide-react';
 import { displayUpperCase } from '../../utils/textUtils';
 
 const DashboardModals = ({
     showActiveCustomersModal,
     setShowActiveCustomersModal,
-    activeCustomers,
-    loadingActiveCustomers,
     showCashFlowModal,
     setShowCashFlowModal,
     dashboardData,
@@ -70,11 +69,11 @@ const DashboardModals = ({
                             <div className="flex flex-col lg:flex-row lg:items-start lg:justify-between gap-4">
                                 <div>
                                     <h2 className="text-2xl font-semibold text-gray-900 flex items-center gap-3">
-                                        <Phone className="w-7 h-7 text-green-600" />
-                                        Aktif Müşteriler
+                                        <User className="w-7 h-7 text-blue-600" />
+                                        Müşteri Ödemeleri
                                     </h2>
                                     <p className="text-sm text-gray-500 mt-1">
-                                        Son 30 günde işlem yapmış müşterilerin detaylı listesi
+                                        Müşterilerden alınan bakiye tutarları ve detayları
                                     </p>
                                 </div>
                                 <div className="flex items-center gap-2">
@@ -89,19 +88,12 @@ const DashboardModals = ({
                         </div>
 
                         <div className="flex-1 overflow-hidden bg-gray-50">
-                            {loadingActiveCustomers ? (
-                                <div className="flex h-full items-center justify-center">
-                                    <div className="flex flex-col items-center text-gray-500">
-                                        <div className="h-10 w-10 animate-spin rounded-full border-b-2 border-green-500"></div>
-                                        <span className="mt-3 text-sm">Aktif müşteriler yükleniyor...</span>
-                                    </div>
-                                </div>
-                            ) : activeCustomers.length === 0 ? (
+                            {(dashboardData.dailyCashFlow?.transactions || []).length === 0 ? (
                                 <div className="flex h-full items-center justify-center">
                                     <div className="text-center py-12 text-gray-500">
-                                        <Phone className="h-16 w-16 mx-auto mb-4 text-gray-300" />
-                                        <p className="text-lg font-medium">Aktif müşteri bulunamadı</p>
-                                        <p className="text-sm mt-1">Son 30 günde işlem yapmış müşteri yoktur.</p>
+                                        <CreditCard className="h-16 w-16 mx-auto mb-4 text-gray-300" />
+                                        <p className="text-lg font-medium">Müşteri ödemesi bulunamadı</p>
+                                        <p className="text-sm mt-1">Bu dönemde müşteri ödemesi bulunmamaktadır.</p>
                                     </div>
                                 </div>
                             ) : (
@@ -111,48 +103,40 @@ const DashboardModals = ({
                                             <thead className="bg-gray-100">
                                                 <tr>
                                                     <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                                                        Ad Soyad
+                                                        Müşteri
                                                     </th>
                                                     <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
                                                         Telefon
                                                     </th>
-                                                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                                                        E-posta
-                                                    </th>
-                                                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                                                        Son İşlem
-                                                    </th>
                                                     <th className="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">
-                                                        Toplam Bakiye
+                                                        Tutar
+                                                    </th>
+                                                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                                                        Ödeme Tarihi
                                                     </th>
                                                 </tr>
                                             </thead>
                                             <tbody className="bg-white divide-y divide-gray-200">
-                                                {activeCustomers.map((customer, index) => (
-                                                    <tr key={customer.id} className={index % 2 === 0 ? 'bg-white' : 'bg-gray-50'}>
+                                                {dashboardData.dailyCashFlow.transactions.map((transaction, index) => (
+                                                    <tr key={index} className={index % 2 === 0 ? 'bg-white' : 'bg-gray-50'}>
                                                         <td className="px-6 py-4 whitespace-nowrap">
                                                             <div className="text-sm font-medium text-gray-900">
-                                                                {displayUpperCase(customer.name)}
+                                                                {displayUpperCase(transaction.customerName || 'Bilinmeyen Müşteri')}
                                                             </div>
                                                         </td>
                                                         <td className="px-6 py-4 whitespace-nowrap">
                                                             <div className="text-sm text-gray-600">
-                                                                {displayUpperCase(customer.phone) || '-'}
-                                                            </div>
-                                                        </td>
-                                                        <td className="px-6 py-4 whitespace-nowrap">
-                                                            <div className="text-sm text-gray-600">
-                                                                {customer.email || '-'}
-                                                            </div>
-                                                        </td>
-                                                        <td className="px-6 py-4 whitespace-nowrap">
-                                                            <div className="text-sm text-gray-600">
-                                                                {new Date(customer.last_transaction_date).toLocaleDateString('tr-TR')}
+                                                                {transaction.phone || '-'}
                                                             </div>
                                                         </td>
                                                         <td className="px-6 py-4 whitespace-nowrap text-right">
                                                             <div className="text-sm font-bold text-green-600">
-                                                                {customer.total_balance?.toLocaleString('tr-TR', { minimumFractionDigits: 2 })} ₺
+                                                                {Number(transaction.amount || 0).toLocaleString('tr-TR', { minimumFractionDigits: 2 })} ₺
+                                                            </div>
+                                                        </td>
+                                                        <td className="px-6 py-4 whitespace-nowrap">
+                                                            <div className="text-sm text-gray-600">
+                                                                {new Date(transaction.date).toLocaleDateString('tr-TR')}
                                                             </div>
                                                         </td>
                                                     </tr>
@@ -161,26 +145,18 @@ const DashboardModals = ({
                                         </table>
                                     </div>
 
-                                    {/* Özet Kartı */}
                                     <div className="p-6 bg-white border-t border-gray-200">
-                                        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                                             <div className="bg-green-50 p-4 rounded-lg border border-green-200">
-                                                <div className="text-sm font-medium text-green-600 mb-1">Toplam Aktif Müşteri</div>
-                                                <div className="text-2xl font-bold text-green-700">{activeCustomers.length} kişi</div>
-                                            </div>
-                                            <div className="bg-blue-50 p-4 rounded-lg border border-blue-200">
-                                                <div className="text-sm font-medium text-blue-600 mb-1">Toplam Bakiye</div>
-                                                <div className="text-2xl font-bold text-blue-700">
-                                                    {activeCustomers.reduce((sum, c) => sum + (c.total_balance || 0), 0).toLocaleString('tr-TR', { minimumFractionDigits: 2 })} ₺
+                                                <div className="text-sm font-medium text-green-600 mb-1">Toplam Ödeme</div>
+                                                <div className="text-2xl font-bold text-green-700">
+                                                    {dashboardData.dailyCashFlow.transactions.reduce((sum, t) => sum + Number(t.amount || 0), 0).toLocaleString('tr-TR', { minimumFractionDigits: 2 })} ₺
                                                 </div>
                                             </div>
-                                            <div className="bg-purple-50 p-4 rounded-lg border border-purple-200">
-                                                <div className="text-sm font-medium text-purple-600 mb-1">Ortalama Bakiye</div>
-                                                <div className="text-2xl font-bold text-purple-700">
-                                                    {activeCustomers.length > 0
-                                                        ? (activeCustomers.reduce((sum, c) => sum + (c.total_balance || 0), 0) / activeCustomers.length).toLocaleString('tr-TR', { minimumFractionDigits: 2 })
-                                                        : '0.00'
-                                                    } ₺
+                                            <div className="bg-blue-50 p-4 rounded-lg border border-blue-200">
+                                                <div className="text-sm font-medium text-blue-600 mb-1">Toplam İşlem</div>
+                                                <div className="text-2xl font-bold text-blue-700">
+                                                    {dashboardData.dailyCashFlow.transactions.length} adet
                                                 </div>
                                             </div>
                                         </div>

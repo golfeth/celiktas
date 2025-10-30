@@ -185,7 +185,7 @@ const DashboardAdminOverview = ({
                             </div>
                         </div>
 
-                        <div className="group relative overflow-hidden">
+                        <div className="group relative overflow-hidden cursor-pointer" onClick={() => setShowActiveCustomersModal(true)}>
                             <div className="absolute inset-0 bg-primary-50 rounded-xl"></div>
                             <div className="relative p-5 bg-white rounded-xl border border-gray-200 shadow-md hover:shadow-xl transition-all duration-300 hover:scale-[1.02] hover:border-primary-300">
                                 <p className="text-sm font-bold text-gray-700 mb-2 tracking-wide">AKTİF MÜŞTERİ</p>
@@ -193,7 +193,7 @@ const DashboardAdminOverview = ({
                                     {dashboardData.dailyCashFlow?.transactions?.length ||
                                         (dashboardData.dailyCashFlow?.cashPaymentsIncome > 0 ? 1 : 0)}
                                 </p>
-                                <p className="text-xs text-gray-600 font-medium">Aktif müşteri sayısı</p>
+                                <p className="text-xs text-gray-600 font-medium">Müşteri ödemelerini görüntüle</p>
                             </div>
                         </div>
                     </div>
