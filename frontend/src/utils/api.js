@@ -392,7 +392,7 @@ export const productsAPI = {
 
   getProductStats: async (params = {}) => {
     try {
-      const { dateRange = 'today', startDate: providedStartDate, endDate: providedEndDate } = params;
+      const { startDate: providedStartDate, endDate: providedEndDate } = params;
       
       // Use provided date range or calculate based on filter
       let startDate, endDate;
@@ -551,7 +551,7 @@ export const productsAPI = {
             console.error('Retry stock movement creation also failed:', retryError);
             // Final fallback - create a basic movement record directly
             try {
-              const { data: fallbackData, error: fallbackError } = await supabase
+              const { error: fallbackError } = await supabase
                 .from('stock_movements')
                 .insert([{
                   product_id: productId,
@@ -565,7 +565,7 @@ export const productsAPI = {
                 }])
                 .select()
                 .single();
-              
+
               if (fallbackError) {
                 console.error('Fallback stock movement creation failed:', fallbackError);
                 throw fallbackError;
@@ -4220,6 +4220,74 @@ export const dashboardAPI = {
       console.error('Update dashboard settings error:', error);
       throw error;
     }
+  },
+
+  getFinancialSummaryByPeriod: async (period = 'month') => {
+    try {
+      const today = new Date();
+      // Use yesterday as reference since edge function saves previous day's data
+      const referenceDate = new Date(today);
+      referenceDate.setDate(referenceDate.getDate() - 1);
+
+      let startDate, endDate;
+
+      if (period === 'daily') {
+        startDate = new Date(referenceDate);
+        startDate.setHours(0, 0, 0, 0);
+        endDate = new Date(referenceDate);
+        endDate.setHours(23, 59, 59, 999);
+      } else if (period === 'weekly') {
+        const startOfWeek = new Date(referenceDate);
+        startOfWeek.setDate(referenceDate.getDate() - referenceDate.getDay());
+        startOfWeek.setHours(0, 0, 0, 0);
+        startDate = startOfWeek;
+        endDate = new Date(startOfWeek);
+        endDate.setDate(startOfWeek.getDate() + 6);
+        endDate.setHours(23, 59, 59, 999);
+      } else if (period === 'monthly') {
+        startDate = new Date(referenceDate.getFullYear(), referenceDate.getMonth(), 1);
+        startDate.setHours(0, 0, 0, 0);
+        endDate = new Date(referenceDate.getFullYear(), referenceDate.getMonth() + 1, 0);
+        endDate.setHours(23, 59, 59, 999);
+      } else if (period === 'yearly') {
+        startDate = new Date(referenceDate.getFullYear(), 0, 1);
+        startDate.setHours(0, 0, 0, 0);
+        endDate = new Date(referenceDate.getFullYear(), 11, 31);
+        endDate.setHours(23, 59, 59, 999);
+      }
+
+      const startDateStr = startDate.toISOString().split('T')[0];
+      const endDateStr = endDate.toISOString().split('T')[0];
+
+      const { data, error } = await supabase
+        .from('daily_financial_summary')
+        .select('*')
+        .gte('date', startDateStr)
+        .lte('date', endDateStr)
+        .order('date', { ascending: true });
+
+      if (error) throw error;
+
+      // Calculate totals
+      const totalIncome = data.reduce((sum, day) => sum + parseFloat(day.total_income || 0), 0);
+      const totalExpense = data.reduce((sum, day) => sum + parseFloat(day.total_expense || 0), 0);
+      const netAmount = totalIncome - totalExpense;
+
+      return {
+        data: {
+          period,
+          startDate: startDateStr,
+          endDate: endDateStr,
+          totalIncome,
+          totalExpense,
+          netAmount,
+          dailyData: data || []
+        }
+      };
+    } catch (error) {
+      console.error('Get financial summary by period error:', error);
+      throw error;
+    }
   }
 };
 
@@ -4596,70 +4664,6 @@ export const employeeBonusesAPI = {
       return { data: data || [] };
     } catch (error) {
       console.error('Get daily financial summary error:', error);
-      throw error;
-    }
-  },
-
-  getFinancialSummaryByPeriod: async (period = 'month') => {
-    try {
-      const today = new Date();
-      let startDate, endDate;
-
-      if (period === 'daily') {
-        startDate = new Date(today);
-        startDate.setHours(0, 0, 0, 0);
-        endDate = new Date(today);
-        endDate.setHours(23, 59, 59, 999);
-      } else if (period === 'weekly') {
-        const startOfWeek = new Date(today);
-        startOfWeek.setDate(today.getDate() - today.getDay());
-        startOfWeek.setHours(0, 0, 0, 0);
-        startDate = startOfWeek;
-        endDate = new Date(startOfWeek);
-        endDate.setDate(startOfWeek.getDate() + 6);
-        endDate.setHours(23, 59, 59, 999);
-      } else if (period === 'monthly') {
-        startDate = new Date(today.getFullYear(), today.getMonth(), 1);
-        startDate.setHours(0, 0, 0, 0);
-        endDate = new Date(today.getFullYear(), today.getMonth() + 1, 0);
-        endDate.setHours(23, 59, 59, 999);
-      } else if (period === 'yearly') {
-        startDate = new Date(today.getFullYear(), 0, 1);
-        startDate.setHours(0, 0, 0, 0);
-        endDate = new Date(today.getFullYear(), 11, 31);
-        endDate.setHours(23, 59, 59, 999);
-      }
-
-      const startDateStr = startDate.toISOString().split('T')[0];
-      const endDateStr = endDate.toISOString().split('T')[0];
-
-      const { data, error } = await supabase
-        .from('daily_financial_summary')
-        .select('*')
-        .gte('date', startDateStr)
-        .lte('date', endDateStr)
-        .order('date', { ascending: true });
-
-      if (error) throw error;
-
-      // Calculate totals
-      const totalIncome = data.reduce((sum, day) => sum + parseFloat(day.total_income || 0), 0);
-      const totalExpense = data.reduce((sum, day) => sum + parseFloat(day.total_expense || 0), 0);
-      const netAmount = totalIncome - totalExpense;
-
-      return {
-        data: {
-          period,
-          startDate: startDateStr,
-          endDate: endDateStr,
-          totalIncome,
-          totalExpense,
-          netAmount,
-          dailyData: data || []
-        }
-      };
-    } catch (error) {
-      console.error('Get financial summary by period error:', error);
       throw error;
     }
   }

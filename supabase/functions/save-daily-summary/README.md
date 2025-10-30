@@ -10,21 +10,17 @@ At midnight each night, the function:
 3. Calculates the net amount (income - expenses)
 4. Saves this data to the `daily_financial_summary` table
 
-## Database Table Required
+## Database Setup
 
-Ensure you have the `daily_financial_summary` table in your Supabase database:
+⚠️ **IMPORTANT**: All database schema, tables, RLS policies, and cron jobs are centralized in `/database/schema.sql`.
 
-```sql
-CREATE TABLE daily_financial_summary (
-  id UUID DEFAULT gen_random_uuid() PRIMARY KEY,
-  date DATE UNIQUE NOT NULL,
-  total_income DECIMAL(15,2) DEFAULT 0,
-  total_expense DECIMAL(15,2) DEFAULT 0,
-  net_amount DECIMAL(15,2) DEFAULT 0,
-  created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
-  updated_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
-);
-```
+**Do NOT run individual SQL files**. Run the entire `/database/schema.sql` file in your Supabase SQL Editor.
+
+The schema.sql file includes:
+- Daily Financial Summary table definition
+- RLS policies for security
+- Automated cron job setup (database-level)
+- All other database objects for the application
 
 ## Deployment Instructions
 
@@ -54,45 +50,26 @@ Replace `YOUR_PROJECT_ID` with your actual Supabase project ID.
 supabase functions deploy save-daily-summary
 ```
 
-### Step 5: Set Up Scheduled Trigger (Cron Job)
+### Step 5: Database Setup
 
-You need to set up a cron job to call this function at midnight. There are two ways:
+Run the complete database schema in your Supabase SQL Editor:
 
-#### Option A: Using Supabase Dashboard
-1. Go to your Supabase Dashboard
-2. Navigate to Edge Functions
-3. Find `save-daily-summary` function
-4. Click on it and set up a schedule with cron: `0 0 * * *`
+1. Open your Supabase Dashboard
+2. Go to SQL Editor
+3. Copy the entire contents of `/database/schema.sql`
+4. Paste and run it
 
-#### Option B: Using pg_cron Extension
-
-Run this SQL in your Supabase SQL Editor:
-
-```sql
--- Enable pg_cron extension
-CREATE EXTENSION IF NOT EXISTS pg_cron;
-
--- Schedule the Edge Function to run at midnight every day
-SELECT cron.schedule(
-  'save-daily-summary-midnight',
-  '0 0 * * *',  -- Run at 00:00 (midnight) every day
-  $$
-  SELECT
-    net.http_post(
-      url:='https://YOUR_PROJECT_ID.supabase.co/functions/v1/save-daily-summary',
-      headers:='{}'::jsonb
-    );
-  $$
-);
-```
-
-Replace `YOUR_PROJECT_ID` with your actual Supabase project ID.
+This will:
+- Create all necessary tables
+- Set up RLS policies
+- Configure the automated cron job
+- Set up all database objects
 
 ### Step 6: Verify the Setup
 
 1. Check if the cron job is active:
 ```sql
-SELECT * FROM cron.job;
+SELECT * FROM cron.job WHERE jobname = 'save-daily-summary-midnight';
 ```
 
 2. View function logs (optional):
@@ -123,6 +100,15 @@ await fetch(`${supabaseUrl}/functions/v1/save-daily-summary`, {
 });
 ```
 
+## Architecture
+
+This system uses a **database-level cron job** (pg_cron extension) instead of platform-level scheduling. This provides:
+
+- Better reliability (database-controlled)
+- Direct integration with database transactions
+- Centralized configuration in schema.sql
+- No external dependencies for scheduling
+
 ## Notes
 
 - The function runs automatically at midnight every day (00:00)
@@ -130,3 +116,4 @@ await fetch(`${supabaseUrl}/functions/v1/save-daily-summary`, {
 - If a summary already exists for that date, it updates it
 - The function handles all financial data: sales, service transactions, and expenses
 - No manual intervention required once set up
+- All SQL is centralized in `/database/schema.sql` - maintain everything there!

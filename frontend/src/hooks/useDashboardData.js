@@ -1,6 +1,5 @@
-import { useState, useCallback } from 'react';
+import { useState, useCallback, useEffect } from 'react';
 import { customersAPI, productsAPI, dashboardAPI, salesAPI } from '../utils/api';
-import serviceDataService from '../services/serviceDataService';
 
 const useDashboardData = (userRole, showError) => {
     // Ana dashboard state'leri
@@ -139,22 +138,26 @@ const useDashboardData = (userRole, showError) => {
                         daily: {
                             totalIncome: dailySummary.data.totalIncome,
                             totalExpense: dailySummary.data.totalExpense,
-                            netAmount: dailySummary.data.netAmount
+                            netAmount: dailySummary.data.netAmount,
+                            dailyData: dailySummary.data.dailyData || []
                         },
                         weekly: {
                             totalIncome: weeklySummary.data.totalIncome,
                             totalExpense: weeklySummary.data.totalExpense,
-                            netAmount: weeklySummary.data.netAmount
+                            netAmount: weeklySummary.data.netAmount,
+                            dailyData: weeklySummary.data.dailyData || []
                         },
                         monthly: {
                             totalIncome: monthlySummary.data.totalIncome,
                             totalExpense: monthlySummary.data.totalExpense,
-                            netAmount: monthlySummary.data.netAmount
+                            netAmount: monthlySummary.data.netAmount,
+                            dailyData: monthlySummary.data.dailyData || []
                         },
                         yearly: {
                             totalIncome: yearlySummary.data.totalIncome,
                             totalExpense: yearlySummary.data.totalExpense,
-                            netAmount: yearlySummary.data.netAmount
+                            netAmount: yearlySummary.data.netAmount,
+                            dailyData: yearlySummary.data.dailyData || []
                         }
                     }
                 }));
@@ -263,6 +266,17 @@ const useDashboardData = (userRole, showError) => {
             setLoading(false);
         }
     }, [showError, userRole, fetchAdminDashboardData]);
+
+    // Auto-fetch data on mount for admin role
+    useEffect(() => {
+        const today = new Date();
+        const startDate = new Date(today.getFullYear(), today.getMonth(), 1);
+        const endDate = new Date(today.getFullYear(), today.getMonth() + 1, 0);
+
+        if (userRole === 'admin') {
+            fetchAdminDashboardData(startDate, endDate);
+        }
+    }, [userRole, fetchAdminDashboardData]);
 
     return {
         stats,

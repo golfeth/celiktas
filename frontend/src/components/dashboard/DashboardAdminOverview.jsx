@@ -1,6 +1,6 @@
 // Dashboard component - Refactored into smaller components
-import React, { useEffect, useMemo } from 'react';
-import { Plus } from 'lucide-react';
+import React, { useMemo, useState } from 'react';
+import { Plus, TrendingUp, TrendingDown, Calendar, BarChart3, DollarSign, Target, Clock } from 'lucide-react';
 
 const DashboardAdminOverview = ({
     dashboardData,
@@ -17,6 +17,8 @@ const DashboardAdminOverview = ({
     onCarSoldQuantityModalOpen,
     section
 }) => {
+    const [activeTab, setActiveTab] = useState('daily');
+
     // Use cashExpenses from dashboardData with memoization
     const cashExpenses = useMemo(() => {
         return dashboardData.expenseData || [];
@@ -387,115 +389,432 @@ const DashboardAdminOverview = ({
     }
 
     if (section === 'financial-summary') {
+        // Helper function to format date
+        const formatDate = (dateStr) => {
+            const date = new Date(dateStr);
+            return date.toLocaleDateString('tr-TR', { day: '2-digit', month: '2-digit', year: 'numeric' });
+        };
+
+        // Helper function to get day name
+        const getDayName = (dateStr) => {
+            const date = new Date(dateStr);
+            return date.toLocaleDateString('tr-TR', { weekday: 'short' });
+        };
+
         return (
             <>
-                {/* Günlük Rapor */}
-                <div className="bg-white p-6 rounded-2xl border border-gray-200 shadow-lg hover:shadow-xl transition-all duration-300 hover:-translate-y-1">
-                    <div className="mb-6">
-                        <h2 className="text-2xl font-black text-gray-900 mb-2 tracking-tight">RAPOR</h2>
-                    </div>
-
-                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-                        {/* Günlük */}
-                        <div className="bg-blue-50 p-5 rounded-2xl border border-blue-200 shadow-md">
-                            <h4 className="text-sm font-bold text-blue-900 mb-4 tracking-wide">GÜNLÜK</h4>
-                            <div className="space-y-3">
-                                <div>
-                                    <div className="text-xs text-gray-600 mb-1">Gelir</div>
-                                    <div className="text-lg font-bold text-green-600">
-                                        {(dashboardData.financialSummary?.daily?.totalIncome || 0).toLocaleString('tr-TR', { minimumFractionDigits: 0 })} ₺
-                                    </div>
-                                </div>
-                                <div>
-                                    <div className="text-xs text-gray-600 mb-1">Gider</div>
-                                    <div className="text-lg font-bold text-red-600">
-                                        {(dashboardData.financialSummary?.daily?.totalExpense || 0).toLocaleString('tr-TR', { minimumFractionDigits: 0 })} ₺
-                                    </div>
-                                </div>
-                                <div className="border-t border-blue-200 pt-2">
-                                    <div className="text-xs text-gray-600 mb-1">Net</div>
-                                    <div className={`text-xl font-black ${(dashboardData.financialSummary?.daily?.netAmount || 0) >= 0 ? 'text-green-600' : 'text-red-600'}`}>
-                                        {(dashboardData.financialSummary?.daily?.netAmount || 0).toLocaleString('tr-TR', { minimumFractionDigits: 0 })} ₺
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-
-                        {/* Haftalık */}
-                        <div className="bg-purple-50 p-5 rounded-2xl border border-purple-200 shadow-md">
-                            <h4 className="text-sm font-bold text-purple-900 mb-4 tracking-wide">HAFTALIK</h4>
-                            <div className="space-y-3">
-                                <div>
-                                    <div className="text-xs text-gray-600 mb-1">Gelir</div>
-                                    <div className="text-lg font-bold text-green-600">
-                                        {(dashboardData.financialSummary?.weekly?.totalIncome || 0).toLocaleString('tr-TR', { minimumFractionDigits: 0 })} ₺
-                                    </div>
-                                </div>
-                                <div>
-                                    <div className="text-xs text-gray-600 mb-1">Gider</div>
-                                    <div className="text-lg font-bold text-red-600">
-                                        {(dashboardData.financialSummary?.weekly?.totalExpense || 0).toLocaleString('tr-TR', { minimumFractionDigits: 0 })} ₺
-                                    </div>
-                                </div>
-                                <div className="border-t border-purple-200 pt-2">
-                                    <div className="text-xs text-gray-600 mb-1">Net</div>
-                                    <div className={`text-xl font-black ${(dashboardData.financialSummary?.weekly?.netAmount || 0) >= 0 ? 'text-green-600' : 'text-red-600'}`}>
-                                        {(dashboardData.financialSummary?.weekly?.netAmount || 0).toLocaleString('tr-TR', { minimumFractionDigits: 0 })} ₺
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-
-                        {/* Aylık */}
-                        <div className="bg-amber-50 p-5 rounded-2xl border border-amber-200 shadow-md">
-                            <h4 className="text-sm font-bold text-amber-900 mb-4 tracking-wide">AYLIK</h4>
-                            <div className="space-y-3">
-                                <div>
-                                    <div className="text-xs text-gray-600 mb-1">Gelir</div>
-                                    <div className="text-lg font-bold text-green-600">
-                                        {(dashboardData.financialSummary?.monthly?.totalIncome || 0).toLocaleString('tr-TR', { minimumFractionDigits: 0 })} ₺
-                                    </div>
-                                </div>
-                                <div>
-                                    <div className="text-xs text-gray-600 mb-1">Gider</div>
-                                    <div className="text-lg font-bold text-red-600">
-                                        {(dashboardData.financialSummary?.monthly?.totalExpense || 0).toLocaleString('tr-TR', { minimumFractionDigits: 0 })} ₺
-                                    </div>
-                                </div>
-                                <div className="border-t border-amber-200 pt-2">
-                                    <div className="text-xs text-gray-600 mb-1">Net</div>
-                                    <div className={`text-xl font-black ${(dashboardData.financialSummary?.monthly?.netAmount || 0) >= 0 ? 'text-green-600' : 'text-red-600'}`}>
-                                        {(dashboardData.financialSummary?.monthly?.netAmount || 0).toLocaleString('tr-TR', { minimumFractionDigits: 0 })} ₺
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-
-                        {/* Yıllık */}
-                        <div className="bg-indigo-50 p-5 rounded-2xl border border-indigo-200 shadow-md">
-                            <h4 className="text-sm font-bold text-indigo-900 mb-4 tracking-wide">YILLIK</h4>
-                            <div className="space-y-3">
-                                <div>
-                                    <div className="text-xs text-gray-600 mb-1">Gelir</div>
-                                    <div className="text-lg font-bold text-green-600">
-                                        {(dashboardData.financialSummary?.yearly?.totalIncome || 0).toLocaleString('tr-TR', { minimumFractionDigits: 0 })} ₺
-                                    </div>
-                                </div>
-                                <div>
-                                    <div className="text-xs text-gray-600 mb-1">Gider</div>
-                                    <div className="text-lg font-bold text-red-600">
-                                        {(dashboardData.financialSummary?.yearly?.totalExpense || 0).toLocaleString('tr-TR', { minimumFractionDigits: 0 })} ₺
-                                    </div>
-                                </div>
-                                <div className="border-t border-indigo-200 pt-2">
-                                    <div className="text-xs text-gray-600 mb-1">Net</div>
-                                    <div className={`text-xl font-black ${(dashboardData.financialSummary?.yearly?.netAmount || 0) >= 0 ? 'text-green-600' : 'text-red-600'}`}>
-                                        {(dashboardData.financialSummary?.yearly?.netAmount || 0).toLocaleString('tr-TR', { minimumFractionDigits: 0 })} ₺
-                                    </div>
-                                </div>
-                            </div>
+                {/* Modern Financial Report */}
+                <div className="bg-white p-6 rounded-2xl border border-gray-200 shadow-lg hover:shadow-xl transition-all duration-300">
+                    {/* Header */}
+                    <div className="flex items-center justify-between mb-8">
+                        <div>
+                            <h2 className="text-2xl font-black text-gray-900 mb-2 tracking-tight flex items-center gap-2">
+                                <BarChart3 className="w-7 h-7 text-primary-600" />
+                                FİNANSAL RAPORLAR
+                            </h2>
                         </div>
                     </div>
+
+                    {/* Financial Summary Tabs */}
+                    {((dashboardData.financialSummary?.daily?.dailyData && dashboardData.financialSummary.daily.dailyData.length > 0) ||
+                      (dashboardData.financialSummary?.weekly?.dailyData && dashboardData.financialSummary.weekly.dailyData.length > 0) ||
+                      (dashboardData.financialSummary?.monthly?.dailyData && dashboardData.financialSummary.monthly.dailyData.length > 0)) && (
+                        <div className="bg-white rounded-2xl border border-gray-200 shadow-md overflow-hidden mb-8">
+                            <div className="bg-gradient-to-r from-gray-50 to-gray-100 px-6 py-4 border-b border-gray-200">
+                                <h3 className="text-lg font-bold text-gray-900 flex items-center gap-2">
+                                    <BarChart3 className="w-5 h-5 text-primary-600" />
+                                    Finansal Detaylar
+                                </h3>
+                            </div>
+
+                            {/* Tabs */}
+                            <div className="flex border-b border-gray-200">
+                                <button
+                                    onClick={() => setActiveTab('daily')}
+                                    className={`flex-1 px-6 py-4 text-sm font-medium transition-colors flex items-center justify-center gap-2 ${
+                                        activeTab === 'daily'
+                                            ? 'text-blue-600 border-b-2 border-blue-600 bg-blue-50/50'
+                                            : 'text-gray-600 hover:text-gray-900 hover:bg-gray-50'
+                                    }`}
+                                >
+                                    <Calendar className="w-4 h-4" />
+                                    Günlük
+                                </button>
+                                <button
+                                    onClick={() => setActiveTab('weekly')}
+                                    className={`flex-1 px-6 py-4 text-sm font-medium transition-colors flex items-center justify-center gap-2 ${
+                                        activeTab === 'weekly'
+                                            ? 'text-purple-600 border-b-2 border-purple-600 bg-purple-50/50'
+                                            : 'text-gray-600 hover:text-gray-900 hover:bg-gray-50'
+                                    }`}
+                                >
+                                    <Target className="w-4 h-4" />
+                                    Haftalık
+                                </button>
+                                <button
+                                    onClick={() => setActiveTab('monthly')}
+                                    className={`flex-1 px-6 py-4 text-sm font-medium transition-colors flex items-center justify-center gap-2 ${
+                                        activeTab === 'monthly'
+                                            ? 'text-amber-600 border-b-2 border-amber-600 bg-amber-50/50'
+                                            : 'text-gray-600 hover:text-gray-900 hover:bg-gray-50'
+                                    }`}
+                                >
+                                    <Clock className="w-4 h-4" />
+                                    Aylık
+                                </button>
+                            </div>
+
+                            {/* Tab Content */}
+                            <div className="overflow-x-auto">
+                                <table className="w-full">
+                                    <thead className="bg-gray-50">
+                                        <tr>
+                                            <th className="px-6 py-4 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">Tarih / Dönem</th>
+                                            <th className="px-6 py-4 text-right text-xs font-semibold text-gray-600 uppercase tracking-wider">Gelir</th>
+                                            <th className="px-6 py-4 text-right text-xs font-semibold text-gray-600 uppercase tracking-wider">Gider</th>
+                                            <th className="px-6 py-4 text-right text-xs font-semibold text-gray-600 uppercase tracking-wider">Net</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody className="divide-y divide-gray-200">
+                                        {/* Daily Tab */}
+                                        {activeTab === 'daily' && dashboardData.financialSummary?.daily?.dailyData && dashboardData.financialSummary.daily.dailyData.length > 0 && (
+                                            dashboardData.financialSummary.daily.dailyData
+                                                .sort((a, b) => new Date(b.date) - new Date(a.date))
+                                                .map((day, index) => (
+                                                <tr key={day.date} className={`hover:bg-gray-50 transition-colors ${index % 2 === 0 ? 'bg-white' : 'bg-gray-50/50'}`}>
+                                                    <td className="px-6 py-4 whitespace-nowrap">
+                                                        <div className="flex flex-col">
+                                                            <span className="text-sm font-medium text-gray-900">
+                                                                {getDayName(day.date)} {formatDate(day.date)}
+                                                            </span>
+                                                        </div>
+                                                    </td>
+                                                    <td className="px-6 py-4 whitespace-nowrap text-right">
+                                                        <span className="text-sm font-semibold text-green-600">
+                                                            +{(parseFloat(day.total_income || 0)).toLocaleString('tr-TR', { minimumFractionDigits: 0 })} ₺
+                                                        </span>
+                                                    </td>
+                                                    <td className="px-6 py-4 whitespace-nowrap text-right">
+                                                        <span className="text-sm font-semibold text-red-600">
+                                                            -{(parseFloat(day.total_expense || 0)).toLocaleString('tr-TR', { minimumFractionDigits: 0 })} ₺
+                                                        </span>
+                                                    </td>
+                                                    <td className="px-6 py-4 whitespace-nowrap text-right">
+                                                        <div className="flex items-center justify-end gap-1">
+                                                            {(parseFloat(day.net_amount || 0)) >= 0 ?
+                                                                <TrendingUp className="w-4 h-4 text-green-500" /> :
+                                                                <TrendingDown className="w-4 h-4 text-red-500" />
+                                                            }
+                                                            <span className={`text-sm font-bold ${(parseFloat(day.net_amount || 0)) >= 0 ? 'text-green-600' : 'text-red-600'}`}>
+                                                                {(parseFloat(day.net_amount || 0)).toLocaleString('tr-TR', { minimumFractionDigits: 0 })} ₺
+                                                            </span>
+                                                        </div>
+                                                    </td>
+                                                </tr>
+                                            ))
+                                        )}
+
+                                        {/* Weekly Tab */}
+                                        {activeTab === 'weekly' && dashboardData.financialSummary?.weekly?.dailyData && dashboardData.financialSummary.weekly.dailyData.length > 0 && (
+                                            dashboardData.financialSummary.weekly.dailyData
+                                                .sort((a, b) => new Date(b.date) - new Date(a.date))
+                                                .slice(0, 10) // Son 10 hafta
+                                                .map((week, index) => {
+                                                    const weekDate = new Date(week.date);
+                                                    const weekStart = new Date(weekDate);
+                                                    weekStart.setDate(weekDate.getDate() - weekDate.getDay());
+                                                    const weekEnd = new Date(weekStart);
+                                                    weekEnd.setDate(weekStart.getDate() + 6);
+                                                    const weekNumber = Math.ceil((((weekStart - new Date(weekDate.getFullYear(), 0, 1)) / 86400000) + weekStart.getDay() + 1) / 7);
+
+                                                    return (
+                                                        <tr key={week.date} className={`hover:bg-gray-50 transition-colors ${index % 2 === 0 ? 'bg-white' : 'bg-gray-50/50'}`}>
+                                                            <td className="px-6 py-4 whitespace-nowrap">
+                                                                <div className="flex flex-col">
+                                                                    <span className="text-sm font-medium text-gray-900">
+                                                                        {weekNumber}. Hafta ({weekStart.toLocaleDateString('tr-TR', { day: '2-digit', month: '2-digit' })} - {weekEnd.toLocaleDateString('tr-TR', { day: '2-digit', month: '2-digit' })})
+                                                                    </span>
+                                                                </div>
+                                                            </td>
+                                                            <td className="px-6 py-4 whitespace-nowrap text-right">
+                                                                <span className="text-sm font-semibold text-green-600">
+                                                                    +{(parseFloat(week.total_income || 0)).toLocaleString('tr-TR', { minimumFractionDigits: 0 })} ₺
+                                                                </span>
+                                                            </td>
+                                                            <td className="px-6 py-4 whitespace-nowrap text-right">
+                                                                <span className="text-sm font-semibold text-red-600">
+                                                                    -{(parseFloat(week.total_expense || 0)).toLocaleString('tr-TR', { minimumFractionDigits: 0 })} ₺
+                                                                </span>
+                                                            </td>
+                                                            <td className="px-6 py-4 whitespace-nowrap text-right">
+                                                                <div className="flex items-center justify-end gap-1">
+                                                                    {(parseFloat(week.net_amount || 0)) >= 0 ?
+                                                                        <TrendingUp className="w-4 h-4 text-green-500" /> :
+                                                                        <TrendingDown className="w-4 h-4 text-red-500" />
+                                                                    }
+                                                                    <span className={`text-sm font-bold ${(parseFloat(week.net_amount || 0)) >= 0 ? 'text-green-600' : 'text-red-600'}`}>
+                                                                        {(parseFloat(week.net_amount || 0)).toLocaleString('tr-TR', { minimumFractionDigits: 0 })} ₺
+                                                                    </span>
+                                                                </div>
+                                                            </td>
+                                                        </tr>
+                                                    );
+                                                })
+                                        )}
+
+                                        {/* Monthly Tab */}
+                                        {activeTab === 'monthly' && dashboardData.financialSummary?.monthly?.dailyData && dashboardData.financialSummary.monthly.dailyData.length > 0 && (
+                                            dashboardData.financialSummary.monthly.dailyData
+                                                .sort((a, b) => new Date(b.date) - new Date(a.date))
+                                                .slice(0, 12) // Son 12 ay
+                                                .map((month, index) => {
+                                                    const monthDate = new Date(month.date);
+                                                    const monthName = monthDate.toLocaleDateString('tr-TR', { month: 'long', year: 'numeric' });
+
+                                                    return (
+                                                        <tr key={month.date} className={`hover:bg-gray-50 transition-colors ${index % 2 === 0 ? 'bg-white' : 'bg-gray-50/50'}`}>
+                                                            <td className="px-6 py-4 whitespace-nowrap">
+                                                                <div className="flex flex-col">
+                                                                    <span className="text-sm font-medium text-gray-900">
+                                                                        {monthName}
+                                                                    </span>
+                                                                </div>
+                                                            </td>
+                                                            <td className="px-6 py-4 whitespace-nowrap text-right">
+                                                                <span className="text-sm font-semibold text-green-600">
+                                                                    +{(parseFloat(month.total_income || 0)).toLocaleString('tr-TR', { minimumFractionDigits: 0 })} ₺
+                                                                </span>
+                                                            </td>
+                                                            <td className="px-6 py-4 whitespace-nowrap text-right">
+                                                                <span className="text-sm font-semibold text-red-600">
+                                                                    -{(parseFloat(month.total_expense || 0)).toLocaleString('tr-TR', { minimumFractionDigits: 0 })} ₺
+                                                                </span>
+                                                            </td>
+                                                            <td className="px-6 py-4 whitespace-nowrap text-right">
+                                                                <div className="flex items-center justify-end gap-1">
+                                                                    {(parseFloat(month.net_amount || 0)) >= 0 ?
+                                                                        <TrendingUp className="w-4 h-4 text-green-500" /> :
+                                                                        <TrendingDown className="w-4 h-4 text-red-500" />
+                                                                    }
+                                                                    <span className={`text-sm font-bold ${(parseFloat(month.net_amount || 0)) >= 0 ? 'text-green-600' : 'text-red-600'}`}>
+                                                                        {(parseFloat(month.net_amount || 0)).toLocaleString('tr-TR', { minimumFractionDigits: 0 })} ₺
+                                                                    </span>
+                                                                </div>
+                                                            </td>
+                                                        </tr>
+                                                    );
+                                                })
+                                        )}
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    )}
+
+                    {/* Summary Cards */}
+                    <div className="grid grid-cols-1 md:grid-cols-3 xl:grid-cols-5 gap-6 mb-8">
+                        {/* Weekly View - Current Week */}
+                        <div className="md:col-span-2 relative overflow-hidden bg-gradient-to-br from-blue-50 to-blue-100 rounded-2xl p-6 shadow-lg hover:shadow-xl transition-all duration-300 hover:scale-[1.01] border border-blue-200">
+                            <div className="absolute top-0 right-0 w-32 h-32 bg-blue-300/20 rounded-full -mr-16 -mt-16"></div>
+                            <div className="relative">
+                                <div className="flex items-center justify-between mb-4">
+                                    <div>
+                                        <h4 className="text-sm font-bold uppercase tracking-wide text-blue-900">Günlük Detaylar</h4>
+                                        <p className="text-xs text-blue-700/80 mt-1">
+                                            {(() => {
+                                                const today = new Date();
+                                                const dayOfWeek = today.getDay();
+                                                const monday = new Date(today);
+                                                monday.setDate(today.getDate() - dayOfWeek + (dayOfWeek === 0 ? -6 : 1));
+                                                const weekNumber = Math.ceil((((monday - new Date(today.getFullYear(), 0, 1)) / 86400000) + monday.getDay() + 1) / 7);
+                                                return `${monday.toLocaleDateString('tr-TR', { day: '2-digit', month: '2-digit' })} - ${new Date(monday.getTime() + 6 * 86400000).toLocaleDateString('tr-TR', { day: '2-digit', month: '2-digit' })} • ${new Date().getFullYear()} • ${weekNumber}. Hafta`;
+                                            })()}
+                                        </p>
+                                    </div>
+                                    <Calendar className="w-6 h-6 text-blue-600" />
+                                </div>
+                                <div className="space-y-1 max-h-96 overflow-y-auto pr-2">
+                                    {dashboardData.financialSummary?.daily?.dailyData && dashboardData.financialSummary.daily.dailyData.length > 0 ? (
+                                        dashboardData.financialSummary.daily.dailyData
+                                            .sort((a, b) => new Date(b.date) - new Date(a.date))
+                                            .slice(0, 7)
+                                            .map((day) => (
+                                                <div key={day.date} className="flex items-center justify-between p-2 rounded-lg bg-white/60 hover:bg-white/90 transition-all duration-200 hover:shadow-md group">
+                                                    <div className="flex items-center gap-3 flex-1">
+                                                        <div className="w-10 h-10 rounded-lg bg-gradient-to-br from-blue-100 to-blue-200 flex items-center justify-center">
+                                                            <span className="text-sm font-bold text-blue-800">
+                                                                {(() => {
+                                                                    const dayName = new Date(day.date).toLocaleDateString('tr-TR', { weekday: 'short' });
+                                                                    const dayNum = new Date(day.date).getDate();
+                                                                    return (
+                                                                        <>
+                                                                            <div className="text-xs">{dayName}</div>
+                                                                            <div className="text-xs font-black">{dayNum}</div>
+                                                                        </>
+                                                                    );
+                                                                })()}
+                                                            </span>
+                                                        </div>
+                                                        <div className="flex flex-col">
+                                                            <span className="text-xs font-medium text-blue-800">
+                                                                {new Date(day.date).toLocaleDateString('tr-TR', { day: 'numeric', month: 'long', year: 'numeric' })}
+                                                            </span>
+                                                            <div className="flex items-center gap-2 mt-1">
+                                                                <span className="text-xs text-gray-600">Net:</span>
+                                                                <span className="text-sm font-semibold text-blue-700">
+                                                                    {(parseFloat(day.net_amount || 0)).toLocaleString('tr-TR', { minimumFractionDigits: 0 })} ₺
+                                                                </span>
+                                                            </div>
+                                                        </div>
+                                                    </div>
+                                                    <div className="flex items-center gap-3">
+                                                        <div className="text-right">
+                                                            <div className="text-xs text-green-600">+{(parseFloat(day.total_income || 0)).toLocaleString('tr-TR', { minimumFractionDigits: 0 })} ₺</div>
+                                                            <div className="text-xs text-red-600">-{(parseFloat(day.total_expense || 0)).toLocaleString('tr-TR', { minimumFractionDigits: 0 })} ₺</div>
+                                                        </div>
+                                                        <div className="w-10 h-10 rounded-full flex items-center justify-center bg-gradient-to-br from-blue-200 to-blue-300 group-hover:from-blue-300 group-hover:to-blue-400 transition-all">
+                                                            {(parseFloat(day.net_amount || 0)) >= 0 ?
+                                                                <TrendingUp className="w-5 h-5 text-green-600" /> :
+                                                                <TrendingDown className="w-5 h-5 text-red-600" />
+                                                            }
+                                                        </div>
+                                                    </div>
+                                                </div>
+                                            ))
+                                    ) : (
+                                        <div className="text-center py-12 text-blue-600/80 text-sm">
+                                            <Calendar className="w-12 h-12 mx-auto mb-3 opacity-50" />
+                                            Henüz veri bulunamadı
+                                        </div>
+                                    )}
+                                </div>
+                            </div>
+                        </div>
+
+                        {/* Weekly Summary */}
+                        <div className="relative overflow-hidden bg-gradient-to-br from-purple-50 to-purple-100 rounded-2xl p-6 shadow-lg hover:shadow-xl transition-all duration-300 hover:scale-[1.02] border border-purple-200">
+                            <div className="absolute top-0 right-0 w-32 h-32 bg-purple-300/20 rounded-full -mr-16 -mt-16"></div>
+                            <div className="relative">
+                                <div className="flex items-center justify-between mb-4">
+                                    <h4 className="text-sm font-bold uppercase tracking-wide text-purple-900">Haftalık Toplam</h4>
+                                    <Target className="w-5 h-5 text-purple-600" />
+                                </div>
+                                <div className="space-y-3">
+                                    <div>
+                                        <div className="text-xs text-purple-700/80 mb-1">Gelir</div>
+                                        <div className="text-2xl font-bold text-purple-900">
+                                            {(dashboardData.financialSummary?.weekly?.totalIncome || 0).toLocaleString('tr-TR', { minimumFractionDigits: 0 })} ₺
+                                        </div>
+                                    </div>
+                                    <div>
+                                        <div className="text-xs text-purple-700/80 mb-1">Gider</div>
+                                        <div className="text-xl font-semibold text-purple-800">
+                                            {(dashboardData.financialSummary?.weekly?.totalExpense || 0).toLocaleString('tr-TR', { minimumFractionDigits: 0 })} ₺
+                                        </div>
+                                    </div>
+                                    <div className="border-t border-purple-300/50 pt-2">
+                                        <div className="flex items-center gap-1">
+                                            {(dashboardData.financialSummary?.weekly?.netAmount || 0) >= 0 ?
+                                                <TrendingUp className="w-4 h-4 text-green-600" /> :
+                                                <TrendingDown className="w-4 h-4 text-red-600" />
+                                            }
+                                            <div className="text-xs text-purple-700/80">Net</div>
+                                        </div>
+                                        <div className={`text-2xl font-black ${(dashboardData.financialSummary?.weekly?.netAmount || 0) >= 0 ? 'text-green-700' : 'text-red-700'}`}>
+                                            {(dashboardData.financialSummary?.weekly?.netAmount || 0).toLocaleString('tr-TR', { minimumFractionDigits: 0 })} ₺
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        {/* Monthly Summary */}
+                        <div className="relative overflow-hidden bg-gradient-to-br from-amber-50 to-orange-100 rounded-2xl p-6 shadow-lg hover:shadow-xl transition-all duration-300 hover:scale-[1.02] border border-orange-200">
+                            <div className="absolute top-0 right-0 w-32 h-32 bg-orange-300/20 rounded-full -mr-16 -mt-16"></div>
+                            <div className="relative">
+                                <div className="flex items-center justify-between mb-4">
+                                    <h4 className="text-sm font-bold uppercase tracking-wide text-orange-900">Aylık Toplam</h4>
+                                    <BarChart3 className="w-5 h-5 text-orange-600" />
+                                </div>
+                                <div className="space-y-3">
+                                    <div>
+                                        <div className="text-xs text-orange-700/80 mb-1">Gelir</div>
+                                        <div className="text-2xl font-bold text-orange-900">
+                                            {(dashboardData.financialSummary?.monthly?.totalIncome || 0).toLocaleString('tr-TR', { minimumFractionDigits: 0 })} ₺
+                                        </div>
+                                    </div>
+                                    <div>
+                                        <div className="text-xs text-orange-700/80 mb-1">Gider</div>
+                                        <div className="text-xl font-semibold text-orange-800">
+                                            {(dashboardData.financialSummary?.monthly?.totalExpense || 0).toLocaleString('tr-TR', { minimumFractionDigits: 0 })} ₺
+                                        </div>
+                                    </div>
+                                    <div className="border-t border-orange-300/50 pt-2">
+                                        <div className="flex items-center gap-1">
+                                            {(dashboardData.financialSummary?.monthly?.netAmount || 0) >= 0 ?
+                                                <TrendingUp className="w-4 h-4 text-green-600" /> :
+                                                <TrendingDown className="w-4 h-4 text-red-600" />
+                                            }
+                                            <div className="text-xs text-orange-700/80">Net</div>
+                                        </div>
+                                        <div className={`text-2xl font-black ${(dashboardData.financialSummary?.monthly?.netAmount || 0) >= 0 ? 'text-green-700' : 'text-red-700'}`}>
+                                            {(dashboardData.financialSummary?.monthly?.netAmount || 0).toLocaleString('tr-TR', { minimumFractionDigits: 0 })} ₺
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        {/* Yearly Summary */}
+                        <div className="relative overflow-hidden bg-gradient-to-br from-indigo-50 to-blue-100 rounded-2xl p-6 shadow-lg hover:shadow-xl transition-all duration-300 hover:scale-[1.02] border border-indigo-200">
+                            <div className="absolute top-0 right-0 w-32 h-32 bg-indigo-300/20 rounded-full -mr-16 -mt-16"></div>
+                            <div className="relative">
+                                <div className="flex items-center justify-between mb-4">
+                                    <h4 className="text-sm font-bold uppercase tracking-wide text-indigo-900">Yıllık Toplam</h4>
+                                    <DollarSign className="w-5 h-5 text-indigo-600" />
+                                </div>
+                                <div className="space-y-3">
+                                    <div>
+                                        <div className="text-xs text-indigo-700/80 mb-1">Gelir</div>
+                                        <div className="text-2xl font-bold text-indigo-900">
+                                            {(dashboardData.financialSummary?.yearly?.totalIncome || 0).toLocaleString('tr-TR', { minimumFractionDigits: 0 })} ₺
+                                        </div>
+                                    </div>
+                                    <div>
+                                        <div className="text-xs text-indigo-700/80 mb-1">Gider</div>
+                                        <div className="text-xl font-semibold text-indigo-800">
+                                            {(dashboardData.financialSummary?.yearly?.totalExpense || 0).toLocaleString('tr-TR', { minimumFractionDigits: 0 })} ₺
+                                        </div>
+                                    </div>
+                                    <div className="border-t border-indigo-300/50 pt-2">
+                                        <div className="flex items-center gap-1">
+                                            {(dashboardData.financialSummary?.yearly?.netAmount || 0) >= 0 ?
+                                                <TrendingUp className="w-4 h-4 text-green-600" /> :
+                                                <TrendingDown className="w-4 h-4 text-red-600" />
+                                            }
+                                            <div className="text-xs text-indigo-700/80">Net</div>
+                                        </div>
+                                        <div className={`text-2xl font-black ${(dashboardData.financialSummary?.yearly?.netAmount || 0) >= 0 ? 'text-green-700' : 'text-red-700'}`}>
+                                            {(dashboardData.financialSummary?.yearly?.netAmount || 0).toLocaleString('tr-TR', { minimumFractionDigits: 0 })} ₺
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    {/* Empty State */}
+                    {(!dashboardData.financialSummary?.daily?.dailyData || dashboardData.financialSummary.daily.dailyData.length === 0) &&
+                     (!dashboardData.financialSummary?.weekly?.dailyData || dashboardData.financialSummary.weekly.dailyData.length === 0) &&
+                     (!dashboardData.financialSummary?.monthly?.dailyData || dashboardData.financialSummary.monthly.dailyData.length === 0) && (
+                        <div className="bg-gray-50 rounded-2xl border border-dashed border-gray-300 p-12 text-center">
+                            <BarChart3 className="w-16 h-16 text-gray-400 mx-auto mb-4" />
+                            <h3 className="text-lg font-medium text-gray-900 mb-2">Henüz rapor verisi bulunmuyor</h3>
+                            <p className="text-sm text-gray-600">
+                                Günlük, haftalık ve aylık finansal özetler burada görünecek. Sistem her gece otomatik olarak veri toplar.
+                            </p>
+                        </div>
+                    )}
                 </div>
             </>
         );

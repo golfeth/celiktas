@@ -70,6 +70,16 @@ Deno.serve(async (req) => {
 
     if (serviceError) throw serviceError
 
+    // Get customer payments (balance transactions) for yesterday
+    const { data: balanceData, error: balanceError } = await supabase
+      .from('balance_transactions')
+      .select('*')
+      .gte('transaction_date', startDate.toISOString().split('T')[0])
+      .lte('transaction_date', endDate.toISOString().split('T')[0])
+      .or('type.eq.payment,amount.gt.0')
+
+    if (balanceError) throw balanceError
+
     // Calculate total income
     const stockSalesIncome = stockSalesData.reduce((sum, sale) => {
       return sum + parseFloat(sale.total_price || 0)
@@ -83,7 +93,12 @@ Deno.serve(async (req) => {
       .filter(t => t.type === 'income')
       .reduce((sum, t) => sum + parseFloat(t.amount || 0), 0)
 
-    const totalIncome = stockSalesIncome + carSalesIncome + serviceIncome
+    // Calculate customer payments income
+    const customerPaymentsIncome = balanceData
+      .filter(t => t.type === 'payment' || parseFloat(t.amount || 0) > 0)
+      .reduce((sum, t) => sum + parseFloat(t.amount || 0), 0)
+
+    const totalIncome = stockSalesIncome + carSalesIncome + serviceIncome + customerPaymentsIncome
 
     // Calculate total expense
     const serviceExpense = serviceData
@@ -104,6 +119,10 @@ Deno.serve(async (req) => {
 
     console.log('Summary calculated:', {
       date: startDate.toISOString().split('T')[0],
+      stockSalesIncome,
+      carSalesIncome,
+      serviceIncome,
+      customerPaymentsIncome,
       totalIncome,
       totalExpense,
       netAmount

@@ -697,9 +697,93 @@ BEGIN
 END $$;
 
 -- Create triggers for updated_at on employees
-DO $$ 
+DO $$
 BEGIN
     IF NOT EXISTS (SELECT 1 FROM pg_trigger WHERE tgname = 'update_employees_updated_at') THEN
         CREATE TRIGGER update_employees_updated_at BEFORE UPDATE ON employees FOR EACH ROW EXECUTE FUNCTION update_updated_at_column();
     END IF;
 END $$;
+
+-- =====================================================
+-- DAILY FINANCIAL SUMMARY SYSTEM
+-- =====================================================
+
+-- Daily Financial Summary Table
+CREATE TABLE IF NOT EXISTS daily_financial_summary (
+    id BIGSERIAL PRIMARY KEY,
+    date DATE UNIQUE NOT NULL,
+    total_income DECIMAL(15,2) DEFAULT 0,
+    total_expense DECIMAL(15,2) DEFAULT 0,
+    net_amount DECIMAL(15,2) DEFAULT 0,
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
+    updated_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
+);
+
+-- Create index on date for faster queries
+CREATE INDEX IF NOT EXISTS idx_daily_financial_summary_date ON daily_financial_summary(date);
+
+-- Enable RLS on daily_financial_summary table
+ALTER TABLE daily_financial_summary ENABLE ROW LEVEL SECURITY;
+
+-- RLS Policies for daily_financial_summary
+DO $$
+BEGIN
+    -- Allow everyone to read daily financial summaries
+    IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE tablename = 'daily_financial_summary' AND policyname = 'Allow public read on daily_financial_summary') THEN
+        CREATE POLICY "Allow public read on daily_financial_summary"
+        ON daily_financial_summary
+        FOR SELECT
+        TO public
+        USING (true);
+    END IF;
+
+    -- Allow service role to insert (for edge function)
+    IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE tablename = 'daily_financial_summary' AND policyname = 'Allow service role to insert on daily_financial_summary') THEN
+        CREATE POLICY "Allow service role to insert on daily_financial_summary"
+        ON daily_financial_summary
+        FOR INSERT
+        TO service_role
+        WITH CHECK (true);
+    END IF;
+
+    -- Allow service role to update (for edge function)
+    IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE tablename = 'daily_financial_summary' AND policyname = 'Allow service role to update on daily_financial_summary') THEN
+        CREATE POLICY "Allow service role to update on daily_financial_summary"
+        ON daily_financial_summary
+        FOR UPDATE
+        TO service_role
+        USING (true)
+        WITH CHECK (true);
+    END IF;
+END $$;
+
+-- =====================================================
+-- AUTOMATED CRON JOB FOR DAILY SUMMARY
+-- =====================================================
+
+-- Enable pg_cron extension (for database-level cron jobs)
+CREATE EXTENSION IF NOT EXISTS pg_cron;
+
+-- Create function to schedule daily summary edge function
+DO $$
+DECLARE
+    project_url TEXT := 'https://wwhyrrcjrdcjgbyujgjg.supabase.co';
+BEGIN
+    -- Delete existing job if it exists
+    PERFORM cron.unschedule('save-daily-summary-midnight');
+
+    -- Schedule the Edge Function to run at midnight every day
+    PERFORM cron.schedule(
+        'save-daily-summary-midnight',
+        '0 0 * * *',  -- Run at 00:00 (midnight) every day
+        format(
+            'SELECT net.http_post(url:=%L, headers=''{"Content-Type": "application/json"}''::jsonb);',
+            project_url || '/functions/v1/save-daily-summary'
+        )
+    );
+
+    RAISE NOTICE 'Daily summary cron job scheduled successfully';
+END $$;
+
+-- Verify the cron job was created
+-- SELECT * FROM cron.job WHERE jobname = 'save-daily-summary-midnight';
