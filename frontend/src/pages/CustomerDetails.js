@@ -50,7 +50,11 @@ const CustomerDetails = () => {
     notes: ''
   });
   const [productSubmitting, setProductSubmitting] = useState(false);
-  
+
+  // Pagination states
+  const [currentPage, setCurrentPage] = useState(1);
+  const [itemsPerPage] = useState(10);
+
   // Balance transactions for summary
   const [balanceTransactions, setBalanceTransactions] = useState([]);
   
@@ -91,7 +95,7 @@ const CustomerDetails = () => {
   // Fetch balance transactions for summary (only if not warehouse user)
   const fetchBalanceTransactions = useCallback(async () => {
     if (isWarehouse()) return;
-    
+
     try {
       const response = await customersAPI.getBalanceTransactions(id, { limit: 50 });
       setBalanceTransactions(response.data.transactions);
@@ -101,7 +105,43 @@ const CustomerDetails = () => {
     }
   }, [id, isWarehouse]);
 
+  // Reset pagination when product operations change
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [productOperations]);
 
+  // Pagination helper functions
+  const totalPages = Math.ceil(productOperations.length / itemsPerPage);
+  const startIndex = (currentPage - 1) * itemsPerPage;
+  const endIndex = startIndex + itemsPerPage;
+  const currentOperations = productOperations.slice(startIndex, endIndex);
+
+  // Handle page change
+  const handlePageChange = (page) => {
+    setCurrentPage(page);
+    // Scroll to top of table
+    const tableElement = document.getElementById('products-table');
+    if (tableElement) {
+      tableElement.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  };
+
+  // Generate page numbers for pagination
+  const getPageNumbers = () => {
+    const pages = [];
+    const maxVisiblePages = 5;
+    let startPage = Math.max(1, currentPage - Math.floor(maxVisiblePages / 2));
+    let endPage = Math.min(totalPages, startPage + maxVisiblePages - 1);
+
+    if (endPage - startPage + 1 < maxVisiblePages) {
+      startPage = Math.max(1, endPage - maxVisiblePages + 1);
+    }
+
+    for (let i = startPage; i <= endPage; i++) {
+      pages.push(i);
+    }
+    return pages;
+  };
 
   // Sync active tab with URL changes
   useEffect(() => {
@@ -200,6 +240,16 @@ const CustomerDetails = () => {
         await customersAPI.deleteProductOperation(operationId);
         showSuccess('İşlem ve ilgili bakiye işlemleri başarıyla silindi');
         fetchProductOperations();
+
+        // If current page becomes empty after deletion, go to previous page
+        const remainingItems = productOperations.length - 1;
+        const remainingPages = Math.ceil(remainingItems / itemsPerPage);
+        if (currentPage > remainingPages && remainingPages > 0) {
+          setCurrentPage(remainingPages);
+        } else if (remainingPages === 0) {
+          setCurrentPage(1);
+        }
+
         // Refresh balance transactions for summary page
         if (activeTab === 'summary') {
           fetchBalanceTransactions();
@@ -454,7 +504,7 @@ const CustomerDetails = () => {
               </div>
               
               {/* Compact Table */}
-              <div className="overflow-x-auto">
+              <div id="products-table" className="overflow-x-auto">
                 {productOperations.length === 0 ? (
                   <div className="text-center py-8 text-gray-500">
                     <Package className="h-8 w-8 mx-auto mb-3 text-gray-300" />
@@ -482,7 +532,7 @@ const CustomerDetails = () => {
                       </tr>
                     </thead>
                     <tbody className="bg-white divide-y divide-gray-200">
-                      {productOperations.map((operation, index) => (
+                      {currentOperations.map((operation, index) => (
                         <tr 
                           key={operation.id || index} 
                           className="hover:bg-gray-50 cursor-pointer transition-colors"
@@ -537,6 +587,80 @@ const CustomerDetails = () => {
                   </table>
                 )}
               </div>
+
+              {/* Pagination */}
+              {totalPages > 1 && (
+                <div className="border-t border-gray-200 bg-white px-4 py-3 flex items-center justify-between">
+                  <div className="hidden sm:flex-1 sm:flex sm:items-center sm:justify-between">
+                    <div>
+                      <p className="text-sm text-gray-700">
+                        <span className="font-medium">{startIndex + 1}</span> - <span className="font-medium">{Math.min(endIndex, productOperations.length)}</span> arası,
+                        toplam <span className="font-medium">{productOperations.length}</span> ürün
+                      </p>
+                    </div>
+                    <div>
+                      <nav className="relative z-0 inline-flex rounded-md shadow-sm -space-x-px" aria-label="Pagination">
+                        <button
+                          onClick={() => handlePageChange(currentPage - 1)}
+                          disabled={currentPage === 1}
+                          className="relative inline-flex items-center px-2 py-2 rounded-l-md border border-gray-200 bg-white text-sm font-medium text-gray-500 hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed"
+                        >
+                          <span className="sr-only">Önceki</span>
+                          <svg className="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" />
+                          </svg>
+                        </button>
+
+                        {getPageNumbers().map((page) => (
+                          <button
+                            key={page}
+                            onClick={() => handlePageChange(page)}
+                            className={`relative inline-flex items-center px-4 py-2 border text-sm font-medium ${
+                              currentPage === page
+                                ? 'z-10 bg-blue-50 border-blue-500 text-blue-600'
+                                : 'bg-white border-gray-200 text-gray-500 hover:bg-gray-50'
+                            }`}
+                          >
+                            {page}
+                          </button>
+                        ))}
+
+                        <button
+                          onClick={() => handlePageChange(currentPage + 1)}
+                          disabled={currentPage === totalPages}
+                          className="relative inline-flex items-center px-2 py-2 rounded-r-md border border-gray-200 bg-white text-sm font-medium text-gray-500 hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed"
+                        >
+                          <span className="sr-only">Sonraki</span>
+                          <svg className="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
+                          </svg>
+                        </button>
+                      </nav>
+                    </div>
+                  </div>
+
+                  {/* Mobile pagination - simplified */}
+                  <div className="sm:hidden flex items-center justify-between w-full">
+                    <button
+                      onClick={() => handlePageChange(currentPage - 1)}
+                      disabled={currentPage === 1}
+                      className="relative inline-flex items-center px-4 py-2 border border-gray-200 bg-white text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed rounded-md"
+                    >
+                      Önceki
+                    </button>
+                    <span className="text-sm text-gray-700">
+                      {currentPage} / {totalPages}
+                    </span>
+                    <button
+                      onClick={() => handlePageChange(currentPage + 1)}
+                      disabled={currentPage === totalPages}
+                      className="relative inline-flex items-center px-4 py-2 border border-gray-200 bg-white text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed rounded-md"
+                    >
+                      Sonraki
+                    </button>
+                  </div>
+                </div>
+              )}
             </div>
           </div>
         )}

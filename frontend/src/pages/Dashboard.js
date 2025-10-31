@@ -410,7 +410,6 @@ const Dashboard = () => {
                                     <div className="relative p-5 bg-white rounded-xl border border-gray-200 shadow-md hover:shadow-xl transition-all duration-300 hover:scale-[1.02] hover:border-primary-300">
                                         <p className="text-sm font-bold text-gray-700 mb-2 tracking-wide">TOPLAM ÜRÜN</p>
                                         <p className="text-3xl font-black text-gray-900 mb-2 tracking-tight">{stats.products.total}</p>
-                                        <p className="text-xs text-gray-600 font-medium">Toplam ürün çeşidi</p>
                                     </div>
                                 </div>
 
@@ -419,7 +418,6 @@ const Dashboard = () => {
                                     <div className="relative p-5 bg-white rounded-xl border border-amber-200 shadow-md hover:shadow-xl transition-all duration-300 hover:scale-[1.02] hover:border-amber-300">
                                         <p className="text-sm font-bold text-gray-700 mb-2 tracking-wide">DÜŞÜK STOK</p>
                                         <p className="text-3xl font-black text-gray-900 mb-2 tracking-tight">{stats.products.lowStock}</p>
-                                        <p className="text-xs text-gray-600 font-medium">Dikkat gerektiren</p>
                                     </div>
                                 </div>
 
@@ -428,7 +426,6 @@ const Dashboard = () => {
                                     <div className="relative p-5 bg-white rounded-xl border border-red-200 shadow-md hover:shadow-xl transition-all duration-300 hover:scale-[1.02] hover:border-red-300">
                                         <p className="text-sm font-bold text-gray-700 mb-2 tracking-wide">STOKTA YOK</p>
                                         <p className="text-3xl font-black text-gray-900 mb-2 tracking-tight">{stats.products.outOfStock}</p>
-                                        <p className="text-xs text-gray-600 font-medium">Acil sipariş gerekli</p>
                                     </div>
                                 </div>
                             </div>
