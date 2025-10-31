@@ -342,39 +342,35 @@ const TransactionTracking = () => {
 
             {/* Summary Cards */}
             <div className="bg-white border-b border-gray-200 px-6 py-4">
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-                    {/* Payments Card - Show only count for warehouse users */}
-                    <div className="bg-white border border-gray-200 rounded-lg p-6">
-                        <div className="flex items-center justify-between">
-                            <div>
-                                <h3 className="text-lg font-semibold text-gray-900">Ödemeler</h3>
-                                <p className="text-sm text-green-600 font-medium">
-                                    {summary.payments.count} işlem
-                                </p>
-                            </div>
-                            <div className="text-right">
-                                {!isWarehouse() ? (
+                <div className="flex flex-wrap gap-6">
+                    {/* Payments Card - Hidden for warehouse users */}
+                    {!isWarehouse() && (
+                        <div className="bg-white border border-gray-200 rounded-lg p-6 flex-1 min-w-[280px]">
+                            <div className="flex items-center justify-between">
+                                <div>
+                                    <h3 className="text-lg font-semibold text-gray-900">Ödemeler</h3>
+                                    <p className="text-sm text-green-600 font-medium mt-1">
+                                        {summary.payments.count} işlem
+                                    </p>
+                                </div>
+                                <div className="text-right">
                                     <p className="text-2xl font-bold text-gray-900">
                                         {summary.payments.total.toLocaleString('tr-TR', {
                                             minimumFractionDigits: 2,
                                             maximumFractionDigits: 2
                                         })} ₺
                                     </p>
-                                ) : (
-                                    <div className="text-2xl font-bold text-gray-900">
-                                        {summary.payments.count}
-                                    </div>
-                                )}
+                                </div>
                             </div>
                         </div>
-                    </div>
+                    )}
 
                     {/* Sales Card - Show only count for warehouse users */}
-                    <div className="bg-white border border-gray-200 rounded-lg p-6">
+                    <div className="bg-white border border-gray-200 rounded-lg p-6 flex-1 min-w-[280px]">
                         <div className="flex items-center justify-between">
                             <div>
                                 <h3 className="text-lg font-semibold text-gray-900">Satışlar</h3>
-                                <p className="text-sm text-green-600 font-medium">
+                                <p className="text-sm text-green-600 font-medium mt-1">
                                     {summary.sales.count} satış
                                 </p>
                             </div>
@@ -396,11 +392,11 @@ const TransactionTracking = () => {
                     </div>
 
                     {/* Transfers Card */}
-                    <div className="bg-white border border-gray-200 rounded-lg p-6">
+                    <div className="bg-white border border-gray-200 rounded-lg p-6 flex-1 min-w-[280px]">
                         <div className="flex items-center justify-between">
                             <div>
                                 <h3 className="text-lg font-semibold text-gray-900">Araç Transferleri</h3>
-                                <p className="text-sm text-purple-600 font-medium">
+                                <p className="text-sm text-purple-600 font-medium mt-1">
                                     {summary.transfers.count} transfer
                                 </p>
                             </div>
