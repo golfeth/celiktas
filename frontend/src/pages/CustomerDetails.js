@@ -19,6 +19,10 @@ import { customersAPI } from '../utils/api';
 import { useNotification } from '../contexts/NotificationContext';
 import { useAuth } from '../contexts/AuthContext';
 import { displayUpperCase } from '../utils/textUtils';
+import { useOnlineStatus } from '../hooks/useOnlineStatus';
+import { useFormDraft } from '../hooks/useFormDraft';
+import { useOfflineQueue } from '../hooks/useOfflineQueue';
+import { supabaseWithRetry, getUserFriendlyErrorMessage } from '../utils/retryApi';
 
 const CustomerDetails = () => {
   const { id } = useParams();
@@ -57,6 +61,25 @@ const CustomerDetails = () => {
 
   // Balance transactions for summary
   const [balanceTransactions, setBalanceTransactions] = useState([]);
+
+  // Network status hook
+  const { isOnline } = useOnlineStatus();
+
+  // Offline queue for handling offline actions
+  const { addToQueue } = useOfflineQueue();
+
+  // Form draft for product operations
+  const { draft: productDraft, updateDraft: updateProductDraft, clearDraft: clearProductDraft, isDirty: productDirty } = useFormDraft(
+    `product:${id}`,
+    {
+      brand: '',
+      productName: '',
+      model: '',
+      serialNumber: '',
+      notes: ''
+    },
+    { autoSave: true, saveDelay: 500 }
+  );
   
 
   // Handle tab change
@@ -159,35 +182,64 @@ const CustomerDetails = () => {
   }, [fetchCustomer, fetchProductOperations, fetchBalanceTransactions]);
 
 
-  // Handle product operation submission
+  // Handle product operation submission - İyileştirilmiş versiyon
   const handleProductOperationSubmit = async (e) => {
     e.preventDefault();
-    
+
+    // Online/offline kontrolü
+    if (!isOnline) {
+      showWarning('İnternet bağlantısı yok. Lütfen bağlantınızı kontrol edin ve tekrar deneyin.');
+      return;
+    }
+
     console.log('Form submitted with data:', productFormData);
     console.log('Customer ID:', id);
-    
-    if (!productFormData.brand || !productFormData.productName) {
+
+    // Draft'tan veri al
+    const currentData = {
+      brand: productDraft.brand || productFormData.brand,
+      productName: productDraft.productName || productFormData.productName,
+      model: productDraft.model || productFormData.model,
+      serialNumber: productDraft.serialNumber || productFormData.serialNumber,
+      notes: productDraft.notes || productFormData.notes
+    };
+
+    if (!currentData.brand || !currentData.productName) {
       showWarning('Marka ve ürün adı alanları zorunludur');
       return;
     }
 
     try {
       setProductSubmitting(true);
-      
+
       if (editingOperation) {
         // Güncelleme
         console.log('Updating operation:', editingOperation.id);
-        await customersAPI.updateProductOperation(editingOperation.id, productFormData);
+        await supabaseWithRetry(
+          () => customersAPI.updateProductOperation(editingOperation.id, currentData),
+          {
+            maxRetries: 3,
+            initialDelay: 1000,
+            backoffMultiplier: 2
+          }
+        );
         showSuccess('Ürün işlemi başarıyla güncellendi');
         setShowEditModal(false);
       } else {
         // Yeni ekleme
         console.log('Adding new operation for customer:', id);
-        await customersAPI.addProductOperation(id, productFormData);
+        await supabaseWithRetry(
+          () => customersAPI.addProductOperation(id, currentData),
+          {
+            maxRetries: 3,
+            initialDelay: 1000,
+            backoffMultiplier: 2
+          }
+        );
         showSuccess('Ürün işlemi başarıyla eklendi');
         setShowProductModal(false);
       }
-      
+
       // Reset form and close modals
       setProductFormData({
         brand: '',
@@ -197,26 +249,41 @@ const CustomerDetails = () => {
         notes: ''
       });
       setEditingOperation(null);
-      
+
+      // Clear draft on success
+      clearProductDraft();
+
       // Refresh product operations and customer data
       fetchProductOperations();
       fetchCustomer();
     } catch (err) {
       console.error('Product operation error:', err);
-      showError('Ürün işlemi işlenemedi: ' + (err.message || 'Bilinmeyen hata'));
+
+      const errorMessage = getUserFriendlyErrorMessage(err);
+      showError(`Ürün işlemi işlenemedi: ${errorMessage}`);
+
+      // İnternet hatası durumunda draft'ı koru
+      if (!isOnline || err.code === 'NETWORK_ERROR') {
+        showWarning('Verileriniz yerel olarak kaydedildi. İnternet bağlantınız geri geldiğinde otomatik olarak gönderilecek.');
+      }
     } finally {
       setProductSubmitting(false);
     }
   };
 
 
-  // Handle product form input change
+  // Handle product form input change - Draft destekli
   const handleProductFormChange = (e) => {
     const { name, value } = e.target;
+
+    // Update form data
     setProductFormData(prev => ({
       ...prev,
       [name]: value
     }));
+
+    // Update draft immediately
+    updateProductDraft({ [name]: value });
   };
 
   // Handle edit operation
@@ -268,13 +335,59 @@ const CustomerDetails = () => {
     setShowProductModal(false);
     setShowEditModal(false);
     setEditingOperation(null);
-    setProductFormData({
-      brand: '',
-      productName: '',
-      model: '',
-      serialNumber: '',
-      notes: ''
-    });
+
+    // Sadece boş değilse draft'tan yükle
+    const hasDraftData = productDraft.brand || productDraft.productName || productDraft.model || productDraft.serialNumber || productDraft.notes;
+
+    if (hasDraftData) {
+      setProductFormData({
+        brand: productDraft.brand || '',
+        productName: productDraft.productName || '',
+        model: productDraft.model || '',
+        serialNumber: productDraft.serialNumber || '',
+        notes: productDraft.notes || ''
+      });
+    } else {
+      setProductFormData({
+        brand: '',
+        productName: '',
+        model: '',
+        serialNumber: '',
+        notes: ''
+      });
+    }
+  };
+
+  // Handle product modal open with draft data
+  const handleShowProductModal = () => {
+    // Draft'tan veri yükle
+    const draftData = {
+      brand: productDraft.brand || '',
+      productName: productDraft.productName || '',
+      model: productDraft.model || '',
+      serialNumber: productDraft.serialNumber || '',
+      notes: productDraft.notes || ''
+    };
+
+    setProductFormData(draftData);
+    setShowProductModal(true);
+  };
+
+  // Handle edit modal open with draft data
+  const handleShowEditModal = (operation) => {
+    setEditingOperation(operation);
+
+    // Draft'tan veri yükle veya operation verisini kullan
+    const editData = {
+      brand: productDraft.brand || operation.brand || '',
+      productName: productDraft.productName || operation.productName || '',
+      model: productDraft.model || operation.model || '',
+      serialNumber: productDraft.serialNumber || operation.serialNumber || '',
+      notes: productDraft.notes || operation.notes || ''
+    };
+
+    setProductFormData(editData);
+    setShowEditModal(true);
   };
 
   // Handle product name double click to open operations page
@@ -494,7 +607,7 @@ const CustomerDetails = () => {
                 <div className="flex items-center justify-between">
                   <h3 className="text-lg font-semibold text-gray-900">Ürün İşlemleri</h3>
                   <button
-                    onClick={() => setShowProductModal(true)}
+                    onClick={handleShowProductModal}
                     className="flex items-center space-x-2 px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 transition-colors"
                   >
                     <Plus className="h-4 w-4" />

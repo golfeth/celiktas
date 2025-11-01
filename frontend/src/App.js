@@ -3,6 +3,7 @@ import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-d
 import { AuthProvider, useAuth } from './contexts/AuthContext';
 import NotificationProvider from './contexts/NotificationContext';
 import Layout from './components/Layout';
+import NetworkStatus from './components/NetworkStatus';
 import Login from './pages/Login';
 import Dashboard from './pages/Dashboard';
 import Products from './pages/Products';
@@ -219,6 +220,7 @@ const App = () => {
       <NotificationProvider>
         <Router>
           <AppRoutes />
+          <NetworkStatus position="bottom-left" showDetails={false} />
         </Router>
       </NotificationProvider>
     </AuthProvider>

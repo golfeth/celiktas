@@ -36,7 +36,7 @@ if (!supabaseUrl || !supabaseAnonKey) {
     })
   };
 } else {
-  // Normal Supabase client oluştur
+  // Normal Supabase client oluştur - İyileştirilmiş konfigürasyon
   supabase = createClient(supabaseUrl, supabaseAnonKey, {
     auth: {
       autoRefreshToken: true,
@@ -45,6 +45,19 @@ if (!supabaseUrl || !supabaseAnonKey) {
       storage: typeof window !== 'undefined' ? window.localStorage : undefined,
       storageKey: 'celiktas-auth-token',
       flowType: 'pkce'
+    },
+    global: {
+      headers: {
+        'x-application-name': 'celiktas-pos'
+      }
+    },
+    db: {
+      schema: 'public'
+    },
+    realtime: {
+      params: {
+        eventsPerSecond: 2
+      }
     }
   });
 }

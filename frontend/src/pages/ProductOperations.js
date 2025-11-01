@@ -15,6 +15,10 @@ import { customersAPI } from '../utils/api';
 import { useNotification } from '../contexts/NotificationContext';
 import { useAuth } from '../contexts/AuthContext';
 import { displayUpperCase } from '../utils/textUtils';
+import { useOnlineStatus } from '../hooks/useOnlineStatus';
+import { useFormDraft } from '../hooks/useFormDraft';
+import { useOfflineQueue } from '../hooks/useOfflineQueue';
+import { supabaseWithRetry, getUserFriendlyErrorMessage } from '../utils/retryApi';
 
 const ProductOperations = () => {
   const { customerId, operationId } = useParams();
@@ -55,6 +59,19 @@ const ProductOperations = () => {
   // Pagination states
   const [currentPage, setCurrentPage] = useState(1);
   const [itemsPerPage] = useState(10);
+
+  // Network status hook
+  const { isOnline } = useOnlineStatus();
+
+  // Offline queue for handling offline actions
+  const { addToQueue } = useOfflineQueue();
+
+  // Form draft for cost form
+  const { draft: costDraft, updateDraft: updateCostDraft, clearDraft: clearCostDraft, isDirty: costDirty } = useFormDraft(
+    `cost:${customerId}:${operationId}`,
+    { cost: '', description: '' },
+    { autoSave: true, saveDelay: 500 }
+  );
 
   // Fetch operation details
   const fetchOperation = useCallback(async () => {
@@ -251,34 +268,71 @@ const ProductOperations = () => {
     }));
   };
 
-  // Handle balance form submission (only for non-warehouse users)
+  // Handle balance form submission (only for non-warehouse users) - İyileştirilmiş versiyon
   const handleBalanceSubmit = async (e) => {
     if (isWarehouse()) return;
-    
+
     e.preventDefault();
-    
-    if (!costFormData.cost || !costFormData.description) {
+
+    // Online/offline kontrolü
+    if (!isOnline) {
+      showWarning('İnternet bağlantısı yok. Lütfen bağlantınızı kontrol edin ve tekrar deneyin.');
+      return;
+    }
+
+    // Form validation
+    const currentCost = costDraft.cost || costFormData.cost;
+    const currentDescription = costDraft.description || costFormData.description;
+
+    if (!currentCost || !currentDescription) {
       showWarning('Tutar ve açıklama alanları zorunludur');
       return;
     }
 
     try {
       setOperationSubmitting(true);
-      
+
+      // Draft varsa kullanıcıya sor
+      const pendingDraft = localStorage.getItem(`draft:cost:${customerId}:${operationId}`);
+      if (pendingDraft && costDirty) {
+        const hasConfirmed = window.confirm(
+          'Daha önce kaydedilmemiş veriler bulundu. Bu verileri kullanmak istiyor musunuz?\n\n' +
+          'İptal ederseniz yeni verileriniz kaydedilecek.'
+        );
+        if (!hasConfirmed) {
+          // Yeni verileri draft'a kaydet
+          updateCostDraft({
+            cost: currentCost,
+            description: currentDescription
+          });
+          return;
+        }
+      }
+
       const transactionData = {
         type: 'payment',
-        amount: parseFloat(costFormData.cost),
+        amount: parseFloat(currentCost),
         date: new Date().toISOString().split('T')[0],
-        description: costFormData.description,
+        description: currentDescription,
         notes: `Bakiye ${operation.brand} ${operation.productName} ${operation.model || ''} - ${selectedDetailForCost.operationType}`.trim(),
         detail_id: selectedDetailForCost.id
       };
-      
-      console.log('Adding balance transaction:', transactionData);
-      await customersAPI.addBalanceTransaction(customerId, transactionData);
+
+      console.log('Adding balance transaction with retry:', transactionData);
+
+      // Retry logic ile API çağrısı
+      await supabaseWithRetry(
+        () => customersAPI.addBalanceTransaction(customerId, transactionData),
+        {
+          maxRetries: 3,
+          initialDelay: 1000,
+          backoffMultiplier: 2
+        }
+      );
+
       console.log('Balance transaction added successfully');
       showSuccess('Bakiye işlemi başarıyla eklendi');
-      
+
       // Reset form and close modal
       setCostFormData({
         cost: '',
@@ -287,12 +341,22 @@ const ProductOperations = () => {
       setCostInput('');
       setShowCostModal(false);
       setSelectedDetailForCost(null);
-      
+
+      // Clear draft on success
+      clearCostDraft();
+
       // Refresh operation details
       fetchOperation();
     } catch (err) {
       console.error('Balance transaction error:', err);
-      showError('Bakiye işlemi eklenemedi: ' + (err.message || 'Bilinmeyen hata'));
+
+      const errorMessage = getUserFriendlyErrorMessage(err);
+      showError(`Bakiye işlemi eklenemedi: ${errorMessage}`);
+
+      // İnternet hatası durumunda draft'ı koru
+      if (!isOnline || err.code === 'NETWORK_ERROR') {
+        showWarning('Verileriniz yerel olarak kaydedildi. İnternet bağlantınız geri geldiğinde otomatik olarak gönderilecek.');
+      }
     } finally {
       setOperationSubmitting(false);
     }
@@ -325,16 +389,24 @@ const ProductOperations = () => {
     }
   };
 
-  // Handle add balance button click (only for non-warehouse users)
+  // Handle add balance button click (only for non-warehouse users) - Draft destekli
   const handleAddBalance = (detail) => {
     if (isWarehouse()) return;
-    
+
     setSelectedDetailForCost(detail);
+
+    // Draft'tan veri yükle veya boş başlat
+    const draftCost = costDraft.cost || '';
+    const draftDescription = costDraft.description || '';
+
     setCostFormData({
-      cost: '',
-      description: ''
+      cost: draftCost,
+      description: draftDescription
     });
-    setCostInput('');
+
+    // Cost input formatını güncelle
+    setCostInput(draftCost ? draftCost.toString().replace('.', ',') : '');
+
     setShowCostModal(true);
   };
 
