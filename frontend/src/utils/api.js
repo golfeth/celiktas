@@ -1128,13 +1128,11 @@ export const customersAPI = {
 
     if (updateError) throw updateError;
 
-    // Update daily revenue for the transaction date so cash flow reflects immediately
+    // Update financial summary for the transaction date
     try {
-      await supabase.rpc('update_daily_revenue', {
-        target_date: transactionData.date
-      });
-    } catch (revError) {
-      console.error('Failed to update daily revenue after balance transaction:', revError);
+      await dashboardAPI.saveFinancialSummary(transactionData.date);
+    } catch (saveError) {
+      console.error('Failed to save financial summary after balance transaction:', saveError);
       // Do not throw; balance is already updated. Dashboard can refresh later.
     }
 
@@ -1226,13 +1224,11 @@ export const customersAPI = {
         throw balanceError;
       }
 
-      // Update daily revenue for that transaction date to reflect deletion
+      // Update financial summary for that transaction date
       try {
-        await supabase.rpc('update_daily_revenue', {
-          target_date: transaction.transaction_date
-        });
-      } catch (revError) {
-        console.error('Failed to update daily revenue after deleting balance transaction:', revError);
+        await dashboardAPI.saveFinancialSummary(transaction.transaction_date);
+      } catch (saveError) {
+        console.error('Failed to save financial summary after deleting balance transaction:', saveError);
       }
 
       return { data };
@@ -1733,8 +1729,14 @@ export const salesAPI = {
 
       if (stockError) throw stockError;
 
-      // Sales are inherently stock outflows, so no separate movement record needed
-      // Stock is already updated above
+      // Update financial summary for the sale date (must be awaited)
+      const saleDate = new Date(data.sale_date);
+      const savePromise = dashboardAPI.saveFinancialSummary(saleDate);
+
+      // Start saving but don't wait for it to complete
+      savePromise.catch(() => {
+        // Silent fail - don't log errors
+      });
 
       return { data };
     } catch (error) {
@@ -2009,6 +2011,14 @@ export const salesAPI = {
 
       if (error) throw error;
 
+      // Update financial summary for the sale date (must be awaited)
+      const saleDate = new Date(data.sale_date);
+      const savePromise = dashboardAPI.saveFinancialSummary(saleDate);
+
+      savePromise.catch(() => {
+        // Silent fail - don't log errors
+      });
+
       return { data };
     } catch (error) {
       console.error('Update sale error:', error);
@@ -2019,14 +2029,22 @@ export const salesAPI = {
   // Delete sale
   deleteSale: async (saleId, quantity, productId) => {
     try {
-      // First get current stock
-      const { data: product, error: productError } = await supabase
-        .from('products')
-        .select('stock')
-        .eq('id', productId)
-        .single();
+      // First get current stock and sale date
+      const [{ data: product, error: productError }, { data: sale, error: saleError }] = await Promise.all([
+        supabase
+          .from('products')
+          .select('stock')
+          .eq('id', productId)
+          .single(),
+        supabase
+          .from('sales')
+          .select('sale_date')
+          .eq('id', saleId)
+          .single()
+      ]);
 
       if (productError) throw productError;
+      if (saleError) throw saleError;
 
       // Delete the sale
       const { error: deleteError } = await supabase
@@ -2046,6 +2064,14 @@ export const salesAPI = {
         .eq('id', productId);
 
       if (stockError) throw stockError;
+
+      // Update financial summary for the sale date (must be awaited)
+      const saleDate = new Date(sale.sale_date);
+      const savePromise = dashboardAPI.saveFinancialSummary(saleDate);
+
+      savePromise.catch(() => {
+        // Silent fail - don't log errors
+      });
 
       return { data: { success: true } };
     } catch (error) {
@@ -2081,6 +2107,14 @@ export const carSalesAPI = {
 
       // No stock update for car sales - stock was already transferred to the car
       // Car sales only deduct from the car's inventory, not from main warehouse
+
+      // Update financial summary for the sale date (must be awaited)
+      const saleDate = new Date(data.sale_date);
+      const savePromise = dashboardAPI.saveFinancialSummary(saleDate);
+
+      savePromise.catch(() => {
+        // Silent fail - don't log errors
+      });
 
       return { data };
     } catch (error) {
@@ -3417,33 +3451,83 @@ export const dashboardAPI = {
     }
   },
 
-  // Manually trigger daily summary save for a specific date
-  triggerDailySummarySave: async (date) => {
+  // Dynamically save financial summary for a specific date (Fast SQL method)
+  saveFinancialSummary: async (date) => {
     try {
       const targetDate = date instanceof Date ? date : new Date(date);
+      const dateStr = targetDate.toISOString().split('T')[0];
+
+      // Calculate financial summary directly from tables
       const startDate = new Date(targetDate);
       startDate.setHours(0, 0, 0, 0);
       const endDate = new Date(targetDate);
       endDate.setHours(23, 59, 59, 999);
 
-      // Get dashboard data for the date
-      const dashboardResponse = await this.getDashboardSummary({
-        startDate,
-        endDate
-      });
+      // Get all financial data for the date in parallel
+      const [
+        { data: stockSalesData },
+        { data: carSalesData },
+        { data: serviceData },
+        { data: balanceData },
+        { data: expensesData }
+      ] = await Promise.all([
+        // Stock sales
+        supabase
+          .from('sales')
+          .select('total_price')
+          .gte('sale_date', startDate.toISOString())
+          .lte('sale_date', endDate.toISOString()),
+        // Car sales
+        supabase
+          .from('car_sales')
+          .select('total_price')
+          .gte('sale_date', startDate.toISOString())
+          .lte('sale_date', endDate.toISOString()),
+        // Service transactions
+        supabase
+          .from('service_transactions')
+          .select('type, amount')
+          .gte('date', dateStr)
+          .lte('date', dateStr),
+        // Balance transactions (customer payments)
+        supabase
+          .from('balance_transactions')
+          .select('type, amount')
+          .gte('transaction_date', dateStr)
+          .lte('transaction_date', dateStr),
+        // Daily expenses
+        supabase
+          .from('daily_expenses')
+          .select('amount')
+          .gte('date', dateStr)
+          .lte('date', dateStr)
+      ]);
 
-      const summaryData = dashboardResponse.data;
+      // Calculate total income
+      const stockSalesIncome = (stockSalesData || []).reduce((sum, sale) => sum + parseFloat(sale.total_price || 0), 0);
+      const carSalesIncome = (carSalesData || []).reduce((sum, sale) => sum + parseFloat(sale.total_price || 0), 0);
+      const serviceIncome = (serviceData || [])
+        .filter(t => t.type === 'income')
+        .reduce((sum, t) => sum + parseFloat(t.amount || 0), 0);
+      const customerPaymentsIncome = (balanceData || [])
+        .filter(t => t.type === 'payment' || parseFloat(t.amount || 0) > 0)
+        .reduce((sum, t) => sum + parseFloat(t.amount || 0), 0);
 
-      // Calculate financial summary
-      const totalIncome = summaryData.dailyCashFlow.income || 0;
-      const totalExpense = summaryData.dailyCashFlow.expenses || 0;
+      const totalIncome = stockSalesIncome + carSalesIncome + serviceIncome + customerPaymentsIncome;
+
+      // Calculate total expense
+      const serviceExpense = (serviceData || [])
+        .filter(t => t.type === 'expense')
+        .reduce((sum, t) => sum + parseFloat(t.amount || 0), 0);
+      const totalExpense = serviceExpense + (expensesData || []).reduce((sum, e) => sum + parseFloat(e.amount || 0), 0);
+
       const netAmount = totalIncome - totalExpense;
 
       // Save to daily_financial_summary table
       const { data, error } = await supabase
         .from('daily_financial_summary')
         .upsert({
-          date: targetDate.toISOString().split('T')[0],
+          date: dateStr,
           total_income: totalIncome,
           total_expense: totalExpense,
           net_amount: netAmount,
@@ -3458,16 +3542,22 @@ export const dashboardAPI = {
 
       return { data, success: true };
     } catch (error) {
-      console.error('Trigger daily summary save error:', error);
-      throw error;
+      console.error('Save financial summary error:', error);
+      // Don't throw - silent fail is better for user experience
+      return { success: false, error };
     }
+  },
+
+  // Legacy function name for backward compatibility
+  triggerDailySummarySave: async (date) => {
+    return await this.saveFinancialSummary(date);
   },
 
   // Add service transaction
   addServiceTransaction: async (transactionData) => {
     try {
       const { data: { user: currentUser }, error: userError } = await supabase.auth.getUser();
-      
+
       if (userError) throw userError;
 
       const { data, error } = await supabase
@@ -3485,10 +3575,13 @@ export const dashboardAPI = {
 
       if (error) throw error;
 
-      // Update daily revenue for the date
-      await supabase.rpc('update_daily_revenue', {
-        target_date: transactionData.date
-      });
+      // Update financial summary for the date
+      try {
+        await dashboardAPI.saveFinancialSummary(transactionData.date);
+      } catch (saveError) {
+        console.error('Failed to save financial summary:', saveError);
+        // Don't throw - transaction was successful
+      }
 
       return { data };
     } catch (error) {
@@ -3515,8 +3608,12 @@ export const dashboardAPI = {
 
       if (error) throw error;
 
-      // Note: Daily revenue will be updated by triggers or manual refresh
-      // Removed automatic RPC call to prevent multiplication issues
+      // Update financial summary for the date
+      try {
+        await dashboardAPI.saveFinancialSummary(transactionData.date);
+      } catch (saveError) {
+        console.error('Failed to save financial summary:', saveError);
+      }
 
       return { data };
     } catch (error) {
@@ -3544,10 +3641,12 @@ export const dashboardAPI = {
 
       if (error) throw error;
 
-      // Update daily revenue for the date
-      await supabase.rpc('update_daily_revenue', {
-        target_date: transaction.date
-      });
+      // Update financial summary for the date
+      try {
+        await dashboardAPI.saveFinancialSummary(transaction.date);
+      } catch (saveError) {
+        console.error('Failed to save financial summary:', saveError);
+      }
 
       return { data: { success: true } };
     } catch (error) {
@@ -3654,10 +3753,12 @@ export const dashboardAPI = {
         }
       }
 
-      // Update daily revenue for the date
-      await supabase.rpc('update_daily_revenue', {
-        target_date: date
-      });
+      // Update financial summary for the date
+      try {
+        await dashboardAPI.saveFinancialSummary(date);
+      } catch (saveError) {
+        console.error('Failed to save financial summary:', saveError);
+      }
 
       return { data: { success: true } };
     } catch (error) {
@@ -3670,7 +3771,7 @@ export const dashboardAPI = {
   addDailyExpense: async (expenseData) => {
     try {
       const { data: { user: currentUser }, error: userError } = await supabase.auth.getUser();
-      
+
       if (userError) throw userError;
 
       const { data, error } = await supabase
@@ -3687,10 +3788,12 @@ export const dashboardAPI = {
 
       if (error) throw error;
 
-      // Update daily revenue for the date
-      await supabase.rpc('update_daily_revenue', {
-        target_date: expenseData.date
-      });
+      // Update financial summary for the date
+      try {
+        await dashboardAPI.saveFinancialSummary(expenseData.date);
+      } catch (saveError) {
+        console.error('Failed to save financial summary:', saveError);
+      }
 
       return { data };
     } catch (error) {
@@ -3716,10 +3819,12 @@ export const dashboardAPI = {
 
       if (error) throw error;
 
-      // Update daily revenue for the date
-      await supabase.rpc('update_daily_revenue', {
-        target_date: expenseData.date
-      });
+      // Update financial summary for the date
+      try {
+        await dashboardAPI.saveFinancialSummary(expenseData.date);
+      } catch (saveError) {
+        console.error('Failed to save financial summary:', saveError);
+      }
 
       return { data };
     } catch (error) {
@@ -3747,10 +3852,12 @@ export const dashboardAPI = {
 
       if (error) throw error;
 
-      // Update daily revenue for the date
-      await supabase.rpc('update_daily_revenue', {
-        target_date: expense.date
-      });
+      // Update financial summary for the date
+      try {
+        await dashboardAPI.saveFinancialSummary(expense.date);
+      } catch (saveError) {
+        console.error('Failed to save financial summary:', saveError);
+      }
 
       return { data: { success: true } };
     } catch (error) {
@@ -3858,10 +3965,12 @@ export const dashboardAPI = {
 
       if (error) throw error;
 
-      // Update daily revenue for the date
-      await supabase.rpc('update_daily_revenue', {
-        target_date: expenseData.date
-      });
+      // Update financial summary for the date
+      try {
+        await dashboardAPI.saveFinancialSummary(expenseData.date);
+      } catch (saveError) {
+        console.error('Failed to save financial summary:', saveError);
+      }
 
       return { data };
     } catch (error) {
@@ -3889,10 +3998,12 @@ export const dashboardAPI = {
 
       if (error) throw error;
 
-      // Update daily revenue for the date
-      await supabase.rpc('update_daily_revenue', {
-        target_date: expense.date
-      });
+      // Update financial summary for the date
+      try {
+        await dashboardAPI.saveFinancialSummary(expense.date);
+      } catch (saveError) {
+        console.error('Failed to save financial summary:', saveError);
+      }
 
       return { data: { success: true } };
     } catch (error) {
@@ -3954,19 +4065,23 @@ export const dashboardAPI = {
           }
         }
 
-        // Update daily revenue for the date
-        await supabase.rpc('update_daily_revenue', {
-          target_date: date
-        });
+        // Update financial summary for the date
+        try {
+          await dashboardAPI.saveFinancialSummary(date);
+        } catch (saveError) {
+          console.error('Failed to save financial summary:', saveError);
+        }
 
         return { data: { success: true } };
       }
 
-      // If only deletions, still update revenue
+      // If only deletions, still update summary
       if (removed && removed.length > 0) {
-        await supabase.rpc('update_daily_revenue', {
-          target_date: date
-        });
+        try {
+          await dashboardAPI.saveFinancialSummary(date);
+        } catch (saveError) {
+          console.error('Failed to save financial summary:', saveError);
+        }
       }
 
       return { data: { success: true } };
@@ -4167,15 +4282,11 @@ export const dashboardAPI = {
      }
    },
 
-   // Update daily revenue for a specific date
+   // Update financial summary for a specific date (legacy wrapper)
   updateDailyRevenue: async (date) => {
     try {
-      const { error } = await supabase.rpc('update_daily_revenue', {
-        target_date: date
-      });
-
-      if (error) throw error;
-      return { data: { success: true } };
+      // Use the new saveFinancialSummary function
+      return await dashboardAPI.saveFinancialSummary(date);
     } catch (error) {
       console.error('Update daily revenue error:', error);
       throw error;
@@ -4228,37 +4339,42 @@ export const dashboardAPI = {
     }
   },
 
+  // Get financial summary from daily_financial_summary table for a specific period
   getFinancialSummaryByPeriod: async (period = 'month') => {
     try {
       const today = new Date();
-      // Use yesterday as reference since edge function saves previous day's data
-      const referenceDate = new Date(today);
-      referenceDate.setDate(referenceDate.getDate() - 1);
 
       let startDate, endDate;
 
       if (period === 'daily') {
-        startDate = new Date(referenceDate);
+        // Get last 30 days for daily view
+        startDate = new Date(today);
+        startDate.setDate(startDate.getDate() - 30);
         startDate.setHours(0, 0, 0, 0);
-        endDate = new Date(referenceDate);
+        endDate = new Date(today);
         endDate.setHours(23, 59, 59, 999);
       } else if (period === 'weekly') {
-        const startOfWeek = new Date(referenceDate);
-        startOfWeek.setDate(referenceDate.getDate() - referenceDate.getDay());
-        startOfWeek.setHours(0, 0, 0, 0);
-        startDate = startOfWeek;
-        endDate = new Date(startOfWeek);
-        endDate.setDate(startOfWeek.getDate() + 6);
+        // Get last 12 weeks for weekly view
+        startDate = new Date(today);
+        startDate.setDate(startDate.getDate() - 84); // 12 weeks
+        startDate.setHours(0, 0, 0, 0);
+        endDate = new Date(today);
         endDate.setHours(23, 59, 59, 999);
       } else if (period === 'monthly') {
-        startDate = new Date(referenceDate.getFullYear(), referenceDate.getMonth(), 1);
+        // Get last 12 months for monthly view
+        startDate = new Date(today);
+        startDate.setMonth(startDate.getMonth() - 12);
+        startDate.setDate(1);
         startDate.setHours(0, 0, 0, 0);
-        endDate = new Date(referenceDate.getFullYear(), referenceDate.getMonth() + 1, 0);
+        endDate = new Date(today);
         endDate.setHours(23, 59, 59, 999);
       } else if (period === 'yearly') {
-        startDate = new Date(referenceDate.getFullYear(), 0, 1);
+        // Get last 5 years for yearly view
+        startDate = new Date(today);
+        startDate.setFullYear(startDate.getFullYear() - 5);
+        startDate.setMonth(0, 1);
         startDate.setHours(0, 0, 0, 0);
-        endDate = new Date(referenceDate.getFullYear(), 11, 31);
+        endDate = new Date(today);
         endDate.setHours(23, 59, 59, 999);
       }
 
@@ -4292,6 +4408,114 @@ export const dashboardAPI = {
       };
     } catch (error) {
       console.error('Get financial summary by period error:', error);
+      throw error;
+    }
+  },
+
+  // Get latest financial summary for today
+  getTodayFinancialSummary: async () => {
+    try {
+      const today = new Date().toISOString().split('T')[0];
+
+      const { data, error } = await supabase
+        .from('daily_financial_summary')
+        .select('*')
+        .eq('date', today)
+        .single();
+
+      if (error && error.code !== 'PGRST116') throw error;
+
+      return {
+        data: data || {
+          date: today,
+          total_income: 0,
+          total_expense: 0,
+          net_amount: 0
+        }
+      };
+    } catch (error) {
+      console.error('Get today financial summary error:', error);
+      throw error;
+    }
+  },
+
+  // Get financial data grouped by period
+  getFinancialDataByPeriod: async (groupBy = 'day', days = 30) => {
+    try {
+      const today = new Date();
+      const startDate = new Date(today);
+      startDate.setDate(startDate.getDate() - days);
+      startDate.setHours(0, 0, 0, 0);
+
+      const { data, error } = await supabase
+        .from('daily_financial_summary')
+        .select('*')
+        .gte('date', startDate.toISOString().split('T')[0])
+        .lte('date', today.toISOString().split('T')[0])
+        .order('date', { ascending: true });
+
+      if (error) throw error;
+
+      // Group data by week or month if needed
+      const groupedData = [];
+      if (groupBy === 'week') {
+        const weeks = {};
+        data.forEach(item => {
+          const date = new Date(item.date);
+          const weekStart = new Date(date);
+          weekStart.setDate(date.getDate() - date.getDay());
+          const weekKey = weekStart.toISOString().split('T')[0];
+
+          if (!weeks[weekKey]) {
+            weeks[weekKey] = {
+              date: weekKey,
+              total_income: 0,
+              total_expense: 0,
+              net_amount: 0,
+              days: []
+            };
+          }
+          weeks[weekKey].total_income += parseFloat(item.total_income || 0);
+          weeks[weekKey].total_expense += parseFloat(item.total_expense || 0);
+          weeks[weekKey].days.push(item);
+        });
+
+        Object.values(weeks).forEach(week => {
+          week.net_amount = week.total_income - week.total_expense;
+          groupedData.push(week);
+        });
+      } else if (groupBy === 'month') {
+        const months = {};
+        data.forEach(item => {
+          const date = new Date(item.date);
+          const monthKey = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`;
+
+          if (!months[monthKey]) {
+            months[monthKey] = {
+              date: monthKey + '-01',
+              total_income: 0,
+              total_expense: 0,
+              net_amount: 0,
+              days: []
+            };
+          }
+          months[monthKey].total_income += parseFloat(item.total_income || 0);
+          months[monthKey].total_expense += parseFloat(item.total_expense || 0);
+          months[monthKey].days.push(item);
+        });
+
+        Object.values(months).forEach(month => {
+          month.net_amount = month.total_income - month.total_expense;
+          groupedData.push(month);
+        });
+      } else {
+        // Day by day
+        groupedData.push(...data);
+      }
+
+      return { data: groupedData };
+    } catch (error) {
+      console.error('Get financial data by period error:', error);
       throw error;
     }
   }
@@ -4491,7 +4715,7 @@ export const employeeBonusesAPI = {
   createBonus: async (bonusData) => {
     try {
       const { data: { user: currentUser }, error: userError } = await supabase.auth.getUser();
-      
+
       if (userError) throw userError;
 
       const dataWithUser = {

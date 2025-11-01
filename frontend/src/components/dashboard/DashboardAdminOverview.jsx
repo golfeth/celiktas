@@ -470,6 +470,7 @@ const DashboardAdminOverview = ({
                                             <th className="px-6 py-4 text-right text-xs font-semibold text-gray-600 uppercase tracking-wider">Gelir</th>
                                             <th className="px-6 py-4 text-right text-xs font-semibold text-gray-600 uppercase tracking-wider">Gider</th>
                                             <th className="px-6 py-4 text-right text-xs font-semibold text-gray-600 uppercase tracking-wider">Net</th>
+                                            <th className="px-6 py-4 text-right text-xs font-semibold text-gray-600 uppercase tracking-wider">Durum</th>
                                         </tr>
                                     </thead>
                                     <tbody className="divide-y divide-gray-200">
@@ -498,14 +499,15 @@ const DashboardAdminOverview = ({
                                                     </td>
                                                     <td className="px-6 py-4 whitespace-nowrap text-right">
                                                         <div className="flex items-center justify-end gap-1">
-                                                            {(parseFloat(day.net_amount || 0)) >= 0 ?
-                                                                <TrendingUp className="w-4 h-4 text-green-500" /> :
-                                                                <TrendingDown className="w-4 h-4 text-red-500" />
-                                                            }
                                                             <span className={`text-sm font-bold ${(parseFloat(day.net_amount || 0)) >= 0 ? 'text-green-600' : 'text-red-600'}`}>
                                                                 {(parseFloat(day.net_amount || 0)).toLocaleString('tr-TR', { minimumFractionDigits: 0 })} ₺
                                                             </span>
                                                         </div>
+                                                    </td>
+                                                    <td className="px-6 py-4 whitespace-nowrap text-right">
+                                                        <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${(parseFloat(day.net_amount || 0)) >= 0 ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800'}`}>
+                                                            {(parseFloat(day.net_amount || 0)) >= 0 ? 'Pozitif' : 'Negatif'}
+                                                        </span>
                                                     </td>
                                                 </tr>
                                             ))
@@ -545,14 +547,15 @@ const DashboardAdminOverview = ({
                                                             </td>
                                                             <td className="px-6 py-4 whitespace-nowrap text-right">
                                                                 <div className="flex items-center justify-end gap-1">
-                                                                    {(parseFloat(week.net_amount || 0)) >= 0 ?
-                                                                        <TrendingUp className="w-4 h-4 text-green-500" /> :
-                                                                        <TrendingDown className="w-4 h-4 text-red-500" />
-                                                                    }
                                                                     <span className={`text-sm font-bold ${(parseFloat(week.net_amount || 0)) >= 0 ? 'text-green-600' : 'text-red-600'}`}>
                                                                         {(parseFloat(week.net_amount || 0)).toLocaleString('tr-TR', { minimumFractionDigits: 0 })} ₺
                                                                     </span>
                                                                 </div>
+                                                            </td>
+                                                            <td className="px-6 py-4 whitespace-nowrap text-right">
+                                                                <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${(parseFloat(week.net_amount || 0)) >= 0 ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800'}`}>
+                                                                    {(parseFloat(week.net_amount || 0)) >= 0 ? 'Pozitif' : 'Negatif'}
+                                                                </span>
                                                             </td>
                                                         </tr>
                                                     );
@@ -589,18 +592,34 @@ const DashboardAdminOverview = ({
                                                             </td>
                                                             <td className="px-6 py-4 whitespace-nowrap text-right">
                                                                 <div className="flex items-center justify-end gap-1">
-                                                                    {(parseFloat(month.net_amount || 0)) >= 0 ?
-                                                                        <TrendingUp className="w-4 h-4 text-green-500" /> :
-                                                                        <TrendingDown className="w-4 h-4 text-red-500" />
-                                                                    }
                                                                     <span className={`text-sm font-bold ${(parseFloat(month.net_amount || 0)) >= 0 ? 'text-green-600' : 'text-red-600'}`}>
                                                                         {(parseFloat(month.net_amount || 0)).toLocaleString('tr-TR', { minimumFractionDigits: 0 })} ₺
                                                                     </span>
                                                                 </div>
                                                             </td>
+                                                            <td className="px-6 py-4 whitespace-nowrap text-right">
+                                                                <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${(parseFloat(month.net_amount || 0)) >= 0 ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800'}`}>
+                                                                    {(parseFloat(month.net_amount || 0)) >= 0 ? 'Pozitif' : 'Negatif'}
+                                                                </span>
+                                                            </td>
                                                         </tr>
                                                     );
                                                 })
+                                        )}
+
+                                        {/* Empty State */}
+                                        {((activeTab === 'daily' && (!dashboardData.financialSummary?.daily?.dailyData || dashboardData.financialSummary.daily.dailyData.length === 0)) ||
+                                          (activeTab === 'weekly' && (!dashboardData.financialSummary?.weekly?.dailyData || dashboardData.financialSummary.weekly.dailyData.length === 0)) ||
+                                          (activeTab === 'monthly' && (!dashboardData.financialSummary?.monthly?.dailyData || dashboardData.financialSummary.monthly.dailyData.length === 0))) && (
+                                            <tr>
+                                                <td colSpan="5" className="px-6 py-12 text-center">
+                                                    <div className="flex flex-col items-center justify-center">
+                                                        <BarChart3 className="w-12 h-12 text-gray-400 mb-4" />
+                                                        <p className="text-sm text-gray-600 font-medium">Bu dönem için finansal veri bulunamadı</p>
+                                                        <p className="text-xs text-gray-500 mt-1">Finansal işlemler yaptığınızda burada görünecek</p>
+                                                    </div>
+                                                </td>
+                                            </tr>
                                         )}
                                     </tbody>
                                 </table>
@@ -608,23 +627,16 @@ const DashboardAdminOverview = ({
                         </div>
 
                     {/* Summary Cards */}
-                    <div className="grid grid-cols-1 md:grid-cols-3 xl:grid-cols-5 gap-6 mb-8">
-                        {/* Weekly View - Current Week */}
-                        <div className="md:col-span-2 relative overflow-hidden bg-gradient-to-br from-blue-50 to-blue-100 rounded-2xl p-6 shadow-lg hover:shadow-xl transition-all duration-300 hover:scale-[1.01] border border-blue-200">
+                    <div className="flex gap-4 mb-8">
+                        {/* Daily View - Last 7 Days */}
+                        <div className="flex-1 relative overflow-hidden bg-gradient-to-br from-blue-50 to-blue-100 rounded-2xl p-6 shadow-lg hover:shadow-xl transition-all duration-300 hover:scale-[1.02] border border-blue-200">
                             <div className="absolute top-0 right-0 w-32 h-32 bg-blue-300/20 rounded-full -mr-16 -mt-16"></div>
                             <div className="relative">
                                 <div className="flex items-center justify-between mb-4">
                                     <div>
-                                        <h4 className="text-sm font-bold uppercase tracking-wide text-blue-900">Günlük Detaylar</h4>
+                                        <h4 className="text-sm font-bold uppercase tracking-wide text-blue-900">Son 7 Gün</h4>
                                         <p className="text-xs text-blue-700/80 mt-1">
-                                            {(() => {
-                                                const today = new Date();
-                                                const dayOfWeek = today.getDay();
-                                                const monday = new Date(today);
-                                                monday.setDate(today.getDate() - dayOfWeek + (dayOfWeek === 0 ? -6 : 1));
-                                                const weekNumber = Math.ceil((((monday - new Date(today.getFullYear(), 0, 1)) / 86400000) + monday.getDay() + 1) / 7);
-                                                return `${monday.toLocaleDateString('tr-TR', { day: '2-digit', month: '2-digit' })} - ${new Date(monday.getTime() + 6 * 86400000).toLocaleDateString('tr-TR', { day: '2-digit', month: '2-digit' })} • ${new Date().getFullYear()} • ${weekNumber}. Hafta`;
-                                            })()}
+                                            Günlük finansal akış
                                         </p>
                                     </div>
                                     <Calendar className="w-6 h-6 text-blue-600" />
@@ -689,7 +701,7 @@ const DashboardAdminOverview = ({
                         </div>
 
                         {/* Weekly Summary */}
-                        <div className="relative overflow-hidden bg-gradient-to-br from-purple-50 to-purple-100 rounded-2xl p-6 shadow-lg hover:shadow-xl transition-all duration-300 hover:scale-[1.02] border border-purple-200">
+                        <div className="flex-1 relative overflow-hidden bg-gradient-to-br from-purple-50 to-purple-100 rounded-2xl p-6 shadow-lg hover:shadow-xl transition-all duration-300 hover:scale-[1.02] border border-purple-200">
                             <div className="absolute top-0 right-0 w-32 h-32 bg-purple-300/20 rounded-full -mr-16 -mt-16"></div>
                             <div className="relative">
                                 <div className="flex items-center justify-between mb-4">
@@ -726,7 +738,7 @@ const DashboardAdminOverview = ({
                         </div>
 
                         {/* Monthly Summary */}
-                        <div className="relative overflow-hidden bg-gradient-to-br from-amber-50 to-orange-100 rounded-2xl p-6 shadow-lg hover:shadow-xl transition-all duration-300 hover:scale-[1.02] border border-orange-200">
+                        <div className="flex-1 relative overflow-hidden bg-gradient-to-br from-amber-50 to-orange-100 rounded-2xl p-6 shadow-lg hover:shadow-xl transition-all duration-300 hover:scale-[1.02] border border-orange-200">
                             <div className="absolute top-0 right-0 w-32 h-32 bg-orange-300/20 rounded-full -mr-16 -mt-16"></div>
                             <div className="relative">
                                 <div className="flex items-center justify-between mb-4">
@@ -763,7 +775,7 @@ const DashboardAdminOverview = ({
                         </div>
 
                         {/* Yearly Summary */}
-                        <div className="relative overflow-hidden bg-gradient-to-br from-indigo-50 to-blue-100 rounded-2xl p-6 shadow-lg hover:shadow-xl transition-all duration-300 hover:scale-[1.02] border border-indigo-200">
+                        <div className="flex-1 relative overflow-hidden bg-gradient-to-br from-indigo-50 to-blue-100 rounded-2xl p-6 shadow-lg hover:shadow-xl transition-all duration-300 hover:scale-[1.02] border border-indigo-200">
                             <div className="absolute top-0 right-0 w-32 h-32 bg-indigo-300/20 rounded-full -mr-16 -mt-16"></div>
                             <div className="relative">
                                 <div className="mb-4">

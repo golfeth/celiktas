@@ -746,6 +746,15 @@ BEGIN
         WITH CHECK (true);
     END IF;
 
+    -- Allow authenticated users to insert (for dynamic saving)
+    IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE tablename = 'daily_financial_summary' AND policyname = 'Allow authenticated users to insert on daily_financial_summary') THEN
+        CREATE POLICY "Allow authenticated users to insert on daily_financial_summary"
+        ON daily_financial_summary
+        FOR INSERT
+        TO authenticated
+        WITH CHECK (true);
+    END IF;
+
     -- Allow service role to update (for edge function)
     IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE tablename = 'daily_financial_summary' AND policyname = 'Allow service role to update on daily_financial_summary') THEN
         CREATE POLICY "Allow service role to update on daily_financial_summary"
@@ -755,43 +764,23 @@ BEGIN
         USING (true)
         WITH CHECK (true);
     END IF;
+
+    -- Allow authenticated users to update (for dynamic saving)
+    IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE tablename = 'daily_financial_summary' AND policyname = 'Allow authenticated users to update on daily_financial_summary') THEN
+        CREATE POLICY "Allow authenticated users to update on daily_financial_summary"
+        ON daily_financial_summary
+        FOR UPDATE
+        TO authenticated
+        USING (true)
+        WITH CHECK (true);
+    END IF;
 END $$;
 
 -- =====================================================
 -- AUTOMATED CRON JOB FOR DAILY SUMMARY
 -- =====================================================
-
--- Enable pg_cron extension (for database-level cron jobs)
-CREATE EXTENSION IF NOT EXISTS pg_cron;
-
--- Create function to schedule daily summary edge function
-DO $$
-DECLARE
-    project_url TEXT := 'https://wfapschtpremfjtqebmz.supabase.co';
-    existing_job_id bigint;
-BEGIN
-    -- Check if job exists and delete if it does
-    SELECT jobid INTO existing_job_id
-    FROM cron.job
-    WHERE jobname = 'save-daily-summary-midnight';
-
-    IF FOUND THEN
-        PERFORM cron.unschedule('save-daily-summary-midnight');
-        RAISE NOTICE 'Existing cron job removed';
-    END IF;
-
-    -- Schedule the Edge Function to run at midnight every day
-    PERFORM cron.schedule(
-        'save-daily-summary-midnight',
-        '0 0 * * *',  -- Run at 00:00 (midnight) every day
-        format(
-            'SELECT net.http_post(url:=%L, headers=''{"Content-Type": "application/json"}''::jsonb);',
-            project_url || '/functions/v1/save-daily-summary'
-        )
-    );
-
-    RAISE NOTICE 'Daily summary cron job scheduled successfully';
-END $$;
+-- REMOVED: Using dynamic saving instead of cron jobs
+-- Financial data is now saved instantly when it changes
 
 -- Verify the cron job was created
 -- SELECT * FROM cron.job WHERE jobname = 'save-daily-summary-midnight';

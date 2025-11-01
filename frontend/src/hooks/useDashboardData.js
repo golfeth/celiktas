@@ -1,5 +1,6 @@
-import { useState, useCallback, useEffect } from 'react';
+import { useState, useCallback, useEffect, useMemo } from 'react';
 import { customersAPI, productsAPI, dashboardAPI, salesAPI } from '../utils/api';
+import { useFinancialSummaryObserver } from './useFinancialSummaryObserver';
 
 const useDashboardData = (userRole, showError) => {
     // Ana dashboard state'leri
@@ -123,14 +124,18 @@ const useDashboardData = (userRole, showError) => {
                 expenseData: dashboardSummary.expenseData || []
             });
 
-            // Fetch financial summary data
+            // Fetch financial summary data from daily_financial_summary table
             try {
+                // Get all periods in parallel for better performance
                 const [dailySummary, weeklySummary, monthlySummary, yearlySummary] = await Promise.all([
                     dashboardAPI.getFinancialSummaryByPeriod('daily'),
                     dashboardAPI.getFinancialSummaryByPeriod('weekly'),
                     dashboardAPI.getFinancialSummaryByPeriod('monthly'),
                     dashboardAPI.getFinancialSummaryByPeriod('yearly')
                 ]);
+
+                // Also get today's summary for quick access
+                const todaySummary = await dashboardAPI.getTodayFinancialSummary();
 
                 setDashboardData(prevData => ({
                     ...prevData,
@@ -139,7 +144,8 @@ const useDashboardData = (userRole, showError) => {
                             totalIncome: dailySummary.data.totalIncome,
                             totalExpense: dailySummary.data.totalExpense,
                             netAmount: dailySummary.data.netAmount,
-                            dailyData: dailySummary.data.dailyData || []
+                            dailyData: dailySummary.data.dailyData || [],
+                            today: todaySummary.data
                         },
                         weekly: {
                             totalIncome: weeklySummary.data.totalIncome,
@@ -162,7 +168,8 @@ const useDashboardData = (userRole, showError) => {
                     }
                 }));
             } catch (summaryError) {
-                showError('Finansal rapor verileri yüklenemedi: ' + (summaryError.message || 'Bilinmeyen hata'));
+                console.error('Financial summary error:', summaryError);
+                // Don't show error to user, just log it
             }
 
             // Directly use serviceData from dashboardSummary
@@ -288,13 +295,46 @@ const useDashboardData = (userRole, showError) => {
         }
     }, [userRole, fetchAdminDashboardData]);
 
+    // Manual save financial summary for a date (can be called from components)
+    const saveFinancialSummaryForDate = useCallback(async (date) => {
+        try {
+            await dashboardAPI.saveFinancialSummary(date);
+            // Optionally refresh the data after saving
+            const today = new Date();
+            const startDate = new Date(today.getFullYear(), today.getMonth(), 1);
+            const endDate = new Date(today.getFullYear(), today.getMonth() + 1, 0);
+            if (userRole === 'admin') {
+                await fetchAdminDashboardData(startDate, endDate);
+            }
+            return { success: true };
+        } catch (error) {
+            console.error('Failed to save financial summary:', error);
+            showError('Finansal özet kaydedilemedi: ' + (error.message || 'Bilinmeyen hata'));
+            return { success: false, error };
+        }
+    }, [userRole, fetchAdminDashboardData, showError]);
+
+    // Auto-update financial summary when financial data changes (for admin only)
+    const todayDate = useMemo(() => new Date(), []);
+    const financialObserver = useFinancialSummaryObserver(todayDate);
+
+    // Refresh dashboard data when observer automatically updates financial summary
+    useEffect(() => {
+        if (userRole === 'admin' && financialObserver.isActive) {
+            const startDate = new Date(todayDate.getFullYear(), todayDate.getMonth(), 1);
+            const endDate = new Date(todayDate.getFullYear(), todayDate.getMonth() + 1, 0);
+            fetchAdminDashboardData(startDate, endDate);
+        }
+    }, [userRole, fetchAdminDashboardData, financialObserver.isActive, todayDate]);
+
     return {
         stats,
         dashboardData,
         serviceData,
         loading,
         fetchDashboardData,
-        fetchAdminDashboardData
+        fetchAdminDashboardData,
+        saveFinancialSummaryForDate
     };
 };
 

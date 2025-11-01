@@ -1,5 +1,0 @@
-# Supabase Edge Function Configuration
-# This function is called by database-level cron job at midnight every day
-
-[functions.save-daily-summary]
-verify_jwt = false
