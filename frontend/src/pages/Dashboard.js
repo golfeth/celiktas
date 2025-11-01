@@ -43,6 +43,7 @@ const Dashboard = () => {
     // Modal state'leri
     const [showActiveCustomersModal, setShowActiveCustomersModal] = useState(false);
     const [showExpenseListModal, setShowExpenseListModal] = useState(false);
+    const [showCashIncomeModal, setShowCashIncomeModal] = useState(false);
     const [showCashFlowModal, setShowCashFlowModal] = useState(false);
     const [showProfitModal, setShowProfitModal] = useState(false);
     const [showServiceDataModal, setShowServiceDataModal] = useState(false);
@@ -65,6 +66,14 @@ const Dashboard = () => {
     const [cashExpenseDirty, setCashExpenseDirty] = useState(false);
     const [savingCashExpenses, setSavingCashExpenses] = useState(false);
     const [cashExpenseModalLoading, setCashExpenseModalLoading] = useState(false);
+    const [cashIncomeModalLoading, setCashIncomeModalLoading] = useState(false);
+    const [cashIncomeData, setCashIncomeData] = useState([]);
+
+    // Cash income state
+    const [cashIncomeDraft, setCashIncomeDraft] = useState([]);
+    const [cashIncomeRemoved, setCashIncomeRemoved] = useState([]);
+    const [cashIncomeDirty, setCashIncomeDirty] = useState(false);
+    const [savingCashIncome, setSavingCashIncome] = useState(false);
 
     // Helper functions
     const getTotalAmount = (items) => {
@@ -73,7 +82,19 @@ const Dashboard = () => {
 
     // Effect to initialize data
     useEffect(() => {
-        fetchDashboardData(startDate, endDate);
+        const loadData = async () => {
+            await fetchDashboardData(startDate, endDate);
+            // Fetch cash income data
+            try {
+                const dateStr = startDate.getFullYear() + '-' + String(startDate.getMonth() + 1).padStart(2, '0') + '-' + String(startDate.getDate()).padStart(2, '0');
+                const response = await dashboardAPI.getCashIncome({ date: dateStr });
+                setCashIncomeData(response.data || []);
+            } catch (error) {
+                console.error('Cash income fetch error:', error);
+                setCashIncomeData([]);
+            }
+        };
+        loadData();
     }, [fetchDashboardData, startDate, endDate]);
 
     // Effect to fetch service data when modal opens
@@ -109,6 +130,31 @@ const Dashboard = () => {
             setCashExpenseDirty(false);
         }
     }, [showExpenseListModal, dashboardData.expenseData]);
+
+    // Effect to initialize cash income draft
+    useEffect(() => {
+        if (showCashIncomeModal) {
+            // Load existing cash income from daily_revenue_manual
+            const loadCashIncome = async () => {
+                setCashIncomeModalLoading(true);
+                try {
+                    const dateStr = startDate.getFullYear() + '-' + String(startDate.getMonth() + 1).padStart(2, '0') + '-' + String(startDate.getDate()).padStart(2, '0');
+                    const response = await dashboardAPI.getCashIncome({ date: dateStr });
+                    setCashIncomeDraft((response.data || []).map(item => ({
+                        ...item,
+                        isNew: false
+                    })));
+                    setCashIncomeRemoved([]);
+                    setCashIncomeDirty(false);
+                } catch (error) {
+                    console.error('Cash income load error:', error);
+                } finally {
+                    setCashIncomeModalLoading(false);
+                }
+            };
+            loadCashIncome();
+        }
+    }, [showCashIncomeModal, startDate]);
 
     // Handler functions for modals
     const handleSoldQuantityClick = async () => {
@@ -257,14 +303,14 @@ const Dashboard = () => {
         try {
             // Validate data before saving
             const validExpenses = cashExpenseDraft.filter(expense => expense.description && expense.amount > 0);
-            
+
             // If no valid items to save and nothing to remove, show warning
             if (validExpenses.length === 0 && cashExpenseRemoved.length === 0) {
                 showError('Kaydedecek herhangi bir veri yok. Lütfen gider ekleyin.');
                 setSavingCashExpenses(false);
                 return;
             }
-            
+
             await dashboardAPI.saveCashExpenses({
                 expenses: validExpenses,
                 removed: cashExpenseRemoved,
@@ -275,11 +321,84 @@ const Dashboard = () => {
             setCashExpenseDirty(false);
             // Refresh data
             await fetchAdminDashboardData(startDate, endDate);
+            // Refresh cash income data
+            try {
+                const dateStr = startDate.getFullYear() + '-' + String(startDate.getMonth() + 1).padStart(2, '0') + '-' + String(startDate.getDate()).padStart(2, '0');
+                const response = await dashboardAPI.getCashIncome({ date: dateStr });
+                setCashIncomeData(response.data || []);
+            } catch (error) {
+                console.error('Cash income fetch error:', error);
+                setCashIncomeData([]);
+            }
         } catch (error) {
             console.error('Cash expenses save error:', error);
             showError('Kasa giderleri kaydedilemedi: ' + (error.message || 'Bilinmeyen hata'));
         } finally {
             setSavingCashExpenses(false);
+        }
+    };
+
+    // Cash income handlers
+    const addCashIncomeDraft = () => {
+        const newId = Date.now();
+        setCashIncomeDraft(prev => [...prev, {
+            id: newId,
+            description: '',
+            amount: 0,
+            isNew: true
+        }]);
+    };
+
+    const removeCashIncomeDraft = (id) => {
+        setCashIncomeDraft(prev => prev.filter(income => income.id !== id));
+        setCashIncomeRemoved(prev => [...prev, id]);
+        setCashIncomeDirty(true);
+    };
+
+    const handleCashIncomeDraftChange = (id, field, value) => {
+        setCashIncomeDraft(prev => prev.map(income =>
+            income.id === id ? { ...income, [field]: value } : income
+        ));
+        setCashIncomeDirty(true);
+    };
+
+    const handleSaveCashIncome = async () => {
+        setSavingCashIncome(true);
+        try {
+            // Validate data before saving
+            const validIncome = cashIncomeDraft.filter(income => income.description && income.amount > 0);
+
+            // If no valid items to save and nothing to remove, show warning
+            if (validIncome.length === 0 && cashIncomeRemoved.length === 0) {
+                showError('Kaydedecek herhangi bir veri yok. Lütfen gelir ekleyin.');
+                setSavingCashIncome(false);
+                return;
+            }
+
+            await dashboardAPI.saveCashIncome({
+                income: validIncome,
+                removed: cashIncomeRemoved,
+                date: startDate.getFullYear() + '-' + String(startDate.getMonth() + 1).padStart(2, '0') + '-' + String(startDate.getDate()).padStart(2, '0')
+            });
+            showSuccess('Kasa gelirleri kaydedildi');
+            setShowCashIncomeModal(false);
+            setCashIncomeDirty(false);
+            // Refresh data
+            await fetchAdminDashboardData(startDate, endDate);
+            // Refresh cash income data
+            try {
+                const dateStr = startDate.getFullYear() + '-' + String(startDate.getMonth() + 1).padStart(2, '0') + '-' + String(startDate.getDate()).padStart(2, '0');
+                const response = await dashboardAPI.getCashIncome({ date: dateStr });
+                setCashIncomeData(response.data || []);
+            } catch (error) {
+                console.error('Cash income fetch error:', error);
+                setCashIncomeData([]);
+            }
+        } catch (error) {
+            console.error('Cash income save error:', error);
+            showError('Kasa gelirleri kaydedilemedi: ' + (error.message || 'Bilinmeyen hata'));
+        } finally {
+            setSavingCashIncome(false);
         }
     };
 
@@ -330,9 +449,11 @@ const Dashboard = () => {
                             getTotalAmount={getTotalAmount}
                             onServiceDataModalOpen={() => setShowServiceDataModal(true)}
                             onExpenseListModalOpen={() => setShowExpenseListModal(true)}
+                            onCashIncomeModalOpen={() => setShowCashIncomeModal(true)}
                             setCashExpenseModalLoading={setCashExpenseModalLoading}
                             setShowActiveCustomersModal={setShowActiveCustomersModal}
                             setShowProfitModal={setShowProfitModal}
+                            cashIncomeData={cashIncomeData}
                             section="cashflow"
                         />
 
@@ -635,6 +756,33 @@ const Dashboard = () => {
                     removeServiceDraftItem={removeServiceDraftItem}
                     handleServiceDraftChange={handleServiceDraftChange}
                     handleSaveServiceData={handleSaveServiceData}
+                    showCashIncomeModal={showCashIncomeModal}
+                    setShowCashIncomeModal={setShowCashIncomeModal}
+                    cashIncomeDraft={cashIncomeDraft}
+                    setCashIncomeDraft={setCashIncomeDraft}
+                    cashIncomeRemoved={cashIncomeRemoved}
+                    setCashIncomeRemoved={setCashIncomeRemoved}
+                    cashIncomeDirty={cashIncomeDirty}
+                    setCashIncomeDirty={setCashIncomeDirty}
+                    savingCashIncome={savingCashIncome}
+                    setSavingCashIncome={setSavingCashIncome}
+                    cashIncomeModalLoading={cashIncomeModalLoading}
+                    addCashIncomeDraft={addCashIncomeDraft}
+                    removeCashIncomeDraft={removeCashIncomeDraft}
+                    handleCashIncomeDraftChange={handleCashIncomeDraftChange}
+                    handleSaveCashIncome={handleSaveCashIncome}
+                    cashExpenseDraft={cashExpenseDraft}
+                    setCashExpenseDraft={setCashExpenseDraft}
+                    cashExpenseRemoved={cashExpenseRemoved}
+                    setCashExpenseRemoved={setCashExpenseRemoved}
+                    cashExpenseDirty={cashExpenseDirty}
+                    setCashExpenseDirty={setCashExpenseDirty}
+                    savingCashExpenses={savingCashExpenses}
+                    setSavingCashExpenses={setSavingCashExpenses}
+                    addCashExpenseDraft={addCashExpenseDraft}
+                    removeCashExpenseDraft={removeCashExpenseDraft}
+                    handleCashExpenseDraftChange={handleCashExpenseDraftChange}
+                    handleSaveCashExpenses={handleSaveCashExpenses}
                 />
             </div>
         </div>

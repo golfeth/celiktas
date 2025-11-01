@@ -10,11 +10,13 @@ const DashboardAdminOverview = ({
     getTotalAmount,
     onServiceDataModalOpen,
     onExpenseListModalOpen,
+    onCashIncomeModalOpen,
     setCashExpenseModalLoading,
     setShowActiveCustomersModal,
     setShowProfitModal,
     onSoldQuantityModalOpen,
     onCarSoldQuantityModalOpen,
+    cashIncomeData,
     section
 }) => {
     const [activeTab, setActiveTab] = useState('daily');
@@ -23,6 +25,11 @@ const DashboardAdminOverview = ({
     const cashExpenses = useMemo(() => {
         return dashboardData.expenseData || [];
     }, [dashboardData.expenseData]);
+
+    // Use cashIncomeData with memoization
+    const cashIncomeFromManual = useMemo(() => {
+        return cashIncomeData || [];
+    }, [cashIncomeData]);
 
     if (section === 'sales') {
         return (
@@ -211,7 +218,7 @@ const DashboardAdminOverview = ({
                         <h2 className="text-2xl font-black text-gray-900 mb-2 tracking-tight">NAKİT YÖNETİMİ</h2>
                     </div>
 
-                    <div className="flex space-x-3 mb-6">
+                    <div className="flex flex-wrap gap-3 mb-6">
                         <button
                             onClick={onServiceDataModalOpen}
                             className="flex items-center px-4 py-2 bg-primary-600 text-white rounded-xl hover:bg-primary-700 text-sm font-semibold shadow-lg hover:shadow-xl transition-all duration-300 hover:scale-105 active:scale-95"
@@ -220,13 +227,11 @@ const DashboardAdminOverview = ({
                             Servis Verisi
                         </button>
                         <button
-                            onClick={() => {
-                                onExpenseListModalOpen();
-                            }}
-                            className="flex items-center px-4 py-2 bg-primary-600 text-white rounded-xl hover:bg-primary-700 text-sm font-semibold shadow-lg hover:shadow-xl transition-all duration-300 hover:scale-105 active:scale-95"
+                            onClick={onCashIncomeModalOpen}
+                            className="flex items-center px-4 py-2 bg-gray-600 text-white rounded-xl hover:bg-gray-700 text-sm font-semibold shadow-lg hover:shadow-xl transition-all duration-300 hover:scale-105 active:scale-95"
                         >
                             <Plus className="w-4 h-4 mr-2" />
-                            Kasa Giderleri
+                            Kasa İşlemleri
                         </button>
                     </div>
 
@@ -290,6 +295,16 @@ const DashboardAdminOverview = ({
                                             <span className="text-sm font-medium text-gray-700">Satış Geliri</span>
                                             <span className="font-bold text-green-600">{(dashboardData.dailyCashFlow.cashSalesIncome || 0).toLocaleString('tr-TR', { minimumFractionDigits: 0 })} ₺</span>
                                         </div>
+                                        {cashIncomeFromManual.map((item, index) => (
+                                            <div key={item.id || index} className="flex items-center justify-between p-3 bg-white rounded-xl border border-gray-200 shadow-sm hover:shadow-md transition-all duration-200">
+                                                <span className="text-sm font-medium text-gray-700 truncate">
+                                                    {item.description || `Manuel Gelir ${index + 1}`}
+                                                </span>
+                                                <span className="font-bold text-green-600">
+                                                    {Number(item.amount).toLocaleString('tr-TR', { minimumFractionDigits: 0 })} ₺
+                                                </span>
+                                            </div>
+                                        ))}
                                         <div className="flex items-center justify-between p-3 bg-green-50 rounded-xl border-2 border-green-200 shadow-sm">
                                             <span className="text-sm font-bold text-gray-800">TOPLAM KASA GELİRİ</span>
                                             <span className="font-bold text-lg text-green-600">{(dashboardData.dailyCashFlow.cashIncome || 0).toLocaleString('tr-TR', { minimumFractionDigits: 0 })} ₺</span>

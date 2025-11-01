@@ -3389,7 +3389,8 @@ export const dashboardAPI = {
 
       // Nakit Akışı Yönetimi: satış geliri = stok + araç satışları (birlikte)
       const combinedSalesIncomeTotal = stockSalesIncomeTotal + carSalesIncomeTotal;
-      const totalRevenue = paymentsTotal + combinedSalesIncomeTotal + totalServiceIncome2;
+      const manualCashIncomeTotal = 0; // Already included in totalRevenue from getDashboardSummary
+      const totalRevenue = paymentsTotal + combinedSalesIncomeTotal + totalServiceIncome2 + manualCashIncomeTotal;
       const totalExpenses = cashExpensesTotal + totalServiceExpenses2;
       const netFlow2 = totalRevenue - totalExpenses;
       return {
@@ -3400,10 +3401,11 @@ export const dashboardAPI = {
             netFlow: netFlow2,
             transactions: paymentTransactions,
             // Breakdown of income sources
-            cashIncome: paymentsTotal + combinedSalesIncomeTotal,
+            cashIncome: paymentsTotal + combinedSalesIncomeTotal + manualCashIncomeTotal,
             cashSalesIncome: combinedSalesIncomeTotal, // stock + car sales
             cashPaymentsIncome: paymentsTotal,
             serviceIncome: totalServiceIncome2,
+            manualCashIncome: manualCashIncomeTotal,
             cashExpenses: cashExpensesTotal,
             serviceExpenses: totalServiceExpenses2
           },
@@ -3469,7 +3471,8 @@ export const dashboardAPI = {
         { data: carSalesData },
         { data: serviceData },
         { data: balanceData },
-        { data: expensesData }
+        { data: expensesData },
+        { data: manualRevenueData }
       ] = await Promise.all([
         // Stock sales
         supabase
@@ -3500,6 +3503,12 @@ export const dashboardAPI = {
           .from('daily_expenses')
           .select('amount')
           .gte('date', dateStr)
+          .lte('date', dateStr),
+        // Manual cash income from daily_revenue_manual
+        supabase
+          .from('daily_revenue_manual')
+          .select('amount')
+          .gte('date', dateStr)
           .lte('date', dateStr)
       ]);
 
@@ -3512,8 +3521,10 @@ export const dashboardAPI = {
       const customerPaymentsIncome = (balanceData || [])
         .filter(t => t.type === 'payment' || parseFloat(t.amount || 0) > 0)
         .reduce((sum, t) => sum + parseFloat(t.amount || 0), 0);
+      const manualCashIncome = (manualRevenueData || [])
+        .reduce((sum, item) => sum + parseFloat(item.amount || 0), 0);
 
-      const totalIncome = stockSalesIncome + carSalesIncome + serviceIncome + customerPaymentsIncome;
+      const totalIncome = stockSalesIncome + carSalesIncome + serviceIncome + customerPaymentsIncome + manualCashIncome;
 
       // Calculate total expense
       const serviceExpense = (serviceData || [])
@@ -4087,6 +4098,216 @@ export const dashboardAPI = {
       return { data: { success: true } };
     } catch (error) {
       console.error('Save cash expenses error:', error);
+      throw error;
+    }
+  },
+
+  // Save multiple cash income (batch save)
+  saveCashIncome: async (saveData) => {
+    try {
+      const { data: { user: currentUser }, error: userError } = await supabase.auth.getUser();
+
+      if (userError) throw userError;
+
+      const { income, removed, date } = saveData;
+
+      // Delete removed income
+      if (removed && removed.length > 0) {
+        const { error: deleteError } = await supabase
+          .from('daily_revenue_manual')
+          .delete()
+          .in('id', removed);
+
+        if (deleteError) throw deleteError;
+      }
+
+      // Insert/update income (filter out empty items)
+      const validIncome = (income || []).filter(item => item.description && parseFloat(item.amount || 0) > 0);
+      if (validIncome.length > 0) {
+        // Process each income individually
+        for (const item of validIncome) {
+          if (item.isNew || !item.id) {
+            // Insert new income (isNew or no id)
+            const { error: insertError } = await supabase
+              .from('daily_revenue_manual')
+              .insert({
+                date: date,
+                type: 'income',
+                description: item.description || '',
+                amount: parseFloat(item.amount || 0),
+                notes: item.notes || '',
+                created_by: currentUser?.id
+              });
+
+            if (insertError) throw insertError;
+          } else {
+            // Update existing income
+            const { error: updateError } = await supabase
+              .from('daily_revenue_manual')
+              .update({
+                date: date,
+                type: 'income',
+                description: item.description || '',
+                amount: parseFloat(item.amount || 0),
+                notes: item.notes || '',
+              })
+              .eq('id', item.id);
+
+            if (updateError) throw updateError;
+          }
+        }
+
+        // Update financial summary for the date
+        try {
+          await dashboardAPI.saveFinancialSummary(date);
+        } catch (saveError) {
+          console.error('Failed to save financial summary:', saveError);
+        }
+
+        return { data: { success: true } };
+      }
+
+      // If only deletions, still update summary
+      if (removed && removed.length > 0) {
+        try {
+          await dashboardAPI.saveFinancialSummary(date);
+        } catch (saveError) {
+          console.error('Failed to save financial summary:', saveError);
+        }
+      }
+
+      return { data: { success: true } };
+    } catch (error) {
+      console.error('Save cash income error:', error);
+      throw error;
+    }
+  },
+
+  // Get cash income from daily_revenue_manual table
+  getCashIncome: async (params = {}) => {
+    try {
+      const { date, startDate, endDate } = params;
+
+      let query = supabase
+        .from('daily_revenue_manual')
+        .select('*')
+        .eq('type', 'income')
+        .order('created_at', { ascending: false });
+
+      if (date) {
+        query = query.eq('date', date);
+      } else if (startDate && endDate) {
+        query = query.gte('date', startDate).lte('date', endDate);
+      }
+
+      const { data, error } = await query;
+
+      if (error) throw error;
+
+      return { data: data || [] };
+    } catch (error) {
+      console.error('Get cash income error:', error);
+      throw error;
+    }
+  },
+
+  // Add cash income
+  addCashIncome: async (incomeData) => {
+    try {
+      const { data: { user: currentUser }, error: userError } = await supabase.auth.getUser();
+
+      if (userError) throw userError;
+
+      const { data, error } = await supabase
+        .from('daily_revenue_manual')
+        .insert([{
+          date: incomeData.date,
+          type: 'income',
+          description: incomeData.description,
+          amount: incomeData.amount,
+          notes: incomeData.notes,
+          created_by: currentUser?.id
+        }])
+        .select('*')
+        .single();
+
+      if (error) throw error;
+
+      // Update financial summary for the date
+      try {
+        await dashboardAPI.saveFinancialSummary(incomeData.date);
+      } catch (saveError) {
+        console.error('Failed to save financial summary:', saveError);
+      }
+
+      return { data };
+    } catch (error) {
+      console.error('Add cash income error:', error);
+      throw error;
+    }
+  },
+
+  // Update cash income
+  updateCashIncome: async (incomeId, incomeData) => {
+    try {
+      const { data, error } = await supabase
+        .from('daily_revenue_manual')
+        .update({
+          date: incomeData.date,
+          type: 'income',
+          description: incomeData.description,
+          amount: incomeData.amount,
+          notes: incomeData.notes
+        })
+        .eq('id', incomeId)
+        .select('*')
+        .single();
+
+      if (error) throw error;
+
+      // Update financial summary for the date
+      try {
+        await dashboardAPI.saveFinancialSummary(incomeData.date);
+      } catch (saveError) {
+        console.error('Failed to save financial summary:', saveError);
+      }
+
+      return { data };
+    } catch (error) {
+      console.error('Update cash income error:', error);
+      throw error;
+    }
+  },
+
+  // Delete cash income
+  deleteCashIncome: async (incomeId) => {
+    try {
+      // Get income data first to know the date
+      const { data: income, error: fetchError } = await supabase
+        .from('daily_revenue_manual')
+        .select('date')
+        .eq('id', incomeId)
+        .single();
+
+      if (fetchError) throw fetchError;
+
+      const { error } = await supabase
+        .from('daily_revenue_manual')
+        .delete()
+        .eq('id', incomeId);
+
+      if (error) throw error;
+
+      // Update financial summary for the date
+      try {
+        await dashboardAPI.saveFinancialSummary(income.date);
+      } catch (saveError) {
+        console.error('Failed to save financial summary:', saveError);
+      }
+
+      return { data: { success: true } };
+    } catch (error) {
+      console.error('Delete cash income error:', error);
       throw error;
     }
   },
