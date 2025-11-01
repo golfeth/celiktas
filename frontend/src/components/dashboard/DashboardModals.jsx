@@ -87,7 +87,7 @@ const DashboardModals = ({
                             </div>
                         </div>
 
-                        <div className="flex-1 overflow-hidden bg-gray-50">
+                        <div className="flex-1 overflow-y-auto bg-gray-50">
                             {(dashboardData.dailyCashFlow?.transactions || []).length === 0 ? (
                                 <div className="flex h-full items-center justify-center">
                                     <div className="text-center py-12 text-gray-500">
@@ -855,7 +855,7 @@ const DashboardModals = ({
                             </div>
                         </div>
 
-                        <div className="flex-1 overflow-hidden bg-gray-50">
+                        <div className="flex-1 overflow-y-auto bg-gray-50">
                             {loadingSoldProducts ? (
                                 <div className="flex h-full items-center justify-center">
                                     <div className="flex flex-col items-center text-gray-500">
@@ -970,7 +970,7 @@ const DashboardModals = ({
                             </div>
                         </div>
 
-                        <div className="flex-1 overflow-hidden bg-gray-50">
+                        <div className="flex-1 overflow-y-auto bg-gray-50">
                             {loadingCarSoldProducts ? (
                                 <div className="flex h-full items-center justify-center">
                                     <div className="flex flex-col items-center text-gray-500">
