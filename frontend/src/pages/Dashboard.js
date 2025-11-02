@@ -276,24 +276,28 @@ const Dashboard = () => {
 
     // Cash expense handlers
     const addCashExpenseDraft = () => {
-        const newId = Date.now();
+        const newTempId = Date.now();
         setCashExpenseDraft(prev => [...prev, {
-            id: newId,
+            tempId: newTempId,
             description: '',
             amount: 0,
             isNew: true
         }]);
     };
 
-    const removeCashExpenseDraft = (id) => {
-        setCashExpenseDraft(prev => prev.filter(expense => expense.id !== id));
-        setCashExpenseRemoved(prev => [...prev, id]);
+    const removeCashExpenseDraft = (tempId) => {
+        setCashExpenseDraft(prev => prev.filter(expense => expense.tempId !== tempId && expense.id !== tempId));
+        // If it's a real ID (not temp), add to removed list
+        const itemToRemove = cashExpenseDraft.find(expense => expense.tempId === tempId || expense.id === tempId);
+        if (itemToRemove && itemToRemove.id && !itemToRemove.isNew) {
+            setCashExpenseRemoved(prev => [...prev, itemToRemove.id]);
+        }
         setCashExpenseDirty(true);
     };
 
     const handleCashExpenseDraftChange = (id, field, value) => {
         setCashExpenseDraft(prev => prev.map(expense =>
-            expense.id === id ? { ...expense, [field]: value } : expense
+            expense.id === id || expense.tempId === id ? { ...expense, [field]: value } : expense
         ));
         setCashExpenseDirty(true);
     };
@@ -311,11 +315,23 @@ const Dashboard = () => {
                 return;
             }
 
-            await dashboardAPI.saveCashExpenses({
+            const result = await dashboardAPI.saveCashExpenses({
                 expenses: validExpenses,
                 removed: cashExpenseRemoved,
                 date: startDate.getFullYear() + '-' + String(startDate.getMonth() + 1).padStart(2, '0') + '-' + String(startDate.getDate()).padStart(2, '0')
             });
+
+            // Update cashExpenseDraft with real UUIDs from database
+            if (result.data && result.data.insertedIds && result.data.insertedIds.length > 0) {
+                setCashExpenseDraft(prev => prev.map(item => {
+                    const insertedItem = result.data.insertedIds.find(id => id.tempId === item.tempId);
+                    if (insertedItem) {
+                        return { ...item, id: insertedItem.realId, tempId: null, isNew: false };
+                    }
+                    return item;
+                }));
+            }
+
             showSuccess('Kasa giderleri kaydedildi');
             setShowExpenseListModal(false);
             setCashExpenseDirty(false);
@@ -340,24 +356,28 @@ const Dashboard = () => {
 
     // Cash income handlers
     const addCashIncomeDraft = () => {
-        const newId = Date.now();
+        const newTempId = Date.now();
         setCashIncomeDraft(prev => [...prev, {
-            id: newId,
+            tempId: newTempId,
             description: '',
             amount: 0,
             isNew: true
         }]);
     };
 
-    const removeCashIncomeDraft = (id) => {
-        setCashIncomeDraft(prev => prev.filter(income => income.id !== id));
-        setCashIncomeRemoved(prev => [...prev, id]);
+    const removeCashIncomeDraft = (tempId) => {
+        setCashIncomeDraft(prev => prev.filter(income => income.tempId !== tempId && income.id !== tempId));
+        // If it's a real ID (not temp), add to removed list
+        const itemToRemove = cashIncomeDraft.find(income => income.tempId === tempId || income.id === tempId);
+        if (itemToRemove && itemToRemove.id && !itemToRemove.isNew) {
+            setCashIncomeRemoved(prev => [...prev, itemToRemove.id]);
+        }
         setCashIncomeDirty(true);
     };
 
     const handleCashIncomeDraftChange = (id, field, value) => {
         setCashIncomeDraft(prev => prev.map(income =>
-            income.id === id ? { ...income, [field]: value } : income
+            income.id === id || income.tempId === id ? { ...income, [field]: value } : income
         ));
         setCashIncomeDirty(true);
     };
@@ -375,11 +395,23 @@ const Dashboard = () => {
                 return;
             }
 
-            await dashboardAPI.saveCashIncome({
+            const result = await dashboardAPI.saveCashIncome({
                 income: validIncome,
                 removed: cashIncomeRemoved,
                 date: startDate.getFullYear() + '-' + String(startDate.getMonth() + 1).padStart(2, '0') + '-' + String(startDate.getDate()).padStart(2, '0')
             });
+
+            // Update cashIncomeDraft with real UUIDs from database
+            if (result.data && result.data.insertedIds && result.data.insertedIds.length > 0) {
+                setCashIncomeDraft(prev => prev.map(item => {
+                    const insertedItem = result.data.insertedIds.find(id => id.tempId === item.tempId);
+                    if (insertedItem) {
+                        return { ...item, id: insertedItem.realId, tempId: null, isNew: false };
+                    }
+                    return item;
+                }));
+            }
+
             showSuccess('Kasa gelirleri kaydedildi');
             setShowCashIncomeModal(false);
             setCashIncomeDirty(false);

@@ -3387,11 +3387,44 @@ export const dashboardAPI = {
         0
       );
 
+      // Get manual cash income from daily_revenue_manual table
+      const { data: manualCashIncomeData, error: manualCashIncomeError } = await supabase
+        .from('daily_revenue_manual')
+        .select('*')
+        .gte('date', serviceStartDateStr)
+        .lte('date', serviceEndDateStr)
+        .eq('type', 'income');
+
+      if (manualCashIncomeError) {
+        console.error('Error fetching manual cash income:', manualCashIncomeError);
+      }
+
+      // Get manual cash expenses from daily_revenue_manual table
+      const { data: manualCashExpenseData, error: manualCashExpenseError } = await supabase
+        .from('daily_revenue_manual')
+        .select('*')
+        .gte('date', serviceStartDateStr)
+        .lte('date', serviceEndDateStr)
+        .eq('type', 'expense');
+
+      if (manualCashExpenseError) {
+        console.error('Error fetching manual cash expenses:', manualCashExpenseError);
+      }
+
+      // Calculate totals from manual cash operations
+      const manualCashIncomeTotal = (manualCashIncomeData || []).reduce(
+        (sum, item) => sum + parseFloat(item.amount || 0),
+        0
+      );
+      const manualCashExpenseTotal = (manualCashExpenseData || []).reduce(
+        (sum, item) => sum + parseFloat(item.amount || 0),
+        0
+      );
+
       // Nakit Akışı Yönetimi: satış geliri = stok + araç satışları (birlikte)
       const combinedSalesIncomeTotal = stockSalesIncomeTotal + carSalesIncomeTotal;
-      const manualCashIncomeTotal = 0; // Already included in totalRevenue from getDashboardSummary
       const totalRevenue = paymentsTotal + combinedSalesIncomeTotal + totalServiceIncome2 + manualCashIncomeTotal;
-      const totalExpenses = cashExpensesTotal + totalServiceExpenses2;
+      const totalExpenses = cashExpensesTotal + totalServiceExpenses2 + manualCashExpenseTotal;
       const netFlow2 = totalRevenue - totalExpenses;
       return {
         data: {
@@ -3406,7 +3439,8 @@ export const dashboardAPI = {
             cashPaymentsIncome: paymentsTotal,
             serviceIncome: totalServiceIncome2,
             manualCashIncome: manualCashIncomeTotal,
-            cashExpenses: cashExpensesTotal,
+            cashExpenses: cashExpensesTotal + manualCashExpenseTotal,
+            manualCashExpenses: manualCashExpenseTotal,
             serviceExpenses: totalServiceExpenses2
           },
           carSalesFlow: {
@@ -4044,12 +4078,14 @@ export const dashboardAPI = {
 
       // Insert/update expenses (filter out empty items)
       const validExpenses = (expenses || []).filter(expense => expense.description && parseFloat(expense.amount || 0) > 0);
+      const insertedExpenseIds = [];
+
       if (validExpenses.length > 0) {
         // Process each expense individually
         for (const expense of validExpenses) {
           if (expense.isNew || !expense.id) {
-            // Insert new expense (isNew or no id)
-            const { error: insertError } = await supabase
+            // Insert new expense (isNew or no id) - let database generate UUID
+            const { data: insertedData, error: insertError } = await supabase
               .from('daily_expenses')
               .insert({
                 date: date,
@@ -4057,9 +4093,15 @@ export const dashboardAPI = {
                 amount: parseFloat(expense.amount || 0),
                 notes: expense.notes || '',
                 created_by: currentUser?.id
-              });
+              })
+              .select('id');
 
             if (insertError) throw insertError;
+
+            // Store the newly generated UUID
+            if (insertedData && insertedData.length > 0) {
+              insertedExpenseIds.push({ tempId: expense.tempId || expense.id, realId: insertedData[0].id });
+            }
           } else {
             // Update existing expense
             const { error: updateError } = await supabase
@@ -4083,7 +4125,7 @@ export const dashboardAPI = {
           console.error('Failed to save financial summary:', saveError);
         }
 
-        return { data: { success: true } };
+        return { data: { success: true, insertedIds: insertedExpenseIds } };
       }
 
       // If only deletions, still update summary
@@ -4095,7 +4137,7 @@ export const dashboardAPI = {
         }
       }
 
-      return { data: { success: true } };
+      return { data: { success: true, insertedIds: insertedExpenseIds } };
     } catch (error) {
       console.error('Save cash expenses error:', error);
       throw error;
@@ -4123,12 +4165,14 @@ export const dashboardAPI = {
 
       // Insert/update income (filter out empty items)
       const validIncome = (income || []).filter(item => item.description && parseFloat(item.amount || 0) > 0);
+      const insertedIds = [];
+
       if (validIncome.length > 0) {
         // Process each income individually
         for (const item of validIncome) {
           if (item.isNew || !item.id) {
-            // Insert new income (isNew or no id)
-            const { error: insertError } = await supabase
+            // Insert new income (isNew or no id) - let database generate UUID
+            const { data: insertedData, error: insertError } = await supabase
               .from('daily_revenue_manual')
               .insert({
                 date: date,
@@ -4137,9 +4181,15 @@ export const dashboardAPI = {
                 amount: parseFloat(item.amount || 0),
                 notes: item.notes || '',
                 created_by: currentUser?.id
-              });
+              })
+              .select('id');
 
             if (insertError) throw insertError;
+
+            // Store the newly generated UUID
+            if (insertedData && insertedData.length > 0) {
+              insertedIds.push({ tempId: item.tempId || item.id, realId: insertedData[0].id });
+            }
           } else {
             // Update existing income
             const { error: updateError } = await supabase
@@ -4164,7 +4214,7 @@ export const dashboardAPI = {
           console.error('Failed to save financial summary:', saveError);
         }
 
-        return { data: { success: true } };
+        return { data: { success: true, insertedIds } };
       }
 
       // If only deletions, still update summary

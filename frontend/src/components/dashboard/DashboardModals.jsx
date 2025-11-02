@@ -229,9 +229,21 @@ const DashboardModals = ({
                                                 </span>
                                             </div>
                                             <div className="flex justify-between items-center p-3 bg-white rounded border">
-                                                <span className="text-sm text-gray-600">Kasa Geliri</span>
+                                                <span className="text-sm text-gray-600">Satış Gelirleri</span>
                                                 <span className="font-semibold text-green-600">
-                                                    {dashboardData.dailyCashFlow.cashIncome?.toLocaleString('tr-TR', { minimumFractionDigits: 2 }) || '0.00'} ₺
+                                                    {dashboardData.dailyCashFlow.cashSalesIncome?.toLocaleString('tr-TR', { minimumFractionDigits: 2 }) || '0.00'} ₺
+                                                </span>
+                                            </div>
+                                            <div className="flex justify-between items-center p-3 bg-white rounded border">
+                                                <span className="text-sm text-gray-600">Müşteri Ödemeleri</span>
+                                                <span className="font-semibold text-green-600">
+                                                    {dashboardData.dailyCashFlow.cashPaymentsIncome?.toLocaleString('tr-TR', { minimumFractionDigits: 2 }) || '0.00'} ₺
+                                                </span>
+                                            </div>
+                                            <div className="flex justify-between items-center p-3 bg-white rounded border">
+                                                <span className="text-sm text-gray-600">Manuel Kasa Gelirleri</span>
+                                                <span className="font-semibold text-green-600">
+                                                    {dashboardData.dailyCashFlow.manualCashIncome?.toLocaleString('tr-TR', { minimumFractionDigits: 2 }) || '0.00'} ₺
                                                 </span>
                                             </div>
                                         </div>
@@ -258,9 +270,15 @@ const DashboardModals = ({
                                                 </span>
                                             </div>
                                             <div className="flex justify-between items-center p-3 bg-white rounded border">
-                                                <span className="text-sm text-gray-600">Kasa Gideri</span>
+                                                <span className="text-sm text-gray-600">Diğer Kasa Giderleri</span>
                                                 <span className="font-semibold text-red-600">
-                                                    -{dashboardData.dailyCashFlow.cashExpenses?.toLocaleString('tr-TR', { minimumFractionDigits: 2 }) || '0.00'} ₺
+                                                    -{((dashboardData.dailyCashFlow.cashExpenses || 0) - (dashboardData.dailyCashFlow.manualCashExpenses || 0)).toLocaleString('tr-TR', { minimumFractionDigits: 2 })} ₺
+                                                </span>
+                                            </div>
+                                            <div className="flex justify-between items-center p-3 bg-white rounded border">
+                                                <span className="text-sm text-gray-600">Manuel Kasa Giderleri</span>
+                                                <span className="font-semibold text-red-600">
+                                                    -{dashboardData.dailyCashFlow.manualCashExpenses?.toLocaleString('tr-TR', { minimumFractionDigits: 2 }) || '0.00'} ₺
                                                 </span>
                                             </div>
                                         </div>
@@ -488,7 +506,7 @@ const DashboardModals = ({
                                                 </div>
                                             ) : (
                                                 cashIncomeDraft.map((income, index) => (
-                                                    <div key={income.id} className="rounded-xl border border-green-100 bg-white shadow-sm transition-shadow hover:shadow-md">
+                                                    <div key={income.tempId || income.id} className="rounded-xl border border-green-100 bg-white shadow-sm transition-shadow hover:shadow-md">
                                                         <div className="grid gap-4 md:grid-cols-[minmax(0,1fr)_180px_auto] items-start p-5">
                                                             <div className="space-y-2">
                                                                 <label className="text-sm font-medium text-gray-700">Gelir Açıklaması</label>
@@ -498,7 +516,7 @@ const DashboardModals = ({
                                                                     onChange={(e) => {
                                                                         const value = e.target.value;
                                                                         if (value.length <= 100) {
-                                                                            handleCashIncomeDraftChange(income.id, 'description', value);
+                                                                            handleCashIncomeDraftChange(income.tempId || income.id, 'description', value);
                                                                         }
                                                                     }}
                                                                     className="w-full rounded-lg border border-gray-300 px-4 py-3 text-base focus:border-green-500 focus:outline-none focus:ring-2 focus:ring-green-500"
@@ -516,7 +534,7 @@ const DashboardModals = ({
                                                                     onChange={(e) => {
                                                                         const value = e.target.value;
                                                                         if (value === '' || (!isNaN(value) && parseFloat(value) >= 0)) {
-                                                                            handleCashIncomeDraftChange(income.id, 'amount', value);
+                                                                            handleCashIncomeDraftChange(income.tempId || income.id, 'amount', value);
                                                                         }
                                                                     }}
                                                                     className="w-full rounded-lg border border-gray-300 px-4 py-3 text-right text-base font-semibold focus:border-green-500 focus:outline-none focus:ring-2 focus:ring-green-500"
@@ -524,7 +542,7 @@ const DashboardModals = ({
                                                                 />
                                                             </div>
                                                             <button
-                                                                onClick={() => removeCashIncomeDraft(income.id)}
+                                                                onClick={() => removeCashIncomeDraft(income.tempId || income.id)}
                                                                 className="inline-flex items-center justify-center gap-2 rounded-lg border border-red-200 px-4 py-3 text-sm font-medium text-red-600 transition-colors hover:border-red-300 hover:bg-red-50 hover:text-red-700"
                                                                 disabled={savingCashIncome}
                                                                 title="Bu geliri sil"
@@ -567,7 +585,7 @@ const DashboardModals = ({
                                                 </div>
                                             ) : (
                                                 cashExpenseDraft.map((expense, index) => (
-                                                    <div key={expense.id} className="rounded-xl border border-red-100 bg-white shadow-sm transition-shadow hover:shadow-md">
+                                                    <div key={expense.tempId || expense.id} className="rounded-xl border border-red-100 bg-white shadow-sm transition-shadow hover:shadow-md">
                                                         <div className="grid gap-4 md:grid-cols-[minmax(0,1fr)_180px_auto] items-start p-5">
                                                             <div className="space-y-2">
                                                                 <label className="text-sm font-medium text-gray-700">Gider Açıklaması</label>
@@ -577,7 +595,7 @@ const DashboardModals = ({
                                                                     onChange={(e) => {
                                                                         const value = e.target.value;
                                                                         if (value.length <= 100) {
-                                                                            handleCashExpenseDraftChange(expense.id, 'description', value);
+                                                                            handleCashExpenseDraftChange(expense.tempId || expense.id, 'description', value);
                                                                         }
                                                                     }}
                                                                     className="w-full rounded-lg border border-gray-300 px-4 py-3 text-base focus:border-red-500 focus:outline-none focus:ring-2 focus:ring-red-500"
@@ -595,7 +613,7 @@ const DashboardModals = ({
                                                                     onChange={(e) => {
                                                                         const value = e.target.value;
                                                                         if (value === '' || (!isNaN(value) && parseFloat(value) >= 0)) {
-                                                                            handleCashExpenseDraftChange(expense.id, 'amount', value);
+                                                                            handleCashExpenseDraftChange(expense.tempId || expense.id, 'amount', value);
                                                                         }
                                                                     }}
                                                                     className="w-full rounded-lg border border-gray-300 px-4 py-3 text-right text-base font-semibold focus:border-red-500 focus:outline-none focus:ring-2 focus:ring-red-500"
@@ -603,7 +621,7 @@ const DashboardModals = ({
                                                                 />
                                                             </div>
                                                             <button
-                                                                onClick={() => removeCashExpenseDraft(expense.id)}
+                                                                onClick={() => removeCashExpenseDraft(expense.tempId || expense.id)}
                                                                 className="inline-flex items-center justify-center gap-2 rounded-lg border border-red-200 px-4 py-3 text-sm font-medium text-red-600 transition-colors hover:border-red-300 hover:bg-red-50 hover:text-red-700"
                                                                 disabled={savingCashExpenses}
                                                                 title="Bu gideri sil"

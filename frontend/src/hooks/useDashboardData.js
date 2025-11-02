@@ -31,7 +31,14 @@ const useDashboardData = (userRole, showError) => {
             income: 0,
             expenses: 0,
             netFlow: 0,
-            transactions: []
+            transactions: [],
+            cashIncome: 0,
+            cashPaymentsIncome: 0,
+            cashSalesIncome: 0,
+            cashExpenses: 0,
+            manualCashIncome: 0,
+            manualCashExpenses: 0,
+            serviceExpenses: 0
         },
         productProfits: {
             totalProfit: 0,
@@ -91,6 +98,8 @@ const useDashboardData = (userRole, showError) => {
                     cashPaymentsIncome: dashboardSummary.dailyCashFlow.cashPaymentsIncome,
                     cashSalesIncome: dashboardSummary.dailyCashFlow.cashSalesIncome,
                     cashExpenses: dashboardSummary.dailyCashFlow.cashExpenses,
+                    manualCashIncome: dashboardSummary.dailyCashFlow.manualCashIncome,
+                    manualCashExpenses: dashboardSummary.dailyCashFlow.manualCashExpenses,
                     serviceExpenses: dashboardSummary.dailyCashFlow.serviceExpenses,
                 },
                 carSalesFlow: dashboardSummary.carSalesFlow,
@@ -191,7 +200,19 @@ const useDashboardData = (userRole, showError) => {
             showError('Admin dashboard verileri yüklenemedi: ' + (error.message || 'Bilinmeyen hata'));
             // Also set empty state to prevent undefined errors
             setDashboardData({
-                dailyCashFlow: { income: 0, expenses: 0, netFlow: 0, transactions: [] },
+                dailyCashFlow: {
+                    income: 0,
+                    expenses: 0,
+                    netFlow: 0,
+                    transactions: [],
+                    cashIncome: 0,
+                    cashPaymentsIncome: 0,
+                    cashSalesIncome: 0,
+                    cashExpenses: 0,
+                    manualCashIncome: 0,
+                    manualCashExpenses: 0,
+                    serviceExpenses: 0
+                },
                 productProfits: { totalProfit: 0, profitMargin: 0, products: [] },
                 revenue: { daily: 0, weekly: 0, monthly: 0, growth: 0 },
                 expenses: { daily: 0, weekly: 0, monthly: 0, categories: [] },
