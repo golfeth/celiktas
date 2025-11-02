@@ -658,13 +658,13 @@ const DashboardModals = ({
                                     <button
                                         onClick={async () => {
                                             // Save each section independently
-                                            if (cashIncomeDraft.length > 0) {
+                                            if (cashIncomeDraft.length > 0 || cashIncomeRemoved.length > 0) {
                                                 await handleSaveCashIncome();
                                             }
-                                            if (cashExpenseDraft.length > 0) {
+                                            if (cashExpenseDraft.length > 0 || cashExpenseRemoved.length > 0) {
                                                 await handleSaveCashExpenses();
                                             }
-                                            if (cashIncomeDraft.length === 0 && cashExpenseDraft.length === 0) {
+                                            if (cashIncomeDraft.length === 0 && cashExpenseDraft.length === 0 && cashIncomeRemoved.length === 0 && cashExpenseRemoved.length === 0) {
                                                 alert('Kaydedilecek veri bulunamadı. Lütfen gelir veya gider ekleyin.');
                                             }
                                         }}
