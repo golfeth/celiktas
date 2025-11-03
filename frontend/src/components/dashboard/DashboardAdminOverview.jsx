@@ -228,7 +228,7 @@ const DashboardAdminOverview = ({
                         </button>
                         <button
                             onClick={onCashIncomeModalOpen}
-                            className="flex items-center px-4 py-2 bg-gray-600 text-white rounded-xl hover:bg-gray-700 text-sm font-semibold shadow-lg hover:shadow-xl transition-all duration-300 hover:scale-105 active:scale-95"
+                            className="flex items-center px-4 py-2 bg-blue-600 text-white rounded-xl hover:bg-blue-700 text-sm font-semibold shadow-lg hover:shadow-xl transition-all duration-300 hover:scale-105 active:scale-95"
                         >
                             <Plus className="w-4 h-4 mr-2" />
                             Kasa İşlemleri
