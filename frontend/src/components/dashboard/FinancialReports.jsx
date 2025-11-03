@@ -256,7 +256,7 @@ const FinancialReports = ({ dashboardData, dateFilter }) => {
                     </p>
                 </div>
 
-                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-5">
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
                     {/* Total Income */}
                     <div className="group relative overflow-hidden">
                         <div className="relative p-5 bg-white rounded-xl border border-gray-200 shadow-md hover:shadow-xl transition-all duration-300 hover:scale-[1.02]">
@@ -291,7 +291,7 @@ const FinancialReports = ({ dashboardData, dateFilter }) => {
                     <div className="group relative overflow-hidden">
                         <div className="relative p-5 bg-white rounded-xl border border-gray-200 shadow-md hover:shadow-xl transition-all duration-300 hover:scale-[1.02]">
                             <p className="text-xs font-bold text-gray-700 mb-2 tracking-wide">
-                                NET {summaryMetrics.netAmount >= 0 ? 'KÂR' : 'ZARAR'}
+                                NET
                             </p>
                             <p className={`text-2xl font-black tracking-tight mb-2 ${summaryMetrics.netAmount >= 0 ? 'text-green-600' : 'text-red-600'}`}>
                                 {formatCurrency(summaryMetrics.netAmount)} ₺
@@ -302,20 +302,6 @@ const FinancialReports = ({ dashboardData, dateFilter }) => {
                         </div>
                     </div>
 
-                    {/* Profit Margin */}
-                    <div className="group relative overflow-hidden">
-                        <div className="relative p-5 bg-white rounded-xl border border-gray-200 shadow-md hover:shadow-xl transition-all duration-300 hover:scale-[1.02]">
-                            <p className="text-xs font-bold text-gray-700 mb-2 tracking-wide">
-                                KÂR MARJI
-                            </p>
-                            <p className={`text-2xl font-black tracking-tight mb-2 ${summaryMetrics.profitMargin >= 0 ? 'text-blue-600' : 'text-red-600'}`}>
-                                {summaryMetrics.profitMargin.toFixed(1)}%
-                            </p>
-                            <p className="text-xs text-gray-600 font-medium">
-                                {summaryMetrics.periodInfo}
-                            </p>
-                        </div>
-                    </div>
                 </div>
             </div>
 
@@ -445,10 +431,6 @@ const FinancialReports = ({ dashboardData, dateFilter }) => {
                                 <div>
                                     <span className="text-gray-600">Toplam Kayıt: </span>
                                     <span className="font-bold text-gray-900">{summaryMetrics.dataCount} adet</span>
-                                </div>
-                                <div>
-                                    <span className="text-gray-600">Kâr Marjı: </span>
-                                    <span className="font-bold text-blue-600">{summaryMetrics.profitMargin.toFixed(1)}%</span>
                                 </div>
                             </div>
                             <div className="text-xs text-gray-500">
