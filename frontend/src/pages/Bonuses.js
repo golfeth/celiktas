@@ -24,6 +24,7 @@ const Bonuses = () => {
     // State
     const [employees, setEmployees] = useState([]);
     const [bonuses, setBonuses] = useState([]);
+    const [monthlyBonuses, setMonthlyBonuses] = useState([]);
     const [loading, setLoading] = useState(false);
 
     // Modals
@@ -51,6 +52,9 @@ const Bonuses = () => {
         return today;
     });
 
+    // Period type filter (daily, monthly, yearly)
+    const [periodType, setPeriodType] = useState('daily');
+
     // Navigation functions for date range
     const handlePreviousPeriod = () => {
         const diffTime = endDate.getTime() - startDate.getTime();
@@ -76,6 +80,33 @@ const Bonuses = () => {
 
         setStartDate(newStartDate);
         setEndDate(newEndDate);
+    };
+
+    // Period type handlers
+    const handlePeriodTypeChange = (type) => {
+        setPeriodType(type);
+        const today = new Date();
+        today.setHours(0, 0, 0, 0);
+
+        if (type === 'daily') {
+            const start = new Date(today);
+            const end = new Date(today);
+            end.setHours(23, 59, 59, 999);
+            setStartDate(start);
+            setEndDate(end);
+        } else if (type === 'monthly') {
+            const start = new Date(today.getFullYear(), today.getMonth(), 1);
+            const end = new Date(today.getFullYear(), today.getMonth() + 1, 0);
+            end.setHours(23, 59, 59, 999);
+            setStartDate(start);
+            setEndDate(end);
+        } else if (type === 'yearly') {
+            const start = new Date(today.getFullYear(), 0, 1);
+            const end = new Date(today.getFullYear(), 11, 31);
+            end.setHours(23, 59, 59, 999);
+            setStartDate(start);
+            setEndDate(end);
+        }
     };
 
     // Form data
@@ -122,6 +153,15 @@ const Bonuses = () => {
         }, {});
     }, [bonuses]);
 
+    // Calculate monthly bonuses for each employee (for current month only, regardless of date filter)
+    const monthlyBonusesByEmployee = useMemo(() => {
+        return monthlyBonuses.reduce((acc, bonus) => {
+            if (!bonus.employee_id) return acc;
+            acc[bonus.employee_id] = (acc[bonus.employee_id] || 0) + parseFloat(bonus.amount || 0);
+            return acc;
+        }, {});
+    }, [monthlyBonuses]);
+
     // Fetch data
     const fetchEmployees = useCallback(async () => {
         try {
@@ -151,11 +191,33 @@ const Bonuses = () => {
         }
     }, [startDate, endDate, showError]);
 
+    // Fetch monthly bonuses for current month (for display under employee names)
+    const fetchMonthlyBonuses = useCallback(async () => {
+        try {
+            const today = new Date();
+            const startOfMonth = new Date(today.getFullYear(), today.getMonth(), 1);
+            const endOfMonth = new Date(today.getFullYear(), today.getMonth() + 1, 0);
+            endOfMonth.setHours(23, 59, 59, 999);
+
+            const response = await employeeBonusesAPI.getBonuses({
+                startDate: formatDateForAPI(startOfMonth),
+                endDate: formatDateForAPI(endOfMonth)
+            });
+
+            const bonusData = response.data.bonuses || [];
+            setMonthlyBonuses(bonusData);
+        } catch (error) {
+            console.error('Error fetching monthly bonuses:', error);
+            showError('Aylık primler yüklenirken hata oluştu');
+        }
+    }, [showError]);
+
     // Initial load
     useEffect(() => {
         if (userRole !== 'admin') return;
         fetchEmployees();
-    }, [userRole, fetchEmployees]);
+        fetchMonthlyBonuses();
+    }, [userRole, fetchEmployees, fetchMonthlyBonuses]);
 
     useEffect(() => {
         if (userRole !== 'admin') return;
@@ -278,6 +340,7 @@ const Bonuses = () => {
             setShowBonusModal(false);
             resetBonusForm();
             fetchBonuses();
+            fetchMonthlyBonuses();
         } catch (error) {
             console.error('Error saving bonus:', error);
             showError(editingBonus ? 'Prim güncellenirken hata oluştu' : 'Prim eklenirken hata oluştu');
@@ -319,6 +382,7 @@ const Bonuses = () => {
             await employeeBonusesAPI.deleteBonus(bonusId);
             showSuccess('Prim başarıyla silindi');
             fetchBonuses();
+            fetchMonthlyBonuses();
         } catch (error) {
             console.error('Error deleting bonus:', error);
             showError('Prim silinirken hata oluştu');
@@ -420,6 +484,26 @@ const Bonuses = () => {
             <ChevronRight className="w-5 h-5" />
           </button>
         </div>
+        <div className="flex items-center gap-2 mt-2 lg:mt-0">
+          <button
+            onClick={() => handlePeriodTypeChange('daily')}
+            className={`px-3 py-1 text-xs font-medium rounded-lg transition-colors ${periodType === 'daily' ? 'bg-indigo-600 text-white' : 'bg-white border border-gray-300 text-gray-700 hover:bg-gray-50'}`}
+          >
+            Günlük
+          </button>
+          <button
+            onClick={() => handlePeriodTypeChange('monthly')}
+            className={`px-3 py-1 text-xs font-medium rounded-lg transition-colors ${periodType === 'monthly' ? 'bg-indigo-600 text-white' : 'bg-white border border-gray-300 text-gray-700 hover:bg-gray-50'}`}
+          >
+            Aylık
+          </button>
+          <button
+            onClick={() => handlePeriodTypeChange('yearly')}
+            className={`px-3 py-1 text-xs font-medium rounded-lg transition-colors ${periodType === 'yearly' ? 'bg-indigo-600 text-white' : 'bg-white border border-gray-300 text-gray-700 hover:bg-gray-50'}`}
+          >
+            Yıllık
+          </button>
+        </div>
       </PageToolbar>
 
       <div className="flex-1 overflow-hidden px-6 py-4">
@@ -441,6 +525,7 @@ const Bonuses = () => {
                 <ul className="space-y-3">
                   {employees.map((employee) => {
               const employeeBonus = bonusesByEmployee[employee.id] || 0;
+              const monthlyEmployeeBonus = monthlyBonusesByEmployee[employee.id] || 0;
               return (
               <li
                   key={employee.id}
@@ -450,11 +535,14 @@ const Bonuses = () => {
                 <p className="text-sm font-semibold text-gray-900">
                   {employee.first_name} {employee.last_name}
                 </p>
-                <p className="text-xs text-gray-500">
+                <p className="text-xs text-gray-500 mt-1">
                         {employeeBonus > 0
                           ? `Toplam prim: ${employeeBonus.toLocaleString('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ₺`
                           : 'Prim bulunmuyor'}
                           </p>
+                <p className={`text-xs mt-1 ${monthlyEmployeeBonus > 0 ? 'text-green-600 font-medium' : 'text-gray-500'}`}>
+                  Bu ay: {monthlyEmployeeBonus.toLocaleString('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ₺
+                </p>
                 </div>
                 <div className="flex gap-2">
                 <button
