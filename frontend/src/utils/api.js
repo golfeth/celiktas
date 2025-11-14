@@ -4415,7 +4415,9 @@ export const dashboardAPI = {
            quantity,
            products (
              id,
-             name
+             name,
+             cost,
+             price
            )
          `)
          .gte('sale_date', startDate.toISOString())
@@ -4436,7 +4438,9 @@ export const dashboardAPI = {
              productQuantities[key] = {
                id: product.id,
                name: product.name,
-               quantity: 0
+               quantity: 0,
+               cost: product.cost || 0,
+               price: product.price || 0
              };
            }
            productQuantities[key].quantity += sale.quantity || 0;
@@ -4507,7 +4511,9 @@ export const dashboardAPI = {
            quantity,
            products (
              id,
-             name
+             name,
+             cost,
+             price
            ),
            cars (
              id,
@@ -4535,7 +4541,9 @@ export const dashboardAPI = {
                productName: product.name,
                carId: car.id,
                carPlate: car.plate,
-               quantity: 0
+               quantity: 0,
+               cost: product.cost || 0,
+               price: product.price || 0
              };
            }
            productCarQuantities[key].quantity += sale.quantity || 0;

@@ -1016,12 +1016,18 @@ const DashboardModals = ({
                                                     <th className="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">
                                                         Toplam Tutar (₺)
                                                     </th>
+                                                    <th className="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">
+                                                        Kar (₺)
+                                                    </th>
                                                 </tr>
                                             </thead>
                                             <tbody className="bg-white divide-y divide-gray-200">
                                                 {soldProducts.map((product, index) => {
                                                     const unitPrice = product.price || 0;
+                                                    const unitCost = product.cost || 0;
                                                     const totalPrice = (product.quantity || 0) * unitPrice;
+                                                    const unitProfit = unitPrice - unitCost;
+                                                    const totalProfit = unitProfit * (product.quantity || 0);
                                                     return (
                                                         <tr key={`${product.id}-${index}`} className={index % 2 === 0 ? 'bg-white' : 'bg-gray-50'}>
                                                             <td className="px-6 py-4 whitespace-nowrap">
@@ -1036,6 +1042,11 @@ const DashboardModals = ({
                                                             <td className="px-6 py-4 whitespace-nowrap text-right">
                                                                 <div className="text-sm font-bold text-green-600">{totalPrice.toLocaleString('tr-TR', { minimumFractionDigits: 2 })} ₺</div>
                                                             </td>
+                                                            <td className="px-6 py-4 whitespace-nowrap text-right">
+                                                                <div className={`text-sm font-bold ${totalProfit >= 0 ? 'text-green-600' : 'text-red-600'}`}>
+                                                                    {totalProfit.toLocaleString('tr-TR', { minimumFractionDigits: 2 })} ₺
+                                                                </div>
+                                                            </td>
                                                         </tr>
                                                     );
                                                 })}
@@ -1045,7 +1056,7 @@ const DashboardModals = ({
 
                                     {/* Özet Kartı */}
                                     <div className="p-6 bg-white border-t border-gray-200">
-                                        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                                        <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
                                             <div className="bg-blue-50 p-4 rounded-lg border border-blue-200">
                                                 <div className="text-sm font-medium text-blue-600 mb-1">Toplam Ürün Çeşidi</div>
                                                 <div className="text-2xl font-bold text-blue-700">{soldProducts.length}</div>
@@ -1060,6 +1071,12 @@ const DashboardModals = ({
                                                 <div className="text-sm font-medium text-purple-600 mb-1">Toplam Gelir</div>
                                                 <div className="text-2xl font-bold text-purple-700">
                                                     {soldProducts.reduce((sum, p) => sum + ((p.quantity || 0) * (p.price || 0)), 0).toLocaleString('tr-TR', { minimumFractionDigits: 2 })} ₺
+                                                </div>
+                                            </div>
+                                            <div className={`${soldProducts.reduce((sum, p) => sum + ((p.quantity || 0) * ((p.price || 0) - (p.cost || 0))), 0) >= 0 ? 'bg-emerald-50 border-emerald-200' : 'bg-red-50 border-red-200'} p-4 rounded-lg border`}>
+                                                <div className={`text-sm font-medium ${soldProducts.reduce((sum, p) => sum + ((p.quantity || 0) * ((p.price || 0) - (p.cost || 0))), 0) >= 0 ? 'text-emerald-600' : 'text-red-600'} mb-1`}>Toplam Kar</div>
+                                                <div className={`text-2xl font-bold ${soldProducts.reduce((sum, p) => sum + ((p.quantity || 0) * ((p.price || 0) - (p.cost || 0))), 0) >= 0 ? 'text-emerald-700' : 'text-red-700'}`}>
+                                                    {soldProducts.reduce((sum, p) => sum + ((p.quantity || 0) * ((p.price || 0) - (p.cost || 0))), 0).toLocaleString('tr-TR', { minimumFractionDigits: 2 })} ₺
                                                 </div>
                                             </div>
                                         </div>
@@ -1126,7 +1143,16 @@ const DashboardModals = ({
                                                         Araç Plakası
                                                     </th>
                                                     <th className="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">
-                                                        Satılan Miktar (adet)
+                                                        Miktar (adet)
+                                                    </th>
+                                                    <th className="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">
+                                                        Birim Fiyat (₺)
+                                                    </th>
+                                                    <th className="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">
+                                                        Toplam Tutar (₺)
+                                                    </th>
+                                                    <th className="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">
+                                                        Kar (₺)
                                                     </th>
                                                 </tr>
                                             </thead>
@@ -1146,6 +1172,21 @@ const DashboardModals = ({
                                                                 {item.quantity?.toLocaleString('tr-TR')} adet
                                                             </div>
                                                         </td>
+                                                        <td className="px-6 py-4 whitespace-nowrap text-right">
+                                                            <div className="text-sm font-semibold text-gray-900">
+                                                                {(item.price || 0).toLocaleString('tr-TR', { minimumFractionDigits: 2 })} ₺
+                                                            </div>
+                                                        </td>
+                                                        <td className="px-6 py-4 whitespace-nowrap text-right">
+                                                            <div className="text-sm font-bold text-green-600">
+                                                                {((item.quantity || 0) * (item.price || 0)).toLocaleString('tr-TR', { minimumFractionDigits: 2 })} ₺
+                                                            </div>
+                                                        </td>
+                                                        <td className="px-6 py-4 whitespace-nowrap text-right">
+                                                            <div className={`text-sm font-bold ${((item.quantity || 0) * ((item.price || 0) - (item.cost || 0))) >= 0 ? 'text-green-600' : 'text-red-600'}`}>
+                                                                {((item.quantity || 0) * ((item.price || 0) - (item.cost || 0))).toLocaleString('tr-TR', { minimumFractionDigits: 2 })} ₺
+                                                            </div>
+                                                        </td>
                                                     </tr>
                                                 ))}
                                             </tbody>
@@ -1154,7 +1195,7 @@ const DashboardModals = ({
 
                                     {/* Özet Kartı */}
                                     <div className="p-6 bg-white border-t border-gray-200">
-                                        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                                        <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
                                             <div className="bg-blue-50 p-4 rounded-lg border border-blue-200">
                                                 <div className="text-sm font-medium text-blue-600 mb-1">Toplam Ürün Çeşidi</div>
                                                 <div className="text-2xl font-bold text-blue-700">
@@ -1162,15 +1203,21 @@ const DashboardModals = ({
                                                 </div>
                                             </div>
                                             <div className="bg-green-50 p-4 rounded-lg border border-green-200">
-                                                <div className="text-sm font-medium text-green-600 mb-1">Toplam Araç</div>
+                                                <div className="text-sm font-medium text-green-600 mb-1">Toplam Satış Adedi</div>
                                                 <div className="text-2xl font-bold text-green-700">
-                                                    {new Set(carSoldProducts.map(item => item.carId)).size} araç
+                                                    {carSoldProducts.reduce((sum, item) => sum + (item.quantity || 0), 0).toLocaleString('tr-TR')} adet
                                                 </div>
                                             </div>
                                             <div className="bg-purple-50 p-4 rounded-lg border border-purple-200">
-                                                <div className="text-sm font-medium text-purple-600 mb-1">Toplam Satış</div>
+                                                <div className="text-sm font-medium text-purple-600 mb-1">Toplam Gelir</div>
                                                 <div className="text-2xl font-bold text-purple-700">
-                                                    {carSoldProducts.reduce((sum, item) => sum + (item.quantity || 0), 0).toLocaleString('tr-TR')} adet
+                                                    {carSoldProducts.reduce((sum, item) => sum + ((item.quantity || 0) * (item.price || 0)), 0).toLocaleString('tr-TR', { minimumFractionDigits: 2 })} ₺
+                                                </div>
+                                            </div>
+                                            <div className={`${carSoldProducts.reduce((sum, item) => sum + ((item.quantity || 0) * ((item.price || 0) - (item.cost || 0))), 0) >= 0 ? 'bg-emerald-50 border-emerald-200' : 'bg-red-50 border-red-200'} p-4 rounded-lg border`}>
+                                                <div className={`text-sm font-medium ${carSoldProducts.reduce((sum, item) => sum + ((item.quantity || 0) * ((item.price || 0) - (item.cost || 0))), 0) >= 0 ? 'text-emerald-600' : 'text-red-600'} mb-1`}>Toplam Kar</div>
+                                                <div className={`text-2xl font-bold ${carSoldProducts.reduce((sum, item) => sum + ((item.quantity || 0) * ((item.price || 0) - (item.cost || 0))), 0) >= 0 ? 'text-emerald-700' : 'text-red-700'}`}>
+                                                    {carSoldProducts.reduce((sum, item) => sum + ((item.quantity || 0) * ((item.price || 0) - (item.cost || 0))), 0).toLocaleString('tr-TR', { minimumFractionDigits: 2 })} ₺
                                                 </div>
                                             </div>
                                         </div>
