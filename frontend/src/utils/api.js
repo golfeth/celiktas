@@ -4502,7 +4502,9 @@ export const dashboardAPI = {
            quantity,
            products (
              id,
-             name
+             name,
+             cost,
+             price
            )
          `)
         .gte('sale_date', startDate.toISOString())
@@ -4594,7 +4596,9 @@ export const dashboardAPI = {
            quantity,
            products (
              id,
-             name
+             name,
+             cost,
+             price
            ),
            cars (
              id,
