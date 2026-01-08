@@ -9,23 +9,23 @@ export const authAPI = {
       email: credentials.email,
       password: credentials.password
     });
-    
+
     if (error) throw error;
     return { data: { user: data.user, token: data.session.access_token } };
   },
-  
+
   getMe: async () => {
     const { data: { user }, error } = await supabase.auth.getUser();
     if (error) throw error;
     return { data: { user } };
   },
-  
+
   logout: async () => {
     const { error } = await supabase.auth.signOut();
     if (error) throw error;
     return { data: { message: 'Logout successful' } };
   },
-  
+
   signup: async (credentials) => {
     const { data, error } = await supabase.auth.signUp({
       email: credentials.email,
@@ -34,7 +34,7 @@ export const authAPI = {
         data: credentials.metadata || {}
       }
     });
-    
+
     if (error) throw error;
     return { data };
   }
@@ -77,9 +77,9 @@ export const productsAPI = {
     }
 
     const { data, error, count } = await query;
-    
+
     if (error) throw error;
-    
+
     return { data: { products: data, pagination: { totalProducts: count } } };
   },
 
@@ -268,12 +268,12 @@ export const productsAPI = {
       min_stock: toIntegerOrZero(productData.min_stock),
       updated_by: userId || null
     };
-    
+
     // Only include stock field if it's explicitly provided in productData
     if (productData.stock !== undefined) {
       supabaseData.stock = toIntegerOrZero(productData.stock);
     }
-    
+
 
     // Handle price based on user role
     // Warehouse role can only view prices, not edit them
@@ -284,7 +284,7 @@ export const productsAPI = {
       // Admin and other roles can update prices
       supabaseData.price = toDecimalOrNull(productData.price) || 0;
     }
-    
+
     const { data, error } = await supabase
       .from('products')
       .update(supabaseData)
@@ -359,7 +359,7 @@ export const productsAPI = {
     }
 
     const { data, error } = await query.limit(20);
-    
+
     if (error) throw error;
     return { data };
   },
@@ -374,7 +374,7 @@ export const productsAPI = {
       .not('brand', 'is', null);
 
     if (error) throw error;
-    
+
     const uniqueBrands = [...new Set(data.map(p => p.brand).filter(Boolean))];
     return { data: { brands: uniqueBrands } };
   },
@@ -393,21 +393,21 @@ export const productsAPI = {
   getProductStats: async (params = {}) => {
     try {
       const { startDate: providedStartDate, endDate: providedEndDate } = params;
-      
+
       // Use provided date range or calculate based on filter
       let startDate, endDate;
-      
+
       if (providedStartDate && providedEndDate) {
-      startDate = new Date(providedStartDate);
-      endDate = new Date(providedEndDate);
-      startDate.setHours(0, 0, 0, 0);
-      endDate.setHours(23, 59, 59, 999);
+        startDate = new Date(providedStartDate);
+        endDate = new Date(providedEndDate);
+        startDate.setHours(0, 0, 0, 0);
+        endDate.setHours(23, 59, 59, 999);
       } else {
-      // Default to today if no dates provided
-      startDate = new Date();
-      startDate.setHours(0, 0, 0, 0);
-      endDate = new Date();
-      endDate.setHours(23, 59, 59, 999);
+        // Default to today if no dates provided
+        startDate = new Date();
+        startDate.setHours(0, 0, 0, 0);
+        endDate = new Date();
+        endDate.setHours(23, 59, 59, 999);
       }
 
 
@@ -485,7 +485,7 @@ export const productsAPI = {
 
   updateStock: async (productId, quantityToAdd, movementData = {}) => {
     try {
-        
+
       // First get current product data including cost to preserve it
       const { data: product, error: fetchError } = await supabase
         .from('products')
@@ -514,7 +514,7 @@ export const productsAPI = {
 
       // Always create stock movement record if movementData is provided, regardless of cost
       if (movementData.movementType) {
-          
+
         // Prepare movement data with all required fields
         const completeMovementData = {
           productId: productId,
@@ -527,13 +527,13 @@ export const productsAPI = {
           notes: movementData.notes || `Stok Girişi - ${Math.abs(quantityToAdd)} adet`,
           createdBy: movementData.createdBy || null
         };
-        
-          
+
+
         try {
           await stockMovementsAPI.create(completeMovementData);
         } catch (movementError) {
           console.error('Stock movement creation error:', movementError);
-          
+
           // Retry with minimal data if full creation fails
           try {
             await stockMovementsAPI.create({
@@ -570,7 +570,7 @@ export const productsAPI = {
                 console.error('Fallback stock movement creation failed:', fallbackError);
                 throw fallbackError;
               }
-              
+
             } catch (fallbackError) {
               console.error('All stock movement creation attempts failed:', fallbackError);
               // Don't throw here - stock was updated successfully, just movement failed
@@ -593,7 +593,7 @@ export const stockMovementsAPI = {
   // Create a stock movement record
   create: async (movementData) => {
     try {
-      
+
       // Ensure all required fields are present and properly formatted
       const movementRecord = {
         product_id: movementData.productId,
@@ -606,8 +606,8 @@ export const stockMovementsAPI = {
         notes: movementData.notes || `Stok Hareketi - ${Math.abs(movementData.quantity || 0)} adet`,
         created_by: movementData.createdBy || null
       };
-      
-      
+
+
       const { data, error } = await supabase
         .from('stock_movements')
         .insert([movementRecord])
@@ -618,7 +618,7 @@ export const stockMovementsAPI = {
         console.error('Supabase error creating stock movement:', error);
         throw error;
       }
-      
+
       return { data };
     } catch (error) {
       console.error('Create stock movement error:', error);
@@ -629,43 +629,43 @@ export const stockMovementsAPI = {
 
   // Get stock movements for a product (excluding sales, as sales are inherently stock outflows)
   getByProduct: async (productId, params = {}) => {
-  try {
-  let query = supabase
-  .from('stock_movements')
-  .select('*')
-  .eq('product_id', productId)
-  .neq('reference_type', 'sale')
+    try {
+      let query = supabase
+        .from('stock_movements')
+        .select('*')
+        .eq('product_id', productId)
+        .neq('reference_type', 'sale')
         .neq('reference_type', 'car_sale')
-    .order('created_at', { ascending: false });
+        .order('created_at', { ascending: false });
 
-  if (params.limit) {
+      if (params.limit) {
         query = query.limit(params.limit);
-  }
+      }
 
-  if (params.startDate) {
+      if (params.startDate) {
         query = query.gte('created_at', params.startDate);
-  }
+      }
 
-  if (params.endDate) {
+      if (params.endDate) {
         query = query.lte('created_at', params.endDate);
-  }
+      }
 
-  const { data, error } = await query;
+      const { data, error } = await query;
 
-    if (error) throw error;
-  return { data };
-  } catch (error) {
-    console.error('Get stock movements error:', error);
+      if (error) throw error;
+      return { data };
+    } catch (error) {
+      console.error('Get stock movements error:', error);
       throw error;
     }
   },
 
   // Get all stock movements with filters (excluding sales, as sales are inherently stock outflows)
   getAll: async (params = {}) => {
-  try {
-  let query = supabase
-  .from('stock_movements')
-  .select(`
+    try {
+      let query = supabase
+        .from('stock_movements')
+        .select(`
   *,
   products(
   id,
@@ -674,36 +674,87 @@ export const stockMovementsAPI = {
   product_code
   )
   `)
-  .neq('reference_type', 'sale')
+        .neq('reference_type', 'sale')
         .neq('reference_type', 'car_sale')
-    .order('created_at', { ascending: false });
+        .order('created_at', { ascending: false });
 
-  if (params.movementType) {
+      if (params.movementType) {
         query = query.eq('movement_type', params.movementType);
-  }
+      }
 
-  if (params.referenceType) {
+      if (params.referenceType) {
         query = query.eq('reference_type', params.referenceType);
-  }
+      }
 
-  if (params.startDate) {
+      if (params.startDate) {
         query = query.gte('created_at', params.startDate);
-  }
+      }
 
-  if (params.endDate) {
+      if (params.endDate) {
         query = query.lte('created_at', params.endDate);
-  }
+      }
 
-  if (params.limit) {
+      if (params.limit) {
         query = query.limit(params.limit);
-  }
+      }
 
-  const { data, error } = await query;
+      const { data, error } = await query;
 
-    if (error) throw error;
-  return { data };
-  } catch (error) {
-    console.error('Get all stock movements error:', error);
+      if (error) throw error;
+      return { data };
+    } catch (error) {
+      console.error('Get all stock movements error:', error);
+      throw error;
+    }
+  },
+
+  // Delete a stock movement and reverse its effect on stock
+  deleteStockMovement: async (movementId) => {
+    try {
+      // Get the movement record to understand the type and quantity
+      const { data: movement, error: fetchError } = await supabase
+        .from('stock_movements')
+        .select('product_id, movement_type, quantity')
+        .eq('id', movementId)
+        .single();
+
+      if (fetchError) throw fetchError;
+
+      // Get current product stock
+      const { data: product, error: productError } = await supabase
+        .from('products')
+        .select('stock')
+        .eq('id', movement.product_id)
+        .single();
+
+      if (productError) throw productError;
+
+      // Calculate the reverse stock change
+      // If movement was 'in' or 'transfer_in', we need to decrease stock
+      // If movement was 'out' or 'transfer_out', we need to increase stock
+      const isInflow = movement.movement_type === 'in' || movement.movement_type === 'transfer_in';
+      const stockDelta = isInflow ? -movement.quantity : movement.quantity;
+      const newStock = Math.max(0, product.stock + stockDelta);
+
+      // Update product stock
+      const { error: stockError } = await supabase
+        .from('products')
+        .update({ stock: newStock })
+        .eq('id', movement.product_id);
+
+      if (stockError) throw stockError;
+
+      // Delete the movement record
+      const { error: deleteError } = await supabase
+        .from('stock_movements')
+        .delete()
+        .eq('id', movementId);
+
+      if (deleteError) throw deleteError;
+
+      return { data: { success: true, productId: movement.product_id, stockChange: stockDelta } };
+    } catch (error) {
+      console.error('Delete stock movement error:', error);
       throw error;
     }
   }
@@ -731,9 +782,9 @@ export const customersAPI = {
     }
 
     const { data, error, count } = await query;
-    
+
     if (error) throw error;
-    
+
     // Convert snake_case to camelCase for frontend
     const customers = data.map(customer => ({
       id: customer.id,
@@ -751,7 +802,7 @@ export const customersAPI = {
       createdAt: customer.created_at,
       updatedAt: customer.updated_at
     }));
-    
+
     return { data: { customers, pagination: { totalCustomers: count } } };
   },
 
@@ -764,7 +815,7 @@ export const customersAPI = {
       .single();
 
     if (error) throw error;
-    
+
     // Convert snake_case to camelCase for frontend
     const customer = {
       id: data.id,
@@ -782,22 +833,22 @@ export const customersAPI = {
       createdAt: data.created_at,
       updatedAt: data.updated_at
     };
-    
+
     return { data: { customer } };
   },
 
   createCustomer: async (customerData, userId = null) => {
     // Get current user from Supabase to ensure we have the correct user ID
     const { data: { user: currentUser }, error: userError } = await supabase.auth.getUser();
-    
+
     if (userError) {
       console.error('Error getting current user:', userError);
       throw userError;
     }
-    
+
     // Use the current user ID if no userId is provided
     const actualUserId = currentUser?.id || userId;
-    
+
     // Convert camelCase to snake_case for Supabase
     const supabaseData = {
       first_name: customerData.firstName,
@@ -824,18 +875,18 @@ export const customersAPI = {
   },
 
   updateCustomer: async (id, customerData, userId = null) => {
-    
+
     // Get current user from Supabase to ensure we have the correct user ID
     const { data: { user: currentUser }, error: userError } = await supabase.auth.getUser();
-    
+
     if (userError) {
       console.error('Error getting current user:', userError);
       throw userError;
     }
-    
+
     // Use the current user ID if no userId is provided or if it's different
     const actualUserId = currentUser?.id || userId;
-    
+
     // Convert camelCase to snake_case for Supabase
     const supabaseData = {
       first_name: customerData.firstName,
@@ -861,7 +912,7 @@ export const customersAPI = {
       console.error('Supabase update error:', error);
       throw error;
     }
-    
+
     return { data };
   },
 
@@ -880,12 +931,12 @@ export const customersAPI = {
 
   getStats: async (params = {}) => {
     try {
-      
+
       const { dateRange = 'today', selectedDate = new Date(), startDate: providedStartDate, endDate: providedEndDate } = params;
-      
+
       // Use provided date range or calculate based on filter
       let startDate, endDate;
-      
+
       if (providedStartDate && providedEndDate) {
         startDate = new Date(providedStartDate);
         endDate = new Date(providedEndDate);
@@ -893,7 +944,7 @@ export const customersAPI = {
         endDate.setHours(23, 59, 59, 999);
       } else {
         const targetDate = new Date(selectedDate);
-        
+
         switch (dateRange) {
           case 'today':
             startDate = new Date(targetDate);
@@ -989,7 +1040,7 @@ export const customersAPI = {
         .from('customers')
         .select('id, first_name, last_name')
         .limit(5);
-      
+
       return { data, error };
     } catch (error) {
       console.error('Test connection error:', error);
@@ -1057,7 +1108,7 @@ export const customersAPI = {
     }
 
     const { data, error } = await query;
-    
+
     if (error) throw error;
     return { data: { customers: data } };
   },
@@ -1089,7 +1140,7 @@ export const customersAPI = {
   addBalanceTransaction: async (customerId, transactionData) => {
     // Get current user from Supabase
     const { data: { user: currentUser }, error: userError } = await supabase.auth.getUser();
-    
+
     if (userError) {
       console.error('Error getting current user:', userError);
       throw userError;
@@ -1117,8 +1168,8 @@ export const customersAPI = {
     if (error) throw error;
 
     // Update customer balance
-    const balanceChange = normalizedType === 'payment' 
-      ? transactionData.amount 
+    const balanceChange = normalizedType === 'payment'
+      ? transactionData.amount
       : -transactionData.amount;
 
     const { error: updateError } = await supabase.rpc('update_customer_balance', {
@@ -1152,7 +1203,7 @@ export const customersAPI = {
     }
 
     const { data, error } = await query;
-    
+
     if (error) throw error;
     return { data: { transactions: data } };
   },
@@ -1174,11 +1225,11 @@ export const customersAPI = {
   },
 
   deleteBalanceTransaction: async (transactionId) => {
-    
+
     try {
       // Get current user from Supabase
       const { error: userError } = await supabase.auth.getUser();
-      
+
       if (userError) {
         console.error('Error getting current user:', userError);
         throw userError;
@@ -1210,8 +1261,8 @@ export const customersAPI = {
       }
 
       // Update customer balance (reverse the transaction)
-      const balanceChange = transaction.type === 'payment' 
-        ? -transaction.amount 
+      const balanceChange = transaction.type === 'payment'
+        ? -transaction.amount
         : transaction.amount;
 
       const { error: balanceError } = await supabase.rpc('update_customer_balance', {
@@ -1245,7 +1296,7 @@ export const customersAPI = {
         .from('product_operations')
         .select('id')
         .limit(1);
-      
+
       if (testError) {
         console.error('Table test error - product_operations table might not exist:', testError);
         console.error('Error details:', {
@@ -1256,11 +1307,11 @@ export const customersAPI = {
         });
         throw new Error(`Database table error: ${testError.message}. Please check if the product_operations table exists in your database.`);
       }
-      
-      
+
+
       // Get current user from Supabase
       const { data: { user: currentUser }, error: userError } = await supabase.auth.getUser();
-      
+
       if (userError) {
         console.error('Error getting current user:', userError);
         throw userError;
@@ -1305,7 +1356,7 @@ export const customersAPI = {
   },
 
   getProductOperations: async (customerId, params = {}) => {
-    
+
     let query = supabase
       .from('product_operations')
       .select(`
@@ -1320,13 +1371,13 @@ export const customersAPI = {
     }
 
     const { data, error } = await query;
-    
+
     if (error) {
       console.error('Error fetching product operations:', error);
       throw error;
     }
-    
-    
+
+
     // Convert snake_case to camelCase for frontend
     const operations = data.map(operation => ({
       id: operation.id,
@@ -1347,14 +1398,14 @@ export const customersAPI = {
         updated_at: detail.updated_at
       })) : []
     }));
-    
+
     return { data: { operations } };
   },
 
   updateProductOperation: async (operationId, operationData) => {
     // Get current user from Supabase
     const { data: { user: currentUser }, error: userError } = await supabase.auth.getUser();
-    
+
     if (userError) {
       console.error('Error getting current user:', userError);
       throw userError;
@@ -1418,11 +1469,11 @@ export const customersAPI = {
 
   // Product Operation Details API
   addProductOperationDetail: async (productOperationId, detailData) => {
-    
+
     try {
       // Get current user from Supabase
       const { data: { user: currentUser }, error: userError } = await supabase.auth.getUser();
-      
+
       if (userError) {
         console.error('Error getting current user:', userError);
         throw userError;
@@ -1458,7 +1509,7 @@ export const customersAPI = {
   },
 
   getProductOperationDetails: async (productOperationId) => {
-    
+
     const { data, error } = await supabase
       .from('product_operation_details')
       .select('*')
@@ -1470,7 +1521,7 @@ export const customersAPI = {
       throw error;
     }
 
-    
+
     // Convert snake_case to camelCase for frontend
     const details = data.map(detail => ({
       id: detail.id,
@@ -1490,16 +1541,16 @@ export const customersAPI = {
       updatedAt: detail.updated_at,
       createdBy: detail.created_by
     }));
-    
+
     return { data: { details } };
   },
 
   updateProductOperationDetail: async (detailId, detailData) => {
-    
+
     try {
       // Get current user from Supabase
       const { data: { user: currentUser }, error: userError } = await supabase.auth.getUser();
-      
+
       if (userError) {
         console.error('Error getting current user:', userError);
         throw userError;
@@ -1551,9 +1602,9 @@ export const userRolesAPI = {
   getUserRole: async (userId) => {
     // Get user from auth with metadata
     const { data: { user }, error } = await supabase.auth.getUser();
-    
+
     if (error) throw error;
-    
+
     const role = user?.user_metadata?.role || 'reception';
     return { data: { role } };
   },
@@ -1573,15 +1624,15 @@ export const userRolesAPI = {
     // This would require a backend function or admin privileges
     // For now, return current user info
     const { data: { user }, error } = await supabase.auth.getUser();
-    
+
     if (error) throw error;
-    
+
     if (!user) {
       return { data: [] };
     }
 
     const role = user.user_metadata?.role || 'reception';
-    return { 
+    return {
       data: [{
         id: user.id,
         user_id: user.id,
@@ -1632,15 +1683,15 @@ export const userRolesAPI = {
     // This is a workaround - we can't directly query all users from frontend
     // This would require a backend function or admin privileges
     const { data: { user }, error } = await supabase.auth.getUser();
-    
+
     if (error) throw error;
-    
+
     if (!user) {
       return { data: [] };
     }
 
     const role = user.user_metadata?.role || 'reception';
-    return { 
+    return {
       data: [{
         id: user.id,
         user_id: user.id,
@@ -1668,11 +1719,11 @@ export const healthAPI = {
         .from('products')
         .select('count')
         .limit(1);
-      
+
       if (error && error.code !== 'PGRST116') { // PGRST116 is "no rows found" which is fine
         throw error;
       }
-      
+
       return {
         data: {
           status: 'OK',
@@ -1749,10 +1800,10 @@ export const salesAPI = {
   getSalesStats: async (params = {}) => {
     try {
       const { dateRange = 'today', selectedDate = new Date(), startDate: providedStartDate, endDate: providedEndDate } = params;
-      
+
       // Use provided date range or calculate based on filter
       let startDate, endDate;
-      
+
       if (providedStartDate && providedEndDate) {
         startDate = new Date(providedStartDate);
         endDate = new Date(providedEndDate);
@@ -1760,7 +1811,7 @@ export const salesAPI = {
         endDate.setHours(23, 59, 59, 999);
       } else {
         const targetDate = new Date(selectedDate);
-        
+
         switch (dateRange) {
           case 'today':
             startDate = new Date(targetDate);
@@ -1871,8 +1922,8 @@ export const salesAPI = {
         previousPeriodTotal = (mStock || []).reduce((sum, s) => sum + (parseFloat(s.total_price) || 0), 0);
       }
 
-      const growthRate = previousPeriodTotal > 0 
-        ? ((periodTotal - previousPeriodTotal) / previousPeriodTotal) * 100 
+      const growthRate = previousPeriodTotal > 0
+        ? ((periodTotal - previousPeriodTotal) / previousPeriodTotal) * 100
         : 0;
 
       return {
@@ -1932,8 +1983,8 @@ export const salesAPI = {
 
       if (error) throw error;
 
-      return { 
-        data: { 
+      return {
+        data: {
           sales: data || [],
           pagination: {
             total: count || 0,
@@ -1983,7 +2034,7 @@ export const salesAPI = {
     const selectedDate = new Date(date);
     const year = selectedDate.getFullYear();
     const month = selectedDate.getMonth();
-    
+
     const startDate = new Date(year, month, 1);
     startDate.setHours(0, 0, 0, 0);
     const endDate = new Date(year, month + 1, 0);
@@ -2209,6 +2260,42 @@ export const carSalesAPI = {
       console.error('Get car sales by product error:', error);
       throw error;
     }
+  },
+
+  // Delete a car sale
+  deleteCarSale: async (carSaleId) => {
+    try {
+      // Get the car sale to get the sale date for financial summary update
+      const { data: carSale, error: fetchError } = await supabase
+        .from('car_sales')
+        .select('sale_date')
+        .eq('id', carSaleId)
+        .single();
+
+      if (fetchError) throw fetchError;
+
+      // Delete the car sale record
+      // Car stock is computed (transfers - sales), so deleting automatically restores car inventory
+      const { error: deleteError } = await supabase
+        .from('car_sales')
+        .delete()
+        .eq('id', carSaleId);
+
+      if (deleteError) throw deleteError;
+
+      // Update financial summary for the sale date
+      const saleDate = new Date(carSale.sale_date);
+      const savePromise = dashboardAPI.saveFinancialSummary(saleDate);
+
+      savePromise.catch(() => {
+        // Silent fail - don't log errors
+      });
+
+      return { data: { success: true } };
+    } catch (error) {
+      console.error('Delete car sale error:', error);
+      throw error;
+    }
   }
 };
 
@@ -2263,7 +2350,7 @@ export const transactionAPI = {
         const detailIds = data
           .filter(tx => tx.detail_id)
           .map(tx => tx.detail_id);
-        
+
         if (detailIds.length > 0) {
           const { data: operationDetails } = await supabase
             .from('product_operation_details')
@@ -2277,7 +2364,7 @@ export const transactionAPI = {
               )
             `)
             .in('id', detailIds);
-          
+
           if (operationDetails) {
             productOperationsMap = operationDetails.reduce((acc, detail) => {
               acc[detail.id] = detail;
@@ -2480,7 +2567,7 @@ export const transactionAPI = {
     const selectedDate = new Date(date);
     const year = selectedDate.getFullYear();
     const month = selectedDate.getMonth();
-    
+
     const startDate = new Date(year, month, 1);
     startDate.setHours(0, 0, 0, 0);
     const endDate = new Date(year, month + 1, 0);
@@ -2657,7 +2744,7 @@ export const carsAPI = {
         plate: carData.plate.toUpperCase(),
         created_by: carData.createdBy
       };
-      
+
       // Only add product_id if it's not null
       if (carData.productId) {
         insertData.product_id = carData.productId;
@@ -3313,7 +3400,7 @@ export const dashboardAPI = {
         const detailIds = filteredPaymentsData
           .filter(tx => tx.detail_id)
           .map(tx => tx.detail_id);
-        
+
         if (detailIds.length > 0) {
           const { data: operationDetails } = await supabase
             .from('product_operation_details')
@@ -3327,7 +3414,7 @@ export const dashboardAPI = {
               )
             `)
             .in('id', detailIds);
-          
+
           if (operationDetails) {
             productOperationsMap = operationDetails.reduce((acc, detail) => {
               acc[detail.id] = detail;
@@ -3703,14 +3790,14 @@ export const dashboardAPI = {
   // Save service data (income and expenses)
   saveServiceData: async (saveData) => {
     try {
-      
+
       const { data: { user: currentUser }, error: userError } = await supabase.auth.getUser();
 
       if (userError) throw userError;
       if (!currentUser?.id) throw new Error('User not authenticated');
 
       const { income, expenses, removed, date } = saveData;
-      
+
       if (!date) throw new Error('Date is required');
 
       // Delete removed transactions
@@ -3915,7 +4002,7 @@ export const dashboardAPI = {
   getDailyExpenses: async (params = {}) => {
     try {
       const { date } = params;
-      
+
       let query = supabase
         .from('daily_expenses')
         .select('*')
@@ -3940,7 +4027,7 @@ export const dashboardAPI = {
   getCashExpenses: async (params = {}) => {
     try {
       const { date, startDate, endDate } = params;
-      
+
       let query = supabase
         .from('daily_expenses')
         .select('*')
@@ -3967,7 +4054,7 @@ export const dashboardAPI = {
   addCashExpense: async (expenseData) => {
     try {
       const { data: { user: currentUser }, error: userError } = await supabase.auth.getUser();
-      
+
       if (userError) throw userError;
 
       const { data, error } = await supabase
@@ -4362,148 +4449,148 @@ export const dashboardAPI = {
     }
   },
 
-   // Get sold products quantity breakdown for cash sales
+  // Get sold products quantity breakdown for cash sales
   getSoldProductsQuantity: async (params = {}) => {
-     try {
-       const { dateRange = 'today', selectedDate = new Date(), startDate: providedStartDate, endDate: providedEndDate } = params;
+    try {
+      const { dateRange = 'today', selectedDate = new Date(), startDate: providedStartDate, endDate: providedEndDate } = params;
 
-       // Use provided date range or calculate based on filter
-       let startDate, endDate;
+      // Use provided date range or calculate based on filter
+      let startDate, endDate;
 
-       if (providedStartDate && providedEndDate) {
-         startDate = new Date(providedStartDate);
-         endDate = new Date(providedEndDate);
-         startDate.setHours(0, 0, 0, 0);
-         endDate.setHours(23, 59, 59, 999);
-       } else {
-         const targetDate = new Date(selectedDate);
+      if (providedStartDate && providedEndDate) {
+        startDate = new Date(providedStartDate);
+        endDate = new Date(providedEndDate);
+        startDate.setHours(0, 0, 0, 0);
+        endDate.setHours(23, 59, 59, 999);
+      } else {
+        const targetDate = new Date(selectedDate);
 
-         switch (dateRange) {
-           case 'today':
-             startDate = new Date(targetDate);
-             startDate.setHours(0, 0, 0, 0);
-             endDate = new Date(targetDate);
-             endDate.setHours(23, 59, 59, 999);
-             break;
-           case 'week':
-             endDate = new Date(targetDate);
-             endDate.setHours(23, 59, 59, 999);
-             startDate = new Date(endDate);
-             startDate.setDate(startDate.getDate() - 6);
-             startDate.setHours(0, 0, 0, 0);
-             break;
-           case 'month':
-             const year = targetDate.getFullYear();
-             const month = targetDate.getMonth();
-             startDate = new Date(year, month, 1);
-             startDate.setHours(0, 0, 0, 0);
-             endDate = new Date(year, month + 1, 0);
-             endDate.setHours(23, 59, 59, 999);
-             break;
-           default:
-             startDate = new Date(targetDate);
-             startDate.setHours(0, 0, 0, 0);
-             endDate = new Date(targetDate);
-             endDate.setHours(23, 59, 59, 999);
-         }
-       }
+        switch (dateRange) {
+          case 'today':
+            startDate = new Date(targetDate);
+            startDate.setHours(0, 0, 0, 0);
+            endDate = new Date(targetDate);
+            endDate.setHours(23, 59, 59, 999);
+            break;
+          case 'week':
+            endDate = new Date(targetDate);
+            endDate.setHours(23, 59, 59, 999);
+            startDate = new Date(endDate);
+            startDate.setDate(startDate.getDate() - 6);
+            startDate.setHours(0, 0, 0, 0);
+            break;
+          case 'month':
+            const year = targetDate.getFullYear();
+            const month = targetDate.getMonth();
+            startDate = new Date(year, month, 1);
+            startDate.setHours(0, 0, 0, 0);
+            endDate = new Date(year, month + 1, 0);
+            endDate.setHours(23, 59, 59, 999);
+            break;
+          default:
+            startDate = new Date(targetDate);
+            startDate.setHours(0, 0, 0, 0);
+            endDate = new Date(targetDate);
+            endDate.setHours(23, 59, 59, 999);
+        }
+      }
 
-       // Get stock sales for the period
-       const { data: stockSalesData, error: stockSalesError } = await supabase
-         .from('sales')
-         .select(`
+      // Get stock sales for the period
+      const { data: stockSalesData, error: stockSalesError } = await supabase
+        .from('sales')
+        .select(`
            quantity,
            products (
              id,
              name
            )
          `)
-         .gte('sale_date', startDate.toISOString())
-         .lte('sale_date', endDate.toISOString());
+        .gte('sale_date', startDate.toISOString())
+        .lte('sale_date', endDate.toISOString());
 
-       if (stockSalesError) {
-         console.error('Error fetching stock sales:', stockSalesError);
-         throw stockSalesError;
-       }
+      if (stockSalesError) {
+        console.error('Error fetching stock sales:', stockSalesError);
+        throw stockSalesError;
+      }
 
-       // Group by product and sum quantities
-       const productQuantities = {};
-       (stockSalesData || []).forEach(sale => {
-         const product = sale.products;
-         if (product) {
-           const key = product.id;
-           if (!productQuantities[key]) {
-             productQuantities[key] = {
-               id: product.id,
-               name: product.name,
-               quantity: 0
-             };
-           }
-           productQuantities[key].quantity += sale.quantity || 0;
-         }
-       });
+      // Group by product and sum quantities
+      const productQuantities = {};
+      (stockSalesData || []).forEach(sale => {
+        const product = sale.products;
+        if (product) {
+          const key = product.id;
+          if (!productQuantities[key]) {
+            productQuantities[key] = {
+              id: product.id,
+              name: product.name,
+              quantity: 0
+            };
+          }
+          productQuantities[key].quantity += sale.quantity || 0;
+        }
+      });
 
-       // Convert to array and sort by quantity descending
-       const soldProducts = Object.values(productQuantities)
-         .sort((a, b) => b.quantity - a.quantity);
+      // Convert to array and sort by quantity descending
+      const soldProducts = Object.values(productQuantities)
+        .sort((a, b) => b.quantity - a.quantity);
 
-       return { data: soldProducts };
-     } catch (error) {
-       console.error('Get sold products quantity error:', error);
-       throw error;
-     }
-   },
+      return { data: soldProducts };
+    } catch (error) {
+      console.error('Get sold products quantity error:', error);
+      throw error;
+    }
+  },
 
-   // Get car sold products quantity breakdown for car sales
-   getCarSoldProductsQuantity: async (params = {}) => {
-     try {
-       const { dateRange = 'today', selectedDate = new Date(), startDate: providedStartDate, endDate: providedEndDate } = params;
+  // Get car sold products quantity breakdown for car sales
+  getCarSoldProductsQuantity: async (params = {}) => {
+    try {
+      const { dateRange = 'today', selectedDate = new Date(), startDate: providedStartDate, endDate: providedEndDate } = params;
 
-       // Use provided date range or calculate based on filter
-       let startDate, endDate;
+      // Use provided date range or calculate based on filter
+      let startDate, endDate;
 
-       if (providedStartDate && providedEndDate) {
-         startDate = new Date(providedStartDate);
-         endDate = new Date(providedEndDate);
-         startDate.setHours(0, 0, 0, 0);
-         endDate.setHours(23, 59, 59, 999);
-       } else {
-         const targetDate = new Date(selectedDate);
+      if (providedStartDate && providedEndDate) {
+        startDate = new Date(providedStartDate);
+        endDate = new Date(providedEndDate);
+        startDate.setHours(0, 0, 0, 0);
+        endDate.setHours(23, 59, 59, 999);
+      } else {
+        const targetDate = new Date(selectedDate);
 
-         switch (dateRange) {
-           case 'today':
-             startDate = new Date(targetDate);
-             startDate.setHours(0, 0, 0, 0);
-             endDate = new Date(targetDate);
-             endDate.setHours(23, 59, 59, 999);
-             break;
-           case 'week':
-             endDate = new Date(targetDate);
-             endDate.setHours(23, 59, 59, 999);
-             startDate = new Date(endDate);
-             startDate.setDate(startDate.getDate() - 6);
-             startDate.setHours(0, 0, 0, 0);
-             break;
-           case 'month':
-             const year = targetDate.getFullYear();
-             const month = targetDate.getMonth();
-             startDate = new Date(year, month, 1);
-             startDate.setHours(0, 0, 0, 0);
-             endDate = new Date(year, month + 1, 0);
-             endDate.setHours(23, 59, 59, 999);
-             break;
-           default:
-             startDate = new Date(targetDate);
-             startDate.setHours(0, 0, 0, 0);
-             endDate = new Date(targetDate);
-             endDate.setHours(23, 59, 59, 999);
-         }
-       }
+        switch (dateRange) {
+          case 'today':
+            startDate = new Date(targetDate);
+            startDate.setHours(0, 0, 0, 0);
+            endDate = new Date(targetDate);
+            endDate.setHours(23, 59, 59, 999);
+            break;
+          case 'week':
+            endDate = new Date(targetDate);
+            endDate.setHours(23, 59, 59, 999);
+            startDate = new Date(endDate);
+            startDate.setDate(startDate.getDate() - 6);
+            startDate.setHours(0, 0, 0, 0);
+            break;
+          case 'month':
+            const year = targetDate.getFullYear();
+            const month = targetDate.getMonth();
+            startDate = new Date(year, month, 1);
+            startDate.setHours(0, 0, 0, 0);
+            endDate = new Date(year, month + 1, 0);
+            endDate.setHours(23, 59, 59, 999);
+            break;
+          default:
+            startDate = new Date(targetDate);
+            startDate.setHours(0, 0, 0, 0);
+            endDate = new Date(targetDate);
+            endDate.setHours(23, 59, 59, 999);
+        }
+      }
 
-       // Get car sales for the period
-       const { data: carSalesData, error: carSalesError } = await supabase
-         .from('car_sales')
-         .select(`
+      // Get car sales for the period
+      const { data: carSalesData, error: carSalesError } = await supabase
+        .from('car_sales')
+        .select(`
            quantity,
            products (
              id,
@@ -4514,46 +4601,46 @@ export const dashboardAPI = {
              plate
            )
          `)
-         .gte('sale_date', startDate.toISOString())
-         .lte('sale_date', endDate.toISOString());
+        .gte('sale_date', startDate.toISOString())
+        .lte('sale_date', endDate.toISOString());
 
-       if (carSalesError) {
-         console.error('Error fetching car sales:', carSalesError);
-         throw carSalesError;
-       }
+      if (carSalesError) {
+        console.error('Error fetching car sales:', carSalesError);
+        throw carSalesError;
+      }
 
-       // Group by product and car, sum quantities
-       const productCarQuantities = {};
-       (carSalesData || []).forEach(sale => {
-         const product = sale.products;
-         const car = sale.cars;
-         if (product && car) {
-           const key = `${product.id}-${car.id}`;
-           if (!productCarQuantities[key]) {
-             productCarQuantities[key] = {
-               productId: product.id,
-               productName: product.name,
-               carId: car.id,
-               carPlate: car.plate,
-               quantity: 0
-             };
-           }
-           productCarQuantities[key].quantity += sale.quantity || 0;
-         }
-       });
+      // Group by product and car, sum quantities
+      const productCarQuantities = {};
+      (carSalesData || []).forEach(sale => {
+        const product = sale.products;
+        const car = sale.cars;
+        if (product && car) {
+          const key = `${product.id}-${car.id}`;
+          if (!productCarQuantities[key]) {
+            productCarQuantities[key] = {
+              productId: product.id,
+              productName: product.name,
+              carId: car.id,
+              carPlate: car.plate,
+              quantity: 0
+            };
+          }
+          productCarQuantities[key].quantity += sale.quantity || 0;
+        }
+      });
 
-       // Convert to array and sort by quantity descending
-       const carSoldProducts = Object.values(productCarQuantities)
-         .sort((a, b) => b.quantity - a.quantity);
+      // Convert to array and sort by quantity descending
+      const carSoldProducts = Object.values(productCarQuantities)
+        .sort((a, b) => b.quantity - a.quantity);
 
-       return { data: carSoldProducts };
-     } catch (error) {
-       console.error('Get car sold products quantity error:', error);
-       throw error;
-     }
-   },
+      return { data: carSoldProducts };
+    } catch (error) {
+      console.error('Get car sold products quantity error:', error);
+      throw error;
+    }
+  },
 
-   // Update financial summary for a specific date (legacy wrapper)
+  // Update financial summary for a specific date (legacy wrapper)
   updateDailyRevenue: async (date) => {
     try {
       // Use the new saveFinancialSummary function
@@ -4568,7 +4655,7 @@ export const dashboardAPI = {
   getDashboardSettings: async () => {
     try {
       const { data: { user: currentUser }, error: userError } = await supabase.auth.getUser();
-      
+
       if (userError) throw userError;
 
       const { data, error } = await supabase
@@ -4590,7 +4677,7 @@ export const dashboardAPI = {
   updateDashboardSettings: async (settingsData) => {
     try {
       const { data: { user: currentUser }, error: userError } = await supabase.auth.getUser();
-      
+
       if (userError) throw userError;
 
       const { data, error } = await supabase
@@ -4809,9 +4896,9 @@ export const employeesAPI = {
       query = query.order('created_at', { ascending: false });
 
       const { data, error } = await query;
-      
+
       if (error) throw error;
-      
+
       return { data: { employees: data } };
     } catch (error) {
       console.error('Get employees error:', error);
@@ -4841,7 +4928,7 @@ export const employeesAPI = {
   createEmployee: async (employeeData) => {
     try {
       const { data: { user: currentUser }, error: userError } = await supabase.auth.getUser();
-      
+
       if (userError) throw userError;
 
       const dataWithUser = {
@@ -4867,14 +4954,14 @@ export const employeesAPI = {
   updateEmployee: async (id, employeeData) => {
     try {
       const { data: { user: currentUser }, error: userError } = await supabase.auth.getUser();
-      
+
       if (userError) throw userError;
 
       const dataWithUser = {
         ...employeeData,
         updated_by: currentUser?.id
       };
-      
+
       const { data, error } = await supabase
         .from('employees')
         .update(dataWithUser)
@@ -4894,7 +4981,7 @@ export const employeesAPI = {
   deleteEmployee: async (id) => {
     try {
       const { data: { user: currentUser }, error: userError } = await supabase.auth.getUser();
-      
+
       if (userError) throw userError;
 
       const { data, error } = await supabase
@@ -4945,9 +5032,9 @@ export const employeeBonusesAPI = {
       query = query.order('bonus_date', { ascending: false });
 
       const { data, error } = await query;
-      
+
       if (error) throw error;
-      
+
       return { data: { bonuses: data } };
     } catch (error) {
       console.error('Get bonuses error:', error);

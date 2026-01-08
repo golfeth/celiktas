@@ -2,9 +2,9 @@ import React, { useState, useEffect, useCallback } from 'react';
 import DatePicker from 'react-datepicker';
 import { tr } from 'date-fns/locale';
 import 'react-datepicker/dist/react-datepicker.css';
-import { 
+import {
   ArrowLeft,
-  Package, 
+  Package,
   ShoppingCart,
   TrendingUp,
   Calendar,
@@ -23,7 +23,7 @@ const ProductDetail = () => {
   const { showSuccess, showError } = useNotification();
   const navigate = useNavigate();
   const { productId } = useParams();
-  
+
   const [product, setProduct] = useState(null);
   const [loading, setLoading] = useState(true);
   const [showSalesModal, setShowSalesModal] = useState(false);
@@ -129,7 +129,7 @@ const ProductDetail = () => {
 
     try {
       console.log('Adding stock with amount:', addAmount, 'User role:', userRole);
-      
+
       // Update stock and create movement record
       await productsAPI.updateStock(productId, addAmount, {
         movementType: 'in',
@@ -142,11 +142,11 @@ const ProductDetail = () => {
 
       // Clear the input field
       setStockToAdd('');
-      
+
       // Refresh data from server to get accurate stock values
       await fetchProduct();
       await fetchStockMovements();
-      
+
       showSuccess(`${addAmount} adet stok eklendi`);
     } catch (error) {
       console.error('Add stock error:', error);
@@ -183,14 +183,14 @@ const ProductDetail = () => {
       // Apply stock delta via updateStock FIRST (to avoid race conditions)
       if (stockDifference !== 0) {
         try {
-          
+
           await productsAPI.updateStock(productId, stockDifference, {
             movementType: stockDifference > 0 ? 'in' : 'out',
             referenceType: 'manual_adjustment',
             notes: `Stok Düzenleme - ${Math.abs(stockDifference)} adet ${stockDifference > 0 ? 'eklendi' : 'çıkarıldı'}`,
             createdBy: user?.id
           });
-          
+
         } catch (movementError) {
           console.error('Stock movement creation error:', movementError);
         }
@@ -202,12 +202,12 @@ const ProductDetail = () => {
 
       showSuccess('Ürün bilgileri başarıyla güncellendi!');
       resetEditForm();
-      
+
       await fetchProduct();
       await fetchStockMovements();
-     ﻿
-     
-     
+
+
+
     } catch (error) {
       console.error('Edit product error:', error);
       showError('Ürün güncellenirken hata oluştu');
@@ -220,7 +220,7 @@ const ProductDetail = () => {
       setLoading(true);
       const response = await productsAPI.getProduct(productId);
       setProduct(response.data);
-      
+
       // Set default unit price
       setSalesFormData(prev => ({
         ...prev,
@@ -239,7 +239,7 @@ const ProductDetail = () => {
   const fetchSalesHistory = useCallback(async () => {
     try {
       setSalesLoading(true);
-      
+
       // Fetch both stock sales and car sales
       const [stockSalesResponse, carSalesResponse] = await Promise.all([
         salesAPI.getSalesHistory({
@@ -256,17 +256,17 @@ const ProductDetail = () => {
       // Get sales for this product (already filtered by API)
       const stockSales = stockSalesResponse.data.sales || [];
       const carSales = carSalesResponse.data || [];
-      
+
       // Combine both sales types
       const allSales = [...stockSales, ...carSales];
       setSalesHistory(allSales);
-      
+
       // Calculate stats for this product (including car sales)
       const totalSales = allSales.length;
       const totalQuantity = allSales.reduce((sum, sale) => sum + (sale.quantity || 0), 0);
       const totalRevenue = allSales.reduce((sum, sale) => sum + (parseFloat(sale.total_price || sale.totalPrice) || 0), 0);
       const averageSaleValue = totalSales > 0 ? totalRevenue / totalSales : 0;
-      
+
       setSalesStats({
         totalSales,
         totalQuantity,
@@ -360,16 +360,16 @@ const ProductDetail = () => {
   // Handle filter change without page refresh
   const handleFilterChange = (newFilter) => {
     setSalesFilter(newFilter);
-    
+
     // For custom filter, don't change dates - let user pick
     if (newFilter === 'custom') {
       return;
     }
-    
+
     const today = new Date();
     let newStartDate = new Date(today);
     let newEndDate = new Date(today);
-    
+
     // Set date range based on filter
     switch (newFilter) {
       case 'today':
@@ -397,7 +397,7 @@ const ProductDetail = () => {
         newEndDate.setHours(23, 59, 59, 999);
         break;
     }
-    
+
     setStartDate(newStartDate);
     setEndDate(newEndDate);
   };
@@ -405,10 +405,10 @@ const ProductDetail = () => {
   // Handle start date change
   const handleStartDateChange = (date) => {
     if (!date) return;
-    
+
     const newStartDate = new Date(date);
     newStartDate.setHours(0, 0, 0, 0);
-    
+
     // If new start date is after end date, update end date to start date
     if (newStartDate > endDate) {
       const newEndDate = new Date(newStartDate);
@@ -423,10 +423,10 @@ const ProductDetail = () => {
   // Handle end date change
   const handleEndDateChange = (date) => {
     if (!date) return;
-    
+
     const newEndDate = new Date(date);
     newEndDate.setHours(23, 59, 59, 999);
-    
+
     // If new end date is before start date, update start date to end date
     if (newEndDate < startDate) {
       const newStartDate = new Date(newEndDate);
@@ -451,7 +451,7 @@ const ProductDetail = () => {
       const quantity = name === 'quantity' ? parseFloat(value) || 0 : parseFloat(salesFormData.quantity) || 0;
       const unitPrice = name === 'unitPrice' ? parseFloat(value) || 0 : parseFloat(salesFormData.unitPrice) || 0;
       const totalPrice = (quantity * unitPrice).toFixed(2);
-      
+
       setSalesFormData(prev => ({
         ...prev,
         [name]: value,
@@ -474,40 +474,86 @@ const ProductDetail = () => {
 
   // Handle delete sale
   const handleDeleteSale = async (saleId) => {
-  if (!window.confirm('Bu satışı silmek istediğinizden emin misiniz?')) {
-  return;
-  }
+    if (!window.confirm('Bu satışı silmek istediğinizden emin misiniz?')) {
+      return;
+    }
 
-  try {
-  setSalesSubmitting(true);
-  
-  // Find the sale to get quantity
-  const saleToDelete = salesHistory.find(sale => sale.id === saleId);
-  if (!saleToDelete) {
-  showError('Satış bulunamadı');
-  return;
-  }
+    try {
+      setSalesSubmitting(true);
 
-  // Delete the sale and restore stock in backend
-  await salesAPI.deleteSale(saleId, saleToDelete.quantity, productId);
+      // Find the sale to get quantity
+      const saleToDelete = salesHistory.find(sale => sale.id === saleId);
+      if (!saleToDelete) {
+        showError('Satış bulunamadı');
+        return;
+      }
 
-  showSuccess('Satış başarıyla silindi ve stok geri eklendi!');
-  fetchProduct(); // Refresh product data
-  fetchSalesHistory(); // Refresh sales history
+      // Delete the sale and restore stock in backend
+      await salesAPI.deleteSale(saleId, saleToDelete.quantity, productId);
+
+      showSuccess('Satış başarıyla silindi ve stok geri eklendi!');
+      fetchProduct(); // Refresh product data
+      fetchSalesHistory(); // Refresh sales history
     } catch (error) {
-  console.error('Delete sale error:', error);
-  showError('Satış silinemedi. Lütfen tekrar deneyin.');
-  } finally {
-    setSalesSubmitting(false);
-  }
+      console.error('Delete sale error:', error);
+      showError('Satış silinemedi. Lütfen tekrar deneyin.');
+    } finally {
+      setSalesSubmitting(false);
+    }
   };
+
+  // Handle delete car sale
+  const handleDeleteCarSale = async (carSaleId) => {
+    if (!window.confirm('Bu araç satışını silmek istediğinizden emin misiniz?')) {
+      return;
+    }
+
+    try {
+      setSalesSubmitting(true);
+
+      await carSalesAPI.deleteCarSale(carSaleId);
+
+      showSuccess('Araç satışı başarıyla silindi!');
+      fetchProduct(); // Refresh product data
+      fetchSalesHistory(); // Refresh sales history
+      refreshCarStocks(); // Refresh car stocks
+    } catch (error) {
+      console.error('Delete car sale error:', error);
+      showError('Araç satışı silinemedi. Lütfen tekrar deneyin.');
+    } finally {
+      setSalesSubmitting(false);
+    }
+  };
+
+  // Handle delete stock movement
+  const handleDeleteStockMovement = async (movementId) => {
+    if (!window.confirm('Bu stok hareketini silmek istediğinizden emin misiniz? Stok değeri geri alınacaktır.')) {
+      return;
+    }
+
+    try {
+      setSalesSubmitting(true);
+
+      await stockMovementsAPI.deleteStockMovement(movementId);
+
+      showSuccess('Stok hareketi başarıyla silindi ve stok güncellendi!');
+      fetchProduct(); // Refresh product data
+      fetchStockMovements(); // Refresh stock movements
+    } catch (error) {
+      console.error('Delete stock movement error:', error);
+      showError('Stok hareketi silinemedi. Lütfen tekrar deneyin.');
+    } finally {
+      setSalesSubmitting(false);
+    }
+  };
+
 
   // Handle sales submission
   const handleSalesSubmit = async (e) => {
     e.preventDefault();
     try {
       setSalesSubmitting(true);
-      
+
       if (!product) {
         showError('Ürün bulunamadı');
         return;
@@ -713,7 +759,7 @@ const ProductDetail = () => {
   }
 
   return (
-  <div className="min-h-screen bg-gray-50 flex flex-col w-full">
+    <div className="min-h-screen bg-gray-50 flex flex-col w-full">
       {/* Header */}
       <div className="px-2 sm:px-4 py-3 border-b border-gray-200 bg-white flex-shrink-0">
         <div className="flex items-center justify-between">
@@ -731,31 +777,30 @@ const ProductDetail = () => {
             </div>
           </div>
           <div className="flex items-center gap-2">
-          <button
-          onClick={() => setShowEditModal(true)}
-          className="inline-flex items-center px-4 py-2 border border-transparent text-sm font-medium rounded-lg shadow-sm text-white bg-blue-600 hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 transition-colors"
-          >
-          <Edit className="w-4 h-4 mr-2" />
-          Düzenle
-          </button>
-          <button
-            onClick={handleOpenReturnModal}
-          disabled={carStockSummary <= 0 || carStockLoading}
-          className={`inline-flex items-center px-4 py-2 border border-transparent text-sm font-medium rounded-lg shadow-sm text-white transition-colors ${
-              carStockSummary <= 0 || carStockLoading
-                  ? 'bg-gray-400 cursor-not-allowed'
-                  : 'bg-indigo-600 hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500'
-              }`}
+            <button
+              onClick={() => setShowEditModal(true)}
+              className="inline-flex items-center px-4 py-2 border border-transparent text-sm font-medium rounded-lg shadow-sm text-white bg-blue-600 hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 transition-colors"
+            >
+              <Edit className="w-4 h-4 mr-2" />
+              Düzenle
+            </button>
+            <button
+              onClick={handleOpenReturnModal}
+              disabled={carStockSummary <= 0 || carStockLoading}
+              className={`inline-flex items-center px-4 py-2 border border-transparent text-sm font-medium rounded-lg shadow-sm text-white transition-colors ${carStockSummary <= 0 || carStockLoading
+                ? 'bg-gray-400 cursor-not-allowed'
+                : 'bg-indigo-600 hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500'
+                }`}
             >
               <ArrowLeftRight className="w-4 h-4 mr-2" />
               {carStockLoading ? 'Yükleniyor...' : 'Geri Transfer'}
             </button>
             <button
-            onClick={() => setShowSalesModal(true)}
-            className="inline-flex items-center px-4 py-2 border border-transparent text-sm font-medium rounded-lg shadow-sm text-white bg-green-600 hover:bg-green-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-green-500 transition-colors"
+              onClick={() => setShowSalesModal(true)}
+              className="inline-flex items-center px-4 py-2 border border-transparent text-sm font-medium rounded-lg shadow-sm text-white bg-green-600 hover:bg-green-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-green-500 transition-colors"
             >
-            <ShoppingCart className="w-4 h-4 mr-2" />
-            Satış Yap
+              <ShoppingCart className="w-4 h-4 mr-2" />
+              Satış Yap
             </button>
           </div>
         </div>
@@ -792,15 +837,15 @@ const ProductDetail = () => {
 
             {/* Hide total quantity for warehouse role */}
             {userRole !== 'warehouse' && (
-            <div className="flex items-center space-x-3">
-            <div className="flex-shrink-0">
-            <TrendingUp className="h-6 w-6 text-purple-600" />
-            </div>
-            <div>
-            <dt className="text-xs font-medium text-gray-500 uppercase">Toplam Satış</dt>
-            <dd className="text-lg font-bold text-gray-900">{salesStats.totalSales}</dd>
-            </div>
-            </div>
+              <div className="flex items-center space-x-3">
+                <div className="flex-shrink-0">
+                  <TrendingUp className="h-6 w-6 text-purple-600" />
+                </div>
+                <div>
+                  <dt className="text-xs font-medium text-gray-500 uppercase">Toplam Satış</dt>
+                  <dd className="text-lg font-bold text-gray-900">{salesStats.totalSales}</dd>
+                </div>
+              </div>
             )}
 
             {/* Stock Movements Stats */}
@@ -826,14 +871,14 @@ const ProductDetail = () => {
 
             {/* Hide revenue info for warehouse role */}
             {userRole !== 'warehouse' && (
-            <div className="flex items-center space-x-3">
-              <div className="flex-shrink-0 h-6 w-6 flex items-center justify-center rounded-full bg-blue-100 text-blue-600">
-                <span className="font-bold text-sm">₺</span>
-            </div>
-            <div>
-            <dt className="text-xs font-medium text-gray-500 uppercase">Toplam Ciro</dt>
-              <dd className="text-lg font-bold text-gray-900">
-                  ₺{salesStats.totalRevenue.toLocaleString('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+              <div className="flex items-center space-x-3">
+                <div className="flex-shrink-0 h-6 w-6 flex items-center justify-center rounded-full bg-blue-100 text-blue-600">
+                  <span className="font-bold text-sm">₺</span>
+                </div>
+                <div>
+                  <dt className="text-xs font-medium text-gray-500 uppercase">Toplam Ciro</dt>
+                  <dd className="text-lg font-bold text-gray-900">
+                    ₺{salesStats.totalRevenue.toLocaleString('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                   </dd>
                 </div>
               </div>
@@ -862,11 +907,10 @@ const ProductDetail = () => {
                   <button
                     key={filter.key}
                     onClick={() => handleFilterChange(filter.key)}
-                    className={`px-4 py-2 text-sm font-medium rounded-md transition-colors ${
-                      salesFilter === filter.key
-                        ? 'bg-white text-blue-600 shadow-sm'
-                        : 'text-gray-600 hover:text-gray-900'
-                    }`}
+                    className={`px-4 py-2 text-sm font-medium rounded-md transition-colors ${salesFilter === filter.key
+                      ? 'bg-white text-blue-600 shadow-sm'
+                      : 'text-gray-600 hover:text-gray-900'
+                      }`}
                   >
                     {filter.label}
                   </button>
@@ -918,96 +962,95 @@ const ProductDetail = () => {
 
           {/* Combined Table */}
           <div className="flex-1 overflow-auto">
-          {salesLoading || stockMovementsLoading ? (
-          <div className="p-12 text-center">
-          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-green-600 mx-auto"></div>
-          <p className="mt-4 text-gray-600">Veriler yükleniyor...</p>
-          </div>
-          ) : (
-          <table className="w-full divide-y divide-gray-200 text-sm">
-          <thead className="bg-gray-50">
-          <tr className="border-b border-gray-200">
-            <th className="px-3 py-2 text-left text-xs font-semibold text-gray-700 uppercase tracking-wider" style={{ width: '15%' }}>Tarih</th>
-            <th className="px-3 py-2 text-left text-xs font-semibold text-gray-700 uppercase tracking-wider" style={{ width: '20%' }}>Tür</th>
-            <th className="px-3 py-2 text-center text-xs font-semibold text-gray-700 uppercase tracking-wider" style={{ width: '10%' }}>Miktar</th>
-            <th className="px-3 py-2 text-right text-xs font-semibold text-gray-700 uppercase tracking-wider" style={{ width: '15%' }}>Birim Fiyat</th>
-            <th className="px-3 py-2 text-right text-xs font-semibold text-gray-700 uppercase tracking-wider" style={{ width: '15%' }}>Toplam</th>
-            <th className="px-3 py-2 text-center text-xs font-semibold text-gray-700 uppercase tracking-wider" style={{ width: '25%' }}>İşlemler</th>
-            </tr>
-          </thead>
-          <tbody className="bg-white divide-y divide-gray-200">
-          {(() => {
-          // Combine sales (stock + car sales) and stock movements
-          let combinedData = [
-          ...salesHistory.map(sale => ({
-          id: `sale-${sale.id}`,
-          type: sale.car_id ? 'car_sale' : 'sale',
-          date: new Date(sale.sale_date),
-          quantity: sale.quantity,
-          unitPrice: parseFloat(sale.unit_price || sale.unitPrice),
-          totalPrice: parseFloat(sale.total_price || sale.totalPrice),
-          carId: sale.car_id,
-          data: sale
-          })),
-          ...stockMovements.map(movement => ({
-          id: `movement-${movement.id}`,
-          type: 'movement',
-          date: new Date(movement.created_at),
-          quantity: movement.quantity,
-          movementType: movement.movement_type,
-          referenceType: movement.reference_type,
-          notes: movement.notes,
-          data: movement
-          }))
-          ];
-
-          // Show all movements including 'out' movements for manual stock adjustments
-
-          // Sort by date descending
-          combinedData.sort((a, b) => b.date - a.date);
-
-          if (combinedData.length > 0) {
-          return combinedData.map((item) => (
-          <tr key={item.id} className="hover:bg-gray-50 transition-colors">
-            <td className="px-3 py-2 whitespace-nowrap">
-              <div className="text-sm text-gray-900">
-                {item.date.toLocaleDateString('tr-TR')}
+            {salesLoading || stockMovementsLoading ? (
+              <div className="p-12 text-center">
+                <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-green-600 mx-auto"></div>
+                <p className="mt-4 text-gray-600">Veriler yükleniyor...</p>
               </div>
-              <div className="text-xs text-gray-500">
-                {item.date.toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' })}
-              </div>
-            </td>
-            <td className="px-3 py-2 whitespace-nowrap">
-              {item.type === 'sale' ? (
-                <span className="inline-flex px-2 py-1 text-xs font-semibold rounded-full bg-green-100 text-green-800">
-                  Satış
-                </span>
-              ) : item.type === 'car_sale' ? (
-                <div>
-                  <span className="inline-flex px-2 py-1 text-xs font-semibold rounded-full bg-emerald-100 text-emerald-800 whitespace-nowrap">
-                    Araç Satışı
-                  </span>
-                  {item.data.carPlate && (
-                    <div className="text-xs text-gray-600 mt-1">
-                      {item.data.carPlate}
-                    </div>
-                  )}
-                </div>
-              ) : (
-                <span className={`inline-flex px-2 py-1 text-xs font-semibold rounded-full ${
-                    item.movementType === 'in'
-                        ? 'bg-blue-100 text-blue-800'
-                          : item.movementType === 'out'
-                          ? 'bg-red-100 text-red-800'
-                        : item.movementType === 'transfer_in'
-                        ? 'bg-indigo-100 text-indigo-800'
-                        : 'bg-purple-100 text-purple-800'
-                  }`}>
-                      {item.movementType === 'in' ? 'Stok Giriş' :
-                          item.movementType === 'out' ? 'Stok Çıkış' :
-                              item.movementType === 'transfer_in' ? 'Transfer Giriş' :
-                                  item.movementType === 'transfer_out' ? 'Transfer Çıkış' :
-                                      item.movementType}
+            ) : (
+              <table className="w-full divide-y divide-gray-200 text-sm">
+                <thead className="bg-gray-50">
+                  <tr className="border-b border-gray-200">
+                    <th className="px-3 py-2 text-left text-xs font-semibold text-gray-700 uppercase tracking-wider" style={{ width: '15%' }}>Tarih</th>
+                    <th className="px-3 py-2 text-left text-xs font-semibold text-gray-700 uppercase tracking-wider" style={{ width: '20%' }}>Tür</th>
+                    <th className="px-3 py-2 text-center text-xs font-semibold text-gray-700 uppercase tracking-wider" style={{ width: '10%' }}>Miktar</th>
+                    <th className="px-3 py-2 text-right text-xs font-semibold text-gray-700 uppercase tracking-wider" style={{ width: '15%' }}>Birim Fiyat</th>
+                    <th className="px-3 py-2 text-right text-xs font-semibold text-gray-700 uppercase tracking-wider" style={{ width: '15%' }}>Toplam</th>
+                    <th className="px-3 py-2 text-center text-xs font-semibold text-gray-700 uppercase tracking-wider" style={{ width: '25%' }}>İşlemler</th>
+                  </tr>
+                </thead>
+                <tbody className="bg-white divide-y divide-gray-200">
+                  {(() => {
+                    // Combine sales (stock + car sales) and stock movements
+                    let combinedData = [
+                      ...salesHistory.map(sale => ({
+                        id: `sale-${sale.id}`,
+                        type: sale.car_id ? 'car_sale' : 'sale',
+                        date: new Date(sale.sale_date),
+                        quantity: sale.quantity,
+                        unitPrice: parseFloat(sale.unit_price || sale.unitPrice),
+                        totalPrice: parseFloat(sale.total_price || sale.totalPrice),
+                        carId: sale.car_id,
+                        data: sale
+                      })),
+                      ...stockMovements.map(movement => ({
+                        id: `movement-${movement.id}`,
+                        type: 'movement',
+                        date: new Date(movement.created_at),
+                        quantity: movement.quantity,
+                        movementType: movement.movement_type,
+                        referenceType: movement.reference_type,
+                        notes: movement.notes,
+                        data: movement
+                      }))
+                    ];
+
+                    // Show all movements including 'out' movements for manual stock adjustments
+
+                    // Sort by date descending
+                    combinedData.sort((a, b) => b.date - a.date);
+
+                    if (combinedData.length > 0) {
+                      return combinedData.map((item) => (
+                        <tr key={item.id} className="hover:bg-gray-50 transition-colors">
+                          <td className="px-3 py-2 whitespace-nowrap">
+                            <div className="text-sm text-gray-900">
+                              {item.date.toLocaleDateString('tr-TR')}
+                            </div>
+                            <div className="text-xs text-gray-500">
+                              {item.date.toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' })}
+                            </div>
+                          </td>
+                          <td className="px-3 py-2 whitespace-nowrap">
+                            {item.type === 'sale' ? (
+                              <span className="inline-flex px-2 py-1 text-xs font-semibold rounded-full bg-green-100 text-green-800">
+                                Satış
+                              </span>
+                            ) : item.type === 'car_sale' ? (
+                              <div>
+                                <span className="inline-flex px-2 py-1 text-xs font-semibold rounded-full bg-emerald-100 text-emerald-800 whitespace-nowrap">
+                                  Araç Satışı
+                                </span>
+                                {item.data.carPlate && (
+                                  <div className="text-xs text-gray-600 mt-1">
+                                    {item.data.carPlate}
+                                  </div>
+                                )}
+                              </div>
+                            ) : (
+                              <span className={`inline-flex px-2 py-1 text-xs font-semibold rounded-full ${item.movementType === 'in'
+                                ? 'bg-blue-100 text-blue-800'
+                                : item.movementType === 'out'
+                                  ? 'bg-red-100 text-red-800'
+                                  : item.movementType === 'transfer_in'
+                                    ? 'bg-indigo-100 text-indigo-800'
+                                    : 'bg-purple-100 text-purple-800'
+                                }`}>
+                                {item.movementType === 'in' ? 'Stok Giriş' :
+                                  item.movementType === 'out' ? 'Stok Çıkış' :
+                                    item.movementType === 'transfer_in' ? 'Transfer Giriş' :
+                                      item.movementType === 'transfer_out' ? 'Transfer Çıkış' :
+                                        item.movementType}
                               </span>
                             )}
                           </td>
@@ -1064,7 +1107,31 @@ const ProductDetail = () => {
                                 </button>
                               </div>
                             ) : item.type === 'car_sale' ? (
-                              <span className="text-xs text-gray-600">Araç satışı</span>
+                              <div className="flex items-center justify-end space-x-2">
+                                <span className="text-xs text-gray-600 mr-2">Araç satışı</span>
+                                <button
+                                  onClick={() => handleDeleteCarSale(item.data.id)}
+                                  disabled={salesSubmitting}
+                                  className="inline-flex items-center px-2 py-1 border border-transparent text-xs font-medium rounded text-red-700 bg-red-100 hover:bg-red-200 focus:outline-none focus:ring-1 focus:ring-red-500 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                                  title="Sil"
+                                >
+                                  <Trash2 className="w-3 h-3" />
+                                </button>
+                              </div>
+                            ) : item.referenceType === 'manual_adjustment' ? (
+                              <div className="flex items-center justify-end space-x-2">
+                                <span className="text-xs text-gray-500 max-w-xs truncate mr-2">
+                                  {item.notes || '-'}
+                                </span>
+                                <button
+                                  onClick={() => handleDeleteStockMovement(item.data.id)}
+                                  disabled={salesSubmitting}
+                                  className="inline-flex items-center px-2 py-1 border border-transparent text-xs font-medium rounded text-red-700 bg-red-100 hover:bg-red-200 focus:outline-none focus:ring-1 focus:ring-red-500 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                                  title="Sil"
+                                >
+                                  <Trash2 className="w-3 h-3" />
+                                </button>
+                              </div>
                             ) : (
                               <span className="text-xs text-gray-500 max-w-xs truncate">
                                 {item.notes || '-'}
@@ -1088,185 +1155,185 @@ const ProductDetail = () => {
               </table>
             )}
           </div>
-            </div>
+        </div>
 
-        
+
       </div>
 
-        {/* Edit Product Modal */}
-        {showEditModal && (
+      {/* Edit Product Modal */}
+      {showEditModal && (
         <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
-        <div className="bg-white rounded-lg shadow-xl w-full max-w-5xl max-h-[95vh] overflow-hidden">
-        {/* Modal Header */}
-        <div className="bg-gradient-to-r from-blue-600 to-blue-700 px-6 py-4">
-        <div className="flex items-center justify-between">
-        <div className="flex items-center space-x-3">
-        <Package className="h-6 w-6 text-white" />
-        <h2 className="text-xl font-semibold text-white">Ürün Düzenle</h2>
-        </div>
-        <button
-        type="button"
-        onClick={resetEditForm}
-        className="text-blue-100 hover:text-white transition-colors"
-        >
-        ×
-        </button>
-        </div>
-        </div>
-
-        {/* Modal Body */}
-        <div className="max-h-[calc(95vh-120px)] overflow-y-auto">
-        <form onSubmit={handleEditSubmit} className="p-6">
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
-        {/* Sol Kolon - Ürün Bilgileri */}
-        <div className="space-y-6">
-        <div className="bg-gray-50 rounded-lg p-6">
-        <h3 className="text-lg font-medium text-gray-900 mb-6 flex items-center">
-          <div className="w-2 h-2 bg-blue-600 rounded-full mr-3"></div>
-            Ürün Bilgileri
-          </h3>
-        <div className="space-y-6">
-        <div>
-        <label className="block text-sm font-medium text-gray-700 mb-2">
-            Ürün Adı <span className="text-red-500">*</span>
-          </label>
-        <input
-          type="text"
-          name="name"
-          value={editFormData.name}
-          onChange={handleEditInputChange}
-          required
-            className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent text-lg"
-            />
-                          </div>
-
-        <div>
-        <label className="block text-sm font-medium text-gray-700 mb-2">
-            Ürün Kodu
-          </label>
-        <input
-          type="text"
-          name="product_code"
-          value={editFormData.product_code}
-          onChange={handleEditInputChange}
-            className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-            />
-                          </div>
-
-        <div>
-          <label className="block text-sm font-medium text-gray-700 mb-2">Marka</label>
-        <input
-          type="text"
-          name="brand"
-          value={editFormData.brand}
-          onChange={handleEditInputChange}
-            className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-            />
+          <div className="bg-white rounded-lg shadow-xl w-full max-w-5xl max-h-[95vh] overflow-hidden">
+            {/* Modal Header */}
+            <div className="bg-gradient-to-r from-blue-600 to-blue-700 px-6 py-4">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center space-x-3">
+                  <Package className="h-6 w-6 text-white" />
+                  <h2 className="text-xl font-semibold text-white">Ürün Düzenle</h2>
+                </div>
+                <button
+                  type="button"
+                  onClick={resetEditForm}
+                  className="text-blue-100 hover:text-white transition-colors"
+                >
+                  ×
+                </button>
+              </div>
             </div>
-            </div>
+
+            {/* Modal Body */}
+            <div className="max-h-[calc(95vh-120px)] overflow-y-auto">
+              <form onSubmit={handleEditSubmit} className="p-6">
+                <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
+                  {/* Sol Kolon - Ürün Bilgileri */}
+                  <div className="space-y-6">
+                    <div className="bg-gray-50 rounded-lg p-6">
+                      <h3 className="text-lg font-medium text-gray-900 mb-6 flex items-center">
+                        <div className="w-2 h-2 bg-blue-600 rounded-full mr-3"></div>
+                        Ürün Bilgileri
+                      </h3>
+                      <div className="space-y-6">
+                        <div>
+                          <label className="block text-sm font-medium text-gray-700 mb-2">
+                            Ürün Adı <span className="text-red-500">*</span>
+                          </label>
+                          <input
+                            type="text"
+                            name="name"
+                            value={editFormData.name}
+                            onChange={handleEditInputChange}
+                            required
+                            className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent text-lg"
+                          />
+                        </div>
+
+                        <div>
+                          <label className="block text-sm font-medium text-gray-700 mb-2">
+                            Ürün Kodu
+                          </label>
+                          <input
+                            type="text"
+                            name="product_code"
+                            value={editFormData.product_code}
+                            onChange={handleEditInputChange}
+                            className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                          />
+                        </div>
+
+                        <div>
+                          <label className="block text-sm font-medium text-gray-700 mb-2">Marka</label>
+                          <input
+                            type="text"
+                            name="brand"
+                            value={editFormData.brand}
+                            onChange={handleEditInputChange}
+                            className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                          />
+                        </div>
                       </div>
-        </div>
+                    </div>
+                  </div>
 
-        {/* Sağ Kolon - Fiyat ve Stok */}
-        <div className="space-y-6">
-        <div className="bg-green-50 rounded-lg p-6">
-        <h3 className="text-lg font-medium text-gray-900 mb-6 flex items-center">
-          <div className="w-2 h-2 bg-green-600 rounded-full mr-3"></div>
-          {userRole === 'warehouse' ? 'Stok Bilgileri' : 'Fiyat ve Stok Bilgileri'}
-        </h3>
-        <div className="space-y-6">
-        {userRole !== 'warehouse' && (
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-        <div>
-          <label className="block text-sm font-medium text-gray-700 mb-2">Alış Fiyatı (₺)</label>
-          <input
-            type="number"
-            step="0.01"
-              name="cost"
-                value={editFormData.cost}
-                                  onChange={handleEditInputChange}
-                className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-            />
-          </div>
-
-        <div>
-          <label className="block text-sm font-medium text-gray-700 mb-2">Satış Fiyatı (₺)</label>
-          <input
-            type="number"
-            step="0.01"
-              name="price"
-                value={editFormData.price}
-                                  onChange={handleEditInputChange}
-                className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-            />
-          </div>
-        </div>
-        )}
-
-        <div>
-        <label className="block text-sm font-medium text-gray-700 mb-2">Mevcut Stok</label>
-        <input
-        type="number"
-        name="stock"
-        value={editFormData.stock}
-        onChange={handleEditInputChange}
-        min="0"
-        className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-        />
-        </div>
-
-                          {/* Stok Ekleme */}
-                          <div className="bg-blue-100 rounded-lg p-4">
-                            <h4 className="text-sm font-medium text-gray-700 mb-3">Stok Ekle</h4>
-                            <div className="flex gap-2">
+                  {/* Sağ Kolon - Fiyat ve Stok */}
+                  <div className="space-y-6">
+                    <div className="bg-green-50 rounded-lg p-6">
+                      <h3 className="text-lg font-medium text-gray-900 mb-6 flex items-center">
+                        <div className="w-2 h-2 bg-green-600 rounded-full mr-3"></div>
+                        {userRole === 'warehouse' ? 'Stok Bilgileri' : 'Fiyat ve Stok Bilgileri'}
+                      </h3>
+                      <div className="space-y-6">
+                        {userRole !== 'warehouse' && (
+                          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                            <div>
+                              <label className="block text-sm font-medium text-gray-700 mb-2">Alış Fiyatı (₺)</label>
                               <input
                                 type="number"
-                                value={stockToAdd}
-                                onChange={(e) => setStockToAdd(e.target.value)}
-                                placeholder="Eklenecek miktar"
-                                min="0"
-                                step="1"
-                                className="flex-1 px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                                step="0.01"
+                                name="cost"
+                                value={editFormData.cost}
+                                onChange={handleEditInputChange}
+                                className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
                               />
-                              <button
-                                type="button"
-                                onClick={handleAddStock}
-                                disabled={!stockToAdd || parseFloat(stockToAdd) <= 0}
-                                className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 font-medium transition-colors disabled:bg-gray-400 disabled:cursor-not-allowed"
-                              >
-                                Ekle
-                              </button>
                             </div>
-                            {stockToAdd && parseFloat(stockToAdd) <= 0 && (
-                              <p className="text-xs text-red-600 mt-2">Lütfen 0'dan büyük bir miktar girin</p>
-                            )}
-                          </div>
-        </div>
-        </div>
-        </div>
-        </div>
 
-        {/* Buttons */}
-        <div className="flex justify-end gap-4 pt-8 mt-8 border-t border-gray-200">
-        <button
-        type="button"
-        onClick={resetEditForm}
-        className="px-8 py-3 text-gray-700 bg-gray-100 rounded-lg hover:bg-gray-200 font-medium transition-colors"
-        >
-        İptal
-        </button>
-        <button
-        type="submit"
-          className="px-8 py-3 bg-blue-600 text-white rounded-lg hover:bg-blue-700 font-medium transition-colors"
-          >
-                      Güncelle
-          </button>
+                            <div>
+                              <label className="block text-sm font-medium text-gray-700 mb-2">Satış Fiyatı (₺)</label>
+                              <input
+                                type="number"
+                                step="0.01"
+                                name="price"
+                                value={editFormData.price}
+                                onChange={handleEditInputChange}
+                                className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                              />
+                            </div>
+                          </div>
+                        )}
+
+                        <div>
+                          <label className="block text-sm font-medium text-gray-700 mb-2">Mevcut Stok</label>
+                          <input
+                            type="number"
+                            name="stock"
+                            value={editFormData.stock}
+                            onChange={handleEditInputChange}
+                            min="0"
+                            className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                          />
+                        </div>
+
+                        {/* Stok Ekleme */}
+                        <div className="bg-blue-100 rounded-lg p-4">
+                          <h4 className="text-sm font-medium text-gray-700 mb-3">Stok Ekle</h4>
+                          <div className="flex gap-2">
+                            <input
+                              type="number"
+                              value={stockToAdd}
+                              onChange={(e) => setStockToAdd(e.target.value)}
+                              placeholder="Eklenecek miktar"
+                              min="0"
+                              step="1"
+                              className="flex-1 px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                            />
+                            <button
+                              type="button"
+                              onClick={handleAddStock}
+                              disabled={!stockToAdd || parseFloat(stockToAdd) <= 0}
+                              className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 font-medium transition-colors disabled:bg-gray-400 disabled:cursor-not-allowed"
+                            >
+                              Ekle
+                            </button>
+                          </div>
+                          {stockToAdd && parseFloat(stockToAdd) <= 0 && (
+                            <p className="text-xs text-red-600 mt-2">Lütfen 0'dan büyük bir miktar girin</p>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Buttons */}
+                <div className="flex justify-end gap-4 pt-8 mt-8 border-t border-gray-200">
+                  <button
+                    type="button"
+                    onClick={resetEditForm}
+                    className="px-8 py-3 text-gray-700 bg-gray-100 rounded-lg hover:bg-gray-200 font-medium transition-colors"
+                  >
+                    İptal
+                  </button>
+                  <button
+                    type="submit"
+                    className="px-8 py-3 bg-blue-600 text-white rounded-lg hover:bg-blue-700 font-medium transition-colors"
+                  >
+                    Güncelle
+                  </button>
+                </div>
+              </form>
+            </div>
+          </div>
         </div>
-        </form>
-        </div>
-        </div>
-        </div>
-        )}
+      )}
 
       {showReturnModal && (
         <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
@@ -1392,7 +1459,7 @@ const ProductDetail = () => {
                 </button>
               </div>
             </div>
-            
+
             {/* Modal Body */}
             <div className="max-h-[calc(95vh-120px)] overflow-y-auto">
               <form onSubmit={handleSalesSubmit} className="p-6">
@@ -1431,17 +1498,17 @@ const ProductDetail = () => {
                       />
                     </div>
 
-                        <div>
-                          <label className="block text-sm font-medium text-gray-700 mb-2">
-                            Birim Fiyat (₺) <span className="text-red-500">*</span>
-                        </label>
-                        <div className="relative">
+                    <div>
+                      <label className="block text-sm font-medium text-gray-700 mb-2">
+                        Birim Fiyat (₺) <span className="text-red-500">*</span>
+                      </label>
+                      <div className="relative">
                         <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-                              <span className="text-gray-500 sm:text-sm">₺</span>
+                          <span className="text-gray-500 sm:text-sm">₺</span>
                         </div>
                         <input
                           type="number"
-                            name="unitPrice"
+                          name="unitPrice"
                           value={salesFormData.unitPrice}
                           onChange={handleSalesInputChange}
                           step="0.01"
@@ -1450,26 +1517,26 @@ const ProductDetail = () => {
                           className="w-full pl-8 pr-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-green-500 focus:border-transparent"
                           placeholder="0.00"
                         />
-                        </div>
-                        </div>
+                      </div>
+                    </div>
 
-                        <div>
-                          <label className="block text-sm font-medium text-gray-700 mb-2">
-                            Toplam Fiyat (₺)
-                        </label>
-                        <div className="relative">
+                    <div>
+                      <label className="block text-sm font-medium text-gray-700 mb-2">
+                        Toplam Fiyat (₺)
+                      </label>
+                      <div className="relative">
                         <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-                              <span className="text-gray-500 sm:text-sm">₺</span>
+                          <span className="text-gray-500 sm:text-sm">₺</span>
                         </div>
                         <input
                           type="number"
-                            name="totalPrice"
+                          name="totalPrice"
                           value={salesFormData.totalPrice}
                           readOnly
                           className="w-full pl-8 pr-4 py-3 border border-gray-300 rounded-lg bg-gray-100 text-lg font-semibold text-green-600"
                         />
-                        </div>
-                        </div>
+                      </div>
+                    </div>
 
                   </div>
 

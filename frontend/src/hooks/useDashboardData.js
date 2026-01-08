@@ -135,16 +135,14 @@ const useDashboardData = (userRole, showError) => {
 
             // Fetch financial summary data from daily_financial_summary table
             try {
-                // Get all periods in parallel for better performance
-                const [dailySummary, weeklySummary, monthlySummary, yearlySummary] = await Promise.all([
+                // Get all periods in parallel for better performance (including today's summary)
+                const [dailySummary, weeklySummary, monthlySummary, yearlySummary, todaySummary] = await Promise.all([
                     dashboardAPI.getFinancialSummaryByPeriod('daily'),
                     dashboardAPI.getFinancialSummaryByPeriod('weekly'),
                     dashboardAPI.getFinancialSummaryByPeriod('monthly'),
-                    dashboardAPI.getFinancialSummaryByPeriod('yearly')
+                    dashboardAPI.getFinancialSummaryByPeriod('yearly'),
+                    dashboardAPI.getTodayFinancialSummary()
                 ]);
-
-                // Also get today's summary for quick access
-                const todaySummary = await dashboardAPI.getTodayFinancialSummary();
 
                 setDashboardData(prevData => ({
                     ...prevData,
@@ -233,39 +231,32 @@ const useDashboardData = (userRole, showError) => {
         try {
             setLoading(true);
 
-            // Fetch customer stats
-            let customerStats = { data: { totalCustomers: 0, newThisMonth: 0, activeCustomers: 0 } };
-            let lowStockProducts = { data: { products: [] } };
-            let salesStats = { data: { todaySales: 0, monthSales: 0, totalSales: 0 } };
-
-            try {
-                customerStats = await customersAPI.getStats({
+            // Fetch all stats in parallel for faster loading
+            const [customerStats, lowStockProducts, salesStats] = await Promise.all([
+                customersAPI.getStats({
                     startDate: startDate,
                     endDate: endDate
-                });
-            } catch (error) {
-                showError('Müşteri istatistikleri yüklenemedi: ' + (error.message || 'Bilinmeyen hata'));
-            }
-
-            try {
-                lowStockProducts = await productsAPI.getProductStats({
+                }).catch(error => {
+                    console.error('Customer stats error:', error);
+                    return { data: { totalCustomers: 0, newThisMonth: 0, activeCustomers: 0 } };
+                }),
+                productsAPI.getProductStats({
                     startDate: startDate,
                     endDate: endDate
-                });
-            } catch (error) {
-                // Silent fail for product stats
-            }
-
-            try {
-                salesStats = await salesAPI.getSalesStats({
+                }).catch(error => {
+                    console.error('Product stats error:', error);
+                    return { data: { products: [] } };
+                }),
+                salesAPI.getSalesStats({
                     startDate: startDate,
                     endDate: endDate
-                });
-            } catch (error) {
-                // Silent fail for sales stats
-            }
+                }).catch(error => {
+                    console.error('Sales stats error:', error);
+                    return { data: { todaySales: 0, monthSales: 0, totalSales: 0 } };
+                })
+            ]);
 
-            // Update stats
+            // Update stats immediately
             const newStats = {
                 customers: {
                     total: customerStats.data.totalCustomers || 0,
@@ -293,13 +284,14 @@ const useDashboardData = (userRole, showError) => {
                 ...newStats
             }));
 
-            // Admin için ek veri çekme
+            // Admin için ek veri çekme (don't await - load in background)
             if (userRole === 'admin') {
-                await fetchAdminDashboardData(startDate, endDate);
+                // Start admin data fetch but don't block initial render
+                fetchAdminDashboardData(startDate, endDate);
             }
 
         } catch (error) {
-            // Silent fail for dashboard data
+            console.error('Dashboard data error:', error);
         } finally {
             setLoading(false);
         }
