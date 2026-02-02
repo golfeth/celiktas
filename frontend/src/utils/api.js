@@ -822,7 +822,8 @@ export const customersAPI = {
       updatedAt: customer.updated_at
     }));
 
-    return { data: { customers, pagination: { totalCustomers: count } } };
+    const totalPages = params.limit ? Math.ceil(count / params.limit) : 1;
+    return { data: { customers, pagination: { totalCustomers: count, totalPages } } };
   },
 
   getCustomer: async (id) => {
