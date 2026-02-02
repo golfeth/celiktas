@@ -105,8 +105,9 @@ const Dashboard = () => {
     }, [showServiceDataModal, userRole, startDate, endDate, fetchAdminDashboardData]);
 
     // Effect to sync service form draft when serviceData changes
+    // Only sync if the form is NOT dirty (protects user edits)
     useEffect(() => {
-        if (showServiceDataModal && serviceData) {
+        if (showServiceDataModal && serviceData && !serviceFormDirty) {
             setServiceFormDraft({
                 income: (serviceData.income || []).map(item => ({ ...item, isNew: false })),
                 expenses: (serviceData.expenses || []).map(item => ({ ...item, isNew: false }))
@@ -114,7 +115,7 @@ const Dashboard = () => {
             setServiceFormRemoved({ income: [], expenses: [] });
             setServiceFormDirty(false);
         }
-    }, [showServiceDataModal, serviceData]);
+    }, [showServiceDataModal, serviceData, serviceFormDirty]);
 
     // Effect to initialize cash expense draft
     useEffect(() => {
@@ -204,8 +205,9 @@ const Dashboard = () => {
         const newId = Date.now();
         setServiceFormDraft(prev => ({
             ...prev,
-            [type]: [...prev[type], { id: newId, name: '', amount: 0, isNew: true }]
+            [type]: [...(prev[type] || []), { id: newId, name: '', amount: 0, isNew: true }]
         }));
+        setServiceFormDirty(true);
     };
 
     const removeServiceDraftItem = (type, id) => {
@@ -277,12 +279,13 @@ const Dashboard = () => {
     // Cash expense handlers
     const addCashExpenseDraft = () => {
         const newTempId = Date.now();
-        setCashExpenseDraft(prev => [...prev, {
+        setCashExpenseDraft(prev => [...(prev || []), {
             tempId: newTempId,
             description: '',
             amount: 0,
             isNew: true
         }]);
+        setCashExpenseDirty(true);
     };
 
     const removeCashExpenseDraft = (tempId) => {
@@ -357,12 +360,13 @@ const Dashboard = () => {
     // Cash income handlers
     const addCashIncomeDraft = () => {
         const newTempId = Date.now();
-        setCashIncomeDraft(prev => [...prev, {
+        setCashIncomeDraft(prev => [...(prev || []), {
             tempId: newTempId,
             description: '',
             amount: 0,
             isNew: true
         }]);
+        setCashIncomeDirty(true);
     };
 
     const removeCashIncomeDraft = (tempId) => {
@@ -591,7 +595,9 @@ const Dashboard = () => {
         }
     };
 
-    if (loading) {
+    // Update logical loading check: Only show full-screen loader if we have NO data at all
+    // If we have dashboardData, we can show the actual dashboard and let background updates happen
+    if (loading && (!dashboardData || !dashboardData.dailyCashFlow)) {
         return (
             <div className="min-h-screen bg-gray-50 flex items-center justify-center p-4">
                 <div className="bg-white p-8 rounded-2xl shadow-xl border border-gray-200 text-center max-w-md w-full">

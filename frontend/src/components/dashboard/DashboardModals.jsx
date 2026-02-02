@@ -401,42 +401,42 @@ const DashboardModals = ({
                                             </tr>
                                         ) : (
                                             (dashboardData.productProfits?.products || []).map((product, index) => {
-                                            const costPrice = product.unitCost || 0;
-                                            const salePrice = product.unitPrice || 0;
-                                            const profit = product.profit || 0;
-                                            const profitMargin = product.profitMargin || 0;
-                                            return (
-                                                <tr key={product.id || index} className={index % 2 === 0 ? 'bg-white' : 'bg-gray-50'}>
-                                                    <td className="px-6 py-4 whitespace-nowrap">
-                                                        <div className="text-sm font-medium text-gray-900">{product.name}</div>
-                                                    </td>
-                                                    <td className="px-6 py-4 whitespace-nowrap">
-                                                        <div className="text-sm text-gray-600">{product.brand || '-'}</div>
-                                                    </td>
-                                                    <td className="px-6 py-4 whitespace-nowrap text-right">
-                                                        <div className="text-sm font-semibold text-gray-900">{(product.stock || 0).toLocaleString('tr-TR')} adet</div>
-                                                    </td>
-                                                    <td className="px-6 py-4 whitespace-nowrap text-right">
-                                                        <div className="text-sm font-semibold text-gray-900">{(product.quantity || 0).toLocaleString('tr-TR')} adet</div>
-                                                    </td>
-                                                    <td className="px-6 py-4 whitespace-nowrap text-right">
-                                                        <div className="text-sm font-semibold text-gray-900">{costPrice.toLocaleString('tr-TR', { minimumFractionDigits: 2 })} ₺</div>
-                                                    </td>
-                                                    <td className="px-6 py-4 whitespace-nowrap text-right">
-                                                        <div className="text-sm font-semibold text-gray-900">{salePrice.toLocaleString('tr-TR', { minimumFractionDigits: 2 })} ₺</div>
-                                                    </td>
-                                                    <td className="px-6 py-4 whitespace-nowrap text-right">
-                                                        <div className={`text-sm font-bold ${profit >= 0 ? 'text-green-600' : 'text-red-600'}`}>
-                                                            {profit.toLocaleString('tr-TR', { minimumFractionDigits: 2 })} ₺
-                                                        </div>
-                                                    </td>
-                                                    <td className="px-6 py-4 whitespace-nowrap text-right">
-                                                        <div className={`text-sm font-bold ${profitMargin >= 0 ? 'text-green-600' : 'text-red-600'}`}>
-                                                            {profitMargin.toFixed(1)}%
-                                                        </div>
-                                                    </td>
-                                                </tr>
-                                            );
+                                                const costPrice = product.unitCost || 0;
+                                                const salePrice = product.unitPrice || 0;
+                                                const profit = product.profit || 0;
+                                                const profitMargin = product.profitMargin || 0;
+                                                return (
+                                                    <tr key={product.id || index} className={index % 2 === 0 ? 'bg-white' : 'bg-gray-50'}>
+                                                        <td className="px-6 py-4 whitespace-nowrap">
+                                                            <div className="text-sm font-medium text-gray-900">{product.name}</div>
+                                                        </td>
+                                                        <td className="px-6 py-4 whitespace-nowrap">
+                                                            <div className="text-sm text-gray-600">{product.brand || '-'}</div>
+                                                        </td>
+                                                        <td className="px-6 py-4 whitespace-nowrap text-right">
+                                                            <div className="text-sm font-semibold text-gray-900">{(product.stock || 0).toLocaleString('tr-TR')} adet</div>
+                                                        </td>
+                                                        <td className="px-6 py-4 whitespace-nowrap text-right">
+                                                            <div className="text-sm font-semibold text-gray-900">{(product.quantity || 0).toLocaleString('tr-TR')} adet</div>
+                                                        </td>
+                                                        <td className="px-6 py-4 whitespace-nowrap text-right">
+                                                            <div className="text-sm font-semibold text-gray-900">{costPrice.toLocaleString('tr-TR', { minimumFractionDigits: 2 })} ₺</div>
+                                                        </td>
+                                                        <td className="px-6 py-4 whitespace-nowrap text-right">
+                                                            <div className="text-sm font-semibold text-gray-900">{salePrice.toLocaleString('tr-TR', { minimumFractionDigits: 2 })} ₺</div>
+                                                        </td>
+                                                        <td className="px-6 py-4 whitespace-nowrap text-right">
+                                                            <div className={`text-sm font-bold ${profit >= 0 ? 'text-green-600' : 'text-red-600'}`}>
+                                                                {profit.toLocaleString('tr-TR', { minimumFractionDigits: 2 })} ₺
+                                                            </div>
+                                                        </td>
+                                                        <td className="px-6 py-4 whitespace-nowrap text-right">
+                                                            <div className={`text-sm font-bold ${profitMargin >= 0 ? 'text-green-600' : 'text-red-600'}`}>
+                                                                {profitMargin.toFixed(1)}%
+                                                            </div>
+                                                        </td>
+                                                    </tr>
+                                                );
                                             })
                                         )}
                                     </tbody>
@@ -491,6 +491,7 @@ const DashboardModals = ({
                                                 <h3 className="text-lg font-semibold text-green-900">Kasa Gelirleri</h3>
                                             </div>
                                             <button
+                                                type="button"
                                                 onClick={addCashIncomeDraft}
                                                 disabled={savingCashIncome}
                                                 className="inline-flex items-center gap-2 rounded-lg bg-green-600 px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-green-700 disabled:cursor-not-allowed disabled:opacity-60"
@@ -542,6 +543,7 @@ const DashboardModals = ({
                                                                 />
                                                             </div>
                                                             <button
+                                                                type="button"
                                                                 onClick={() => removeCashIncomeDraft(income.tempId || income.id)}
                                                                 className="inline-flex items-center justify-center gap-2 rounded-lg border border-red-200 px-4 py-3 text-sm font-medium text-red-600 transition-colors hover:border-red-300 hover:bg-red-50 hover:text-red-700"
                                                                 disabled={savingCashIncome}
@@ -570,6 +572,7 @@ const DashboardModals = ({
                                                 <h3 className="text-lg font-semibold text-red-900">Kasa Giderleri</h3>
                                             </div>
                                             <button
+                                                type="button"
                                                 onClick={addCashExpenseDraft}
                                                 disabled={savingCashExpenses}
                                                 className="inline-flex items-center gap-2 rounded-lg bg-red-600 px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-60"
@@ -621,6 +624,7 @@ const DashboardModals = ({
                                                                 />
                                                             </div>
                                                             <button
+                                                                type="button"
                                                                 onClick={() => removeCashExpenseDraft(expense.tempId || expense.id)}
                                                                 className="inline-flex items-center justify-center gap-2 rounded-lg border border-red-200 px-4 py-3 text-sm font-medium text-red-600 transition-colors hover:border-red-300 hover:bg-red-50 hover:text-red-700"
                                                                 disabled={savingCashExpenses}
@@ -667,6 +671,7 @@ const DashboardModals = ({
                                 </div>
                                 <div className="flex items-center gap-3">
                                     <button
+                                        type="button"
                                         onClick={() => setShowCashIncomeModal(false)}
                                         disabled={savingCashIncome || savingCashExpenses}
                                         className="inline-flex items-center justify-center rounded-lg border border-gray-300 px-5 py-2.5 text-sm font-medium text-gray-700 transition-colors hover:bg-gray-100 disabled:cursor-not-allowed disabled:opacity-60"
@@ -714,6 +719,7 @@ const DashboardModals = ({
                                     </p>
                                 </div>
                                 <button
+                                    type="button"
                                     onClick={() => setShowServiceDataModal(false)}
                                     className="self-start inline-flex items-center justify-center rounded-full border border-gray-200 bg-white p-2 text-gray-500 hover:text-gray-700 hover:border-gray-300 transition-colors"
                                     aria-label="Kapat"
@@ -733,6 +739,7 @@ const DashboardModals = ({
                                                 <h3 className="text-lg font-semibold text-green-900">Gelirler</h3>
                                             </div>
                                             <button
+                                                type="button"
                                                 onClick={() => addServiceDraftItem('income')}
                                                 disabled={savingServiceForm}
                                                 className="inline-flex items-center gap-2 rounded-lg bg-green-600 px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-green-700 disabled:cursor-not-allowed disabled:opacity-60"
@@ -784,6 +791,7 @@ const DashboardModals = ({
                                                                 />
                                                             </div>
                                                             <button
+                                                                type="button"
                                                                 onClick={() => removeServiceDraftItem('income', item.id)}
                                                                 className="inline-flex items-center justify-center gap-2 rounded-lg border border-red-200 px-4 py-3 text-sm font-medium text-red-600 transition-colors hover:border-red-300 hover:bg-red-50 hover:text-red-700"
                                                                 title="Bu geliri sil"
@@ -811,6 +819,7 @@ const DashboardModals = ({
                                                 <h3 className="text-lg font-semibold text-red-900">Giderler</h3>
                                             </div>
                                             <button
+                                                type="button"
                                                 onClick={() => addServiceDraftItem('expenses')}
                                                 disabled={savingServiceForm}
                                                 className="inline-flex items-center gap-2 rounded-lg bg-red-600 px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-60"
@@ -862,6 +871,7 @@ const DashboardModals = ({
                                                                 />
                                                             </div>
                                                             <button
+                                                                type="button"
                                                                 onClick={() => removeServiceDraftItem('expenses', item.id)}
                                                                 className="inline-flex items-center justify-center gap-2 rounded-lg border border-red-200 px-4 py-3 text-sm font-medium text-red-600 transition-colors hover:border-red-300 hover:bg-red-50 hover:text-red-700"
                                                                 title="Bu gideri sil"
@@ -936,6 +946,7 @@ const DashboardModals = ({
                                 </div>
                                 <div className="flex items-center gap-3">
                                     <button
+                                        type="button"
                                         onClick={() => setShowServiceDataModal(false)}
                                         disabled={savingServiceForm}
                                         className="inline-flex items-center justify-center rounded-lg border border-gray-300 px-5 py-2.5 text-sm font-medium text-gray-700 transition-colors hover:bg-gray-100 disabled:cursor-not-allowed disabled:opacity-60"
