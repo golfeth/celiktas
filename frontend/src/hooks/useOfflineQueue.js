@@ -18,7 +18,6 @@ export const useOfflineQueue = () => {
 
   const [processing, setProcessing] = useState(false);
   const [lastProcessTime, setLastProcessTime] = useState(null);
-  const [errorCount, setErrorCount] = useState({});
   const processingRef = useRef(false);
 
   // Save queue to localStorage whenever it changes

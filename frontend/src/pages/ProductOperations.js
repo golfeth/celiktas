@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
-import { 
+import {
   ArrowLeft,
   Plus,
   Edit,
@@ -17,7 +17,6 @@ import { useAuth } from '../contexts/AuthContext';
 import { displayUpperCase } from '../utils/textUtils';
 import { useOnlineStatus } from '../hooks/useOnlineStatus';
 import { useFormDraft } from '../hooks/useFormDraft';
-import { useOfflineQueue } from '../hooks/useOfflineQueue';
 import { supabaseWithRetry, getUserFriendlyErrorMessage } from '../utils/retryApi';
 
 const ProductOperations = () => {
@@ -25,7 +24,7 @@ const ProductOperations = () => {
   const navigate = useNavigate();
   const { showSuccess, showError, showWarning } = useNotification();
   const { isWarehouse } = useAuth();
-  
+
   // State management
   const [operation, setOperation] = useState(null);
   const [operationDetails, setOperationDetails] = useState([]);
@@ -63,9 +62,6 @@ const ProductOperations = () => {
   // Network status hook
   const { isOnline } = useOnlineStatus();
 
-  // Offline queue for handling offline actions
-  const { addToQueue } = useOfflineQueue();
-
   // Form draft for cost form
   const { draft: costDraft, updateDraft: updateCostDraft, clearDraft: clearCostDraft, isDirty: costDirty } = useFormDraft(
     `cost:${customerId}:${operationId}`,
@@ -78,22 +74,22 @@ const ProductOperations = () => {
     try {
       setLoading(true);
       setError(null);
-      
+
       // Get product operations for the customer
       const operationsResponse = await customersAPI.getProductOperations(customerId);
       const operation = operationsResponse.data.operations.find(op => op.id === operationId);
-      
+
       if (!operation) {
         setError('İşlem bulunamadı');
         return;
       }
-      
+
       setOperation(operation);
-      
+
       // Get operation details
       const detailsResponse = await customersAPI.getProductOperationDetails(operationId);
       setOperationDetails(detailsResponse.data.details);
-      
+
       // Fetch balance transactions for each detail (only if not warehouse user)
       if (!isWarehouse()) {
         const balanceData = {};
@@ -366,7 +362,7 @@ const ProductOperations = () => {
   const handleCostChange = (e) => {
     const value = e.target.value.replace(/[^0-9.,]/g, '');
     setCostInput(value);
-    
+
     // Convert to number for form data
     const numericValue = value.replace(',', '.');
     setCostFormData(prev => ({
@@ -413,7 +409,7 @@ const ProductOperations = () => {
   // Handle delete balance transaction (only for non-warehouse users)
   const handleDeleteBalance = async (transactionId) => {
     if (isWarehouse()) return;
-    
+
     if (window.confirm('Bu bakiye işlemini silmek istediğinizden emin misiniz?')) {
       try {
         setOperationSubmitting(true);
@@ -474,12 +470,12 @@ const ProductOperations = () => {
     if (operationDetails.length === 0) {
       return 'closed';
     }
-    
+
     const hasActiveOperations = operationDetails.some(detail => detail.isActive);
     if (hasActiveOperations) {
       return 'in_progress';
     }
-    
+
     return 'completed';
   };
 
@@ -553,10 +549,10 @@ const ProductOperations = () => {
                 <span className={`inline-flex items-center px-4 py-2 rounded-full text-base font-semibold ${getStatusColor(getOperationStatus())}`}>
                   {getStatusIcon(getOperationStatus())}
                   <span className="ml-2">
-                    {getOperationStatus() === 'closed' ? 'Kapalı' : 
-                     getOperationStatus() === 'in_progress' ? 'Devam Ediyor' :
-                     getOperationStatus() === 'completed' ? 'Tamamlandı' : 
-                     getOperationStatus() === 'cancelled' ? 'İptal Edildi' : 'Bilinmiyor'}
+                    {getOperationStatus() === 'closed' ? 'Kapalı' :
+                      getOperationStatus() === 'in_progress' ? 'Devam Ediyor' :
+                        getOperationStatus() === 'completed' ? 'Tamamlandı' :
+                          getOperationStatus() === 'cancelled' ? 'İptal Edildi' : 'Bilinmiyor'}
                   </span>
                 </span>
               </div>
@@ -630,16 +626,14 @@ const ProductOperations = () => {
                           <button
                             onClick={() => handleToggleStatus(detail)}
                             disabled={operationSubmitting}
-                            className={`w-8 h-4 rounded-full transition-colors ${
-                              detail.isActive
-                                ? 'bg-green-500 hover:bg-green-600'
-                                : 'bg-red-500 hover:bg-red-600'
-                            } disabled:opacity-50 disabled:cursor-not-allowed`}
+                            className={`w-8 h-4 rounded-full transition-colors ${detail.isActive
+                              ? 'bg-green-500 hover:bg-green-600'
+                              : 'bg-red-500 hover:bg-red-600'
+                              } disabled:opacity-50 disabled:cursor-not-allowed`}
                             title={detail.isActive ? 'Açık - Kapatmak için tıklayın' : 'Kapalı - Açmak için tıklayın'}
                           >
-                            <div className={`w-3 h-3 bg-white rounded-full transition-transform ${
-                              detail.isActive ? 'translate-x-4' : 'translate-x-0.5'
-                            }`}></div>
+                            <div className={`w-3 h-3 bg-white rounded-full transition-transform ${detail.isActive ? 'translate-x-4' : 'translate-x-0.5'
+                              }`}></div>
                           </button>
                           <div className="flex items-center space-x-0.5">
                             <button
@@ -746,11 +740,10 @@ const ProductOperations = () => {
                         <button
                           key={page}
                           onClick={() => handlePageChange(page)}
-                          className={`relative inline-flex items-center px-3 py-1.5 border text-xs font-medium ${
-                            currentPage === page
-                              ? 'z-10 bg-blue-50 border-blue-500 text-blue-600'
-                              : 'bg-white border-gray-200 text-gray-500 hover:bg-gray-50'
-                          }`}
+                          className={`relative inline-flex items-center px-3 py-1.5 border text-xs font-medium ${currentPage === page
+                            ? 'z-10 bg-blue-50 border-blue-500 text-blue-600'
+                            : 'bg-white border-gray-200 text-gray-500 hover:bg-gray-50'
+                            }`}
                         >
                           {page}
                         </button>
@@ -813,7 +806,7 @@ const ProductOperations = () => {
                 </button>
               </div>
             </div>
-            
+
             <form onSubmit={handleDetailSubmit} className="p-6 space-y-4">
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1">
@@ -895,7 +888,7 @@ const ProductOperations = () => {
                   className="w-full px-3 py-2 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
                 />
               </div>
-              
+
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1">Ücret <span className="text-red-500">*</span></label>
                 <div className="relative">
@@ -911,13 +904,13 @@ const ProductOperations = () => {
                   <span className="absolute inset-y-0 right-3 flex items-center text-gray-500">₺</span>
                 </div>
               </div>
-              
+
               <div className="p-4 bg-blue-50 rounded-lg border border-blue-200">
                 <p className="text-sm text-blue-800 font-medium">İşlem Bilgisi:</p>
                 <p className="text-sm text-blue-700">{selectedDetailForCost.operationType}</p>
                 <p className="text-xs text-blue-600">ÜRÜN: {displayUpperCase(operation?.productName)} - {displayUpperCase(operation?.brand)}</p>
               </div>
-              
+
               <div className="flex justify-end gap-3">
                 <button
                   type="button"

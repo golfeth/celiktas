@@ -59,10 +59,6 @@ export const useFinancialSummaryObserver = (targetDate) => {
             table: table.name
           },
           (payload) => {
-            const operation = payload.eventType.toUpperCase();
-            const tableName = payload.table;
-            const recordId = payload.new?.id || payload.old?.id;
-
             // For delete operations, we might need to check the old record's date
             if (payload.eventType === 'DELETE' && payload.old) {
               // Check if the deleted record has a date field

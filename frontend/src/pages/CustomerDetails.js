@@ -21,7 +21,6 @@ import { useAuth } from '../contexts/AuthContext';
 import { displayUpperCase } from '../utils/textUtils';
 import { useOnlineStatus } from '../hooks/useOnlineStatus';
 import { useFormDraft } from '../hooks/useFormDraft';
-import { useOfflineQueue } from '../hooks/useOfflineQueue';
 import { supabaseWithRetry, getUserFriendlyErrorMessage } from '../utils/retryApi';
 
 const CustomerDetails = () => {
@@ -30,7 +29,7 @@ const CustomerDetails = () => {
   const [searchParams, setSearchParams] = useSearchParams();
   const { showSuccess, showError, showWarning } = useNotification();
   const { isWarehouse } = useAuth();
-  
+
   // State management
   const [customer, setCustomer] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -39,8 +38,8 @@ const CustomerDetails = () => {
     const tabFromUrl = searchParams.get('tab');
     return ['overview', 'products', 'summary'].includes(tabFromUrl) ? tabFromUrl : 'overview';
   });
-  
-  
+
+
   // Product operations
   const [showProductModal, setShowProductModal] = useState(false);
   const [showEditModal, setShowEditModal] = useState(false);
@@ -65,11 +64,8 @@ const CustomerDetails = () => {
   // Network status hook
   const { isOnline } = useOnlineStatus();
 
-  // Offline queue for handling offline actions
-  const { addToQueue } = useOfflineQueue();
-
   // Form draft for product operations
-  const { draft: productDraft, updateDraft: updateProductDraft, clearDraft: clearProductDraft, isDirty: productDirty } = useFormDraft(
+  const { draft: productDraft, updateDraft: updateProductDraft, clearDraft: clearProductDraft } = useFormDraft(
     `product:${id}`,
     {
       brand: '',
@@ -80,7 +76,7 @@ const CustomerDetails = () => {
     },
     { autoSave: true, saveDelay: 500 }
   );
-  
+
 
   // Handle tab change
   const handleTabChange = (tabId) => {
@@ -374,21 +370,6 @@ const CustomerDetails = () => {
   };
 
   // Handle edit modal open with draft data
-  const handleShowEditModal = (operation) => {
-    setEditingOperation(operation);
-
-    // Draft'tan veri yükle veya operation verisini kullan
-    const editData = {
-      brand: productDraft.brand || operation.brand || '',
-      productName: productDraft.productName || operation.productName || '',
-      model: productDraft.model || operation.model || '',
-      serialNumber: productDraft.serialNumber || operation.serialNumber || '',
-      notes: productDraft.notes || operation.notes || ''
-    };
-
-    setProductFormData(editData);
-    setShowEditModal(true);
-  };
 
   // Handle product name double click to open operations page
   const handleProductNameDoubleClick = (operation) => {
@@ -458,11 +439,10 @@ const CustomerDetails = () => {
             <button
               key={tab.id}
               onClick={() => handleTabChange(tab.id)}
-              className={`flex items-center space-x-2 py-4 px-1 border-b-2 font-medium text-sm transition-colors ${
-                activeTab === tab.id
-                  ? 'border-blue-500 text-blue-600'
-                  : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'
-              }`}
+              className={`flex items-center space-x-2 py-4 px-1 border-b-2 font-medium text-sm transition-colors ${activeTab === tab.id
+                ? 'border-blue-500 text-blue-600'
+                : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'
+                }`}
             >
               <tab.icon className="h-4 w-4" />
               <span>{tab.label}</span>
@@ -615,7 +595,7 @@ const CustomerDetails = () => {
                   </button>
                 </div>
               </div>
-              
+
               {/* Compact Table */}
               <div id="products-table" className="overflow-x-auto">
                 {productOperations.length === 0 ? (
@@ -646,8 +626,8 @@ const CustomerDetails = () => {
                     </thead>
                     <tbody className="bg-white divide-y divide-gray-200">
                       {currentOperations.map((operation, index) => (
-                        <tr 
-                          key={operation.id || index} 
+                        <tr
+                          key={operation.id || index}
                           className="hover:bg-gray-50 cursor-pointer transition-colors"
                           onDoubleClick={() => handleProductNameDoubleClick(operation)}
                           title="Çift tıklayarak işlemler sayfasını açın"
@@ -728,11 +708,10 @@ const CustomerDetails = () => {
                           <button
                             key={page}
                             onClick={() => handlePageChange(page)}
-                            className={`relative inline-flex items-center px-4 py-2 border text-sm font-medium ${
-                              currentPage === page
-                                ? 'z-10 bg-blue-50 border-blue-500 text-blue-600'
-                                : 'bg-white border-gray-200 text-gray-500 hover:bg-gray-50'
-                            }`}
+                            className={`relative inline-flex items-center px-4 py-2 border text-sm font-medium ${currentPage === page
+                              ? 'z-10 bg-blue-50 border-blue-500 text-blue-600'
+                              : 'bg-white border-gray-200 text-gray-500 hover:bg-gray-50'
+                              }`}
                           >
                             {page}
                           </button>
@@ -871,12 +850,10 @@ const CustomerDetails = () => {
                     }
 
                     return (
-                      <div key={`${item.type}-${item.id || index}`} className={`flex items-center space-x-4 p-4 rounded-lg ${
-                        item.type === 'product_operation' ? 'bg-blue-50' : 'bg-green-50'
-                      }`}>
-                        <div className={`p-2 rounded-full ${
-                          item.type === 'product_operation' ? 'bg-blue-100' : 'bg-green-100'
+                      <div key={`${item.type}-${item.id || index}`} className={`flex items-center space-x-4 p-4 rounded-lg ${item.type === 'product_operation' ? 'bg-blue-50' : 'bg-green-50'
                         }`}>
+                        <div className={`p-2 rounded-full ${item.type === 'product_operation' ? 'bg-blue-100' : 'bg-green-100'
+                          }`}>
                           {item.type === 'product_operation' ? (
                             <Package className="h-4 w-4 text-blue-600" />
                           ) : (
@@ -884,11 +861,10 @@ const CustomerDetails = () => {
                           )}
                         </div>
                         <div className="flex-1">
-                          <p className={`font-medium ${
-                            item.type === 'product_operation'
-                              ? 'text-gray-900'
-                              : 'text-gray-900'
-                          }`}>
+                          <p className={`font-medium ${item.type === 'product_operation'
+                            ? 'text-gray-900'
+                            : 'text-gray-900'
+                            }`}>
                             {item.type === 'product_operation'
                               ? displayUpperCase(`${item.productInfo.brand} ${item.productInfo.productName} ${item.productInfo.model || ''}`.trim())
                               : item.notes ? displayUpperCase(item.notes.replace(/^Bakiye\s+/, '')) : 'BAKİYE İŞLEMİ'
@@ -951,7 +927,7 @@ const CustomerDetails = () => {
                 </button>
               </div>
             </div>
-            
+
             <div className="p-6">
               <form onSubmit={handleProductOperationSubmit} className="space-y-6">
                 {/* Ürün Bilgileri */}

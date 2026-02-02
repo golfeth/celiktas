@@ -268,7 +268,7 @@ export const getUserFriendlyErrorMessage = (error) => {
   return message;
 };
 
-export default {
+const retryApi = {
   withRetry,
   supabaseWithRetry,
   createRetryable,
@@ -276,3 +276,5 @@ export default {
   isRetryableError,
   getUserFriendlyErrorMessage
 };
+
+export default retryApi;

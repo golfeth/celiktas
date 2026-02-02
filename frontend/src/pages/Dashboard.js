@@ -238,25 +238,25 @@ const Dashboard = () => {
                 ...serviceFormRemoved.income,
                 ...serviceFormRemoved.expenses
             ];
-            
+
             // Validate data before saving
             const validIncomeItems = serviceFormDraft.income.filter(item => item.name && parseFloat(item.amount || 0) > 0);
             const validExpenseItems = serviceFormDraft.expenses.filter(item => item.name && parseFloat(item.amount || 0) > 0);
-            
+
             // If no valid items to save and nothing to remove, show warning
             if (validIncomeItems.length === 0 && validExpenseItems.length === 0 && allRemovedItems.length === 0) {
                 showError('Kaydedecek herhangi bir veri yok. Lütfen gelir veya gider ekleyin.');
                 setSavingServiceForm(false);
                 return;
             }
-            
+
             const result = await serviceDataService.saveServiceData({
                 income: validIncomeItems,
                 expenses: validExpenseItems,
                 removed: allRemovedItems,
                 date: startDate.getFullYear() + '-' + String(startDate.getMonth() + 1).padStart(2, '0') + '-' + String(startDate.getDate()).padStart(2, '0')
             });
-            
+
             if (result.success) {
                 showSuccess(result.message || 'Servis verileri kaydedildi');
                 setShowServiceDataModal(false);
@@ -803,18 +803,6 @@ const Dashboard = () => {
                     removeCashIncomeDraft={removeCashIncomeDraft}
                     handleCashIncomeDraftChange={handleCashIncomeDraftChange}
                     handleSaveCashIncome={handleSaveCashIncome}
-                    cashExpenseDraft={cashExpenseDraft}
-                    setCashExpenseDraft={setCashExpenseDraft}
-                    cashExpenseRemoved={cashExpenseRemoved}
-                    setCashExpenseRemoved={setCashExpenseRemoved}
-                    cashExpenseDirty={cashExpenseDirty}
-                    setCashExpenseDirty={setCashExpenseDirty}
-                    savingCashExpenses={savingCashExpenses}
-                    setSavingCashExpenses={setSavingCashExpenses}
-                    addCashExpenseDraft={addCashExpenseDraft}
-                    removeCashExpenseDraft={removeCashExpenseDraft}
-                    handleCashExpenseDraftChange={handleCashExpenseDraftChange}
-                    handleSaveCashExpenses={handleSaveCashExpenses}
                 />
             </div>
         </div>

@@ -295,7 +295,7 @@ const useDashboardData = (userRole, showError) => {
         } finally {
             setLoading(false);
         }
-    }, [showError, userRole, fetchAdminDashboardData]);
+    }, [userRole, fetchAdminDashboardData]);
 
     // Auto-fetch data on mount for admin role
     useEffect(() => {
