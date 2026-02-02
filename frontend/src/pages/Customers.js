@@ -19,14 +19,14 @@ import PageToolbar from '../components/PageToolbar';
 import { displayUpperCase } from '../utils/textUtils';
 
 const Customers = () => {
-  const { 
-    user, 
-    canCreateCustomer, 
-    canUpdateCustomer, 
+  const {
+    user,
+    canCreateCustomer,
+    canUpdateCustomer,
     canDeleteCustomer
   } = useAuth();
   const { showSuccess, showError } = useNotification();
-  
+
   // Helper functions for number formatting
   const formatNumberForDisplay = (value) => {
     if (value === null || value === undefined || isNaN(value)) return '0,00';
@@ -61,6 +61,7 @@ const Customers = () => {
   const [deletedCustomers, setDeletedCustomers] = useState([]);
   const [deletedCustomersLoading, setDeletedCustomersLoading] = useState(false);
   const [formSubmitting, setFormSubmitting] = useState(false);
+  const [stats, setStats] = useState({ totalCustomers: 0, newThisPeriod: 0, activeCustomers: 0 });
 
 
 
@@ -210,9 +211,6 @@ const Customers = () => {
 
     return () => clearTimeout(timeoutId);
   }, [searchInput]);
-
-
-
   // Fetch deleted customers
   const fetchDeletedCustomers = React.useCallback(async () => {
     try {
@@ -237,6 +235,18 @@ const Customers = () => {
     }
   }, [searchTerm]);
 
+  // Fetch Stats
+  const fetchStats = React.useCallback(async () => {
+    try {
+      const response = await customersAPI.getStats({ dateRange: 'month' });
+      setStats(response.data);
+    } catch (error) {
+      console.error('Stats fetching error:', error);
+    }
+  }, []);
+
+
+
   // Handle restore customer
   const handleRestoreCustomer = async (customerId) => {
     try {
@@ -257,7 +267,7 @@ const Customers = () => {
 
   // Handle permanent delete customer
   const handlePermanentDeleteCustomer = async (customerId, customerName) => {
-          if (window.confirm(`Are you sure you want to permanently delete customer "${customerName}"? This action cannot be undone!`)) {
+    if (window.confirm(`Are you sure you want to permanently delete customer "${customerName}"? This action cannot be undone!`)) {
       try {
         await customersAPI.permanentDeleteCustomer(customerId);
         console.log('Customer permanently deleted');
@@ -276,13 +286,13 @@ const Customers = () => {
   // Handle form submit
   const handleSubmit = async (e) => {
     e.preventDefault();
-    
+
     if (!user) {
       console.error('You must be logged in to perform this action.');
       showError('Oturum bulunamadı. Lütfen tekrar giriş yapın.');
       return;
     }
-    
+
     // Basic validation
     if (!formData.firstName.trim()) {
       console.error('First name is required');
@@ -299,18 +309,18 @@ const Customers = () => {
         console.error('Please enter a valid phone number (e.g: 0555 123 45 67)');
         return;
       }
-      
+
       if (formData.phone.trim().length < 10 || formData.phone.trim().length > 15) {
         console.error('Phone number must be between 10-15 characters');
         return;
       }
     }
-    
+
     try {
       setFormSubmitting(true);
-      
+
       console.log('Form data being submitted:', formData);
-      
+
       if (selectedCustomer) {
         // Update existing customer
         console.log('Updating customer with user ID:', user?.id, 'User email:', user?.email);
@@ -322,19 +332,19 @@ const Customers = () => {
         const result = await customersAPI.createCustomer(formData, user?.id);
         console.log('Customer created successfully:', result);
       }
-      
+
       // Close modals and reset state
       resetForm();
-      
+
       // Refresh data
       fetchCustomers();
-      
+
     } catch (error) {
       console.error('Submit error:', error);
       console.error('Error details:', error.response?.data);
-      
+
       let errorMessage = 'Müşteri kaydedilemedi';
-      
+
       if (error.response?.data?.details) {
         // Validation hatalarını detaylı göster
         const validationErrors = error.response.data.details;
@@ -347,7 +357,7 @@ const Customers = () => {
       } else if (error.message) {
         errorMessage = error.message;
       }
-      
+
       showError(errorMessage);
     } finally {
       setFormSubmitting(false);
@@ -427,7 +437,7 @@ const Customers = () => {
 
   const handleBalanceSubmit = async (e) => {
     e.preventDefault();
-    
+
     if (!balanceFormData.amount || !balanceFormData.type) {
       console.error('Amount and type fields are required');
       return;
@@ -435,7 +445,7 @@ const Customers = () => {
 
     try {
       setFormSubmitting(true);
-      
+
       // Auto-generate current date and time
       const transactionData = {
         ...balanceFormData,
@@ -443,7 +453,7 @@ const Customers = () => {
         description: balanceFormData.type, // Use operation type as description
         notes: ''
       };
-      
+
       await customersAPI.addBalanceTransaction(selectedCustomer.id, transactionData);
       console.log(`Balance transaction added: ${balanceFormData.type}`);
       setShowBalanceModal(false);
@@ -467,7 +477,7 @@ const Customers = () => {
 
   const handleBalanceInputChange = (e) => {
     const { name, value } = e.target;
-    
+
     if (name === 'type') {
       setBalanceFormData(prev => ({
         ...prev,
@@ -527,7 +537,7 @@ const Customers = () => {
   // Handle input change
   const handleInputChange = (e) => {
     const { name, value, type, checked } = e.target;
-    
+
     // Special handling for TC number field
     if (name === 'tcNumber') {
       // Only allow numeric input and limit to 11 characters
@@ -538,7 +548,7 @@ const Customers = () => {
       }));
       return;
     }
-    
+
     setFormData(prev => ({
       ...prev,
       [name]: type === 'checkbox' ? checked : value,
@@ -549,7 +559,8 @@ const Customers = () => {
 
   useEffect(() => {
     fetchCustomers();
-  }, [currentPage, searchTerm, fetchCustomers]);
+    fetchStats();
+  }, [currentPage, searchTerm, fetchCustomers, fetchStats]);
 
 
 
@@ -562,15 +573,15 @@ const Customers = () => {
 
     // Custom event listener ekle
     window.addEventListener('saleDeleted', handleSaleDeleted);
-    
+
     // Ayrıca sayfa focus olduğunda da güncelle
     const handleFocus = () => {
       console.log('Sayfa focus oldu, müşteri listesi güncelleniyor...');
       fetchCustomers();
     };
-    
+
     window.addEventListener('focus', handleFocus);
-    
+
     return () => {
       window.removeEventListener('saleDeleted', handleSaleDeleted);
       window.removeEventListener('focus', handleFocus);
@@ -587,7 +598,7 @@ const Customers = () => {
     };
 
     document.addEventListener('visibilitychange', handleVisibilityChange);
-    
+
     return () => {
       document.removeEventListener('visibilitychange', handleVisibilityChange);
     };
@@ -603,72 +614,79 @@ const Customers = () => {
 
   return (
     <div className="h-screen bg-gray-50 flex flex-col overflow-hidden">
-      {/* Main Content Area */}
-      <div className="flex-1 flex flex-col min-h-0">
-        <PageToolbar
-          right={
-            <div className="flex flex-wrap items-center gap-3">
-              <button
-                onClick={() => { fetchCustomers(); }}
-                className="inline-flex items-center gap-2 rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm font-medium text-gray-700 shadow-sm transition-colors hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-blue-500"
-                title="Müşteri Listesini Yenile"
-              >
-                <RefreshCw className="w-4 h-4" />
-                Yenile
-              </button>
-              <button
-                onClick={() => setShowDeletedCustomers(!showDeletedCustomers)}
-                className={`inline-flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium transition-colors focus:outline-none focus:ring-2 focus:ring-offset-2 ${
-                  showDeletedCustomers
-                    ? 'border border-red-300 bg-red-50 text-red-700 hover:bg-red-100 focus:ring-red-500'
-                    : 'border border-gray-300 bg-white text-gray-700 hover:bg-gray-50 focus:ring-blue-500'
-                }`}
-              >
-                {showDeletedCustomers ? 'Aktif Müşteriler' : 'Silinen Müşteriler'}
-              </button>
-              {canCreateCustomer() && (
-                <button
-                  onClick={() => {
-                    setShowAddModal(true);
-                    setFormData({
-                      firstName: '',
-                      lastName: '',
-                      phone: '',
-                      tcNumber: '',
-                      address: '',
-                      city: '',
-                      district: '',
-                      postalCode: '',
-                      preferredColors: [],
-                      preferredBrands: [],
-                      smsPermission: true,
-                      emailPermission: true,
-                      notes: ''
-                    });
-                  }}
-                  className="inline-flex items-center gap-2 rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white shadow-sm transition-colors hover:bg-blue-700"
-                >
-                  <Plus className="w-4 h-4" />
-                  Yeni Müşteri
-                </button>
-              )}
+      <PageToolbar
+        title={
+          <div className="flex items-center gap-4">
+            <span>Müşteriler</span>
+            <div className="flex items-center gap-1.5 px-2 py-0.5 bg-blue-50 text-blue-600 rounded-md border border-blue-100/50">
+              <UsersIcon className="w-3.5 h-3.5" />
+              <span className="text-xs font-bold leading-none">{stats.totalCustomers}</span>
             </div>
-          }
-        >
-          <div className="relative w-full sm:w-80">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 w-4 h-4" />
-            <input
-              type="text"
-              placeholder="Müşteri adı, telefon veya TC ara..."
-              className="w-full rounded-lg border border-gray-300 bg-gray-50 py-2 pl-9 pr-4 text-sm focus:border-blue-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-200"
-              value={searchInput}
-              onChange={(e) => setSearchInput(e.target.value)}
-            />
           </div>
-        </PageToolbar>
-        {/* Customers Table - Scrollable content area */}
-        <div className="flex-1 bg-white overflow-hidden flex flex-col min-h-0">
-          <div className="flex-1 overflow-y-auto">
+        }
+        right={
+          <div className="flex flex-wrap items-center gap-3">
+            <button
+              onClick={() => { fetchCustomers(); }}
+              className="inline-flex items-center gap-2 rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm font-medium text-gray-700 shadow-sm transition-colors hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-blue-500"
+              title="Müşteri Listesini Yenile"
+            >
+              <RefreshCw className="w-4 h-4" />
+              Yenile
+            </button>
+            <button
+              onClick={() => setShowDeletedCustomers(!showDeletedCustomers)}
+              className={`inline-flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium transition-colors focus:outline-none focus:ring-2 focus:ring-offset-2 ${showDeletedCustomers
+                ? 'border border-red-300 bg-red-50 text-red-700 hover:bg-red-100 focus:ring-red-500'
+                : 'border border-gray-300 bg-white text-gray-700 hover:bg-gray-50 focus:ring-blue-500'
+                }`}
+            >
+              {showDeletedCustomers ? 'Aktif Müşteriler' : 'Silinen Müşteriler'}
+            </button>
+            {canCreateCustomer() && (
+              <button
+                onClick={() => {
+                  setShowAddModal(true);
+                  setFormData({
+                    firstName: '',
+                    lastName: '',
+                    phone: '',
+                    tcNumber: '',
+                    address: '',
+                    city: '',
+                    district: '',
+                    postalCode: '',
+                    preferredColors: [],
+                    preferredBrands: [],
+                    smsPermission: true,
+                    emailPermission: true,
+                    notes: ''
+                  });
+                }}
+                className="inline-flex items-center gap-2 rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white shadow-sm transition-colors hover:bg-blue-700"
+              >
+                <Plus className="w-4 h-4" />
+                Yeni Müşteri
+              </button>
+            )}
+          </div>
+        }
+      >
+        <div className="relative w-full sm:w-80">
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 w-4 h-4" />
+          <input
+            type="text"
+            placeholder="Müşteri adı, telefon veya TC ara..."
+            className="w-full rounded-lg border border-gray-300 bg-gray-50 py-2 pl-9 pr-4 text-sm focus:border-blue-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-200"
+            value={searchInput}
+            onChange={(e) => setSearchInput(e.target.value)}
+          />
+        </div>
+      </PageToolbar>
+
+      {/* Customers Table - Scrollable content area */}
+      <div className="flex-1 bg-white overflow-hidden flex flex-col min-h-0">
+        <div className="flex-1 overflow-y-auto">
           {loading ? (
             <div className="p-12 text-center">
               <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600 mx-auto"></div>
@@ -791,20 +809,20 @@ const Customers = () => {
               <table className="min-w-full divide-y divide-gray-200 text-sm">
                 <thead className="bg-gray-50">
                   <tr className="border-b border-gray-200">
-                    <th 
+                    <th
                       className="px-3 py-2 text-left text-xs font-semibold text-gray-700 uppercase tracking-wider cursor-pointer hover:bg-gray-100 select-none"
                       onClick={() => handleSort('firstName')}
                     >
                       <div className="flex items-center gap-1">
                         Müşteri Adı
                         <div className="flex flex-col">
-                          <ChevronUp 
-                            size={10} 
-                            className={`${sortBy === 'firstName' && sortOrder === 'asc' ? 'text-blue-600' : 'text-gray-400'}`} 
+                          <ChevronUp
+                            size={10}
+                            className={`${sortBy === 'firstName' && sortOrder === 'asc' ? 'text-blue-600' : 'text-gray-400'}`}
                           />
-                          <ChevronDown 
-                            size={10} 
-                            className={`${sortBy === 'firstName' && sortOrder === 'desc' ? 'text-blue-600' : 'text-gray-400'} -mt-1`} 
+                          <ChevronDown
+                            size={10}
+                            className={`${sortBy === 'firstName' && sortOrder === 'desc' ? 'text-blue-600' : 'text-gray-400'} -mt-1`}
                           />
                         </div>
                       </div>
@@ -818,38 +836,38 @@ const Customers = () => {
                     <th className="px-3 py-2 text-left text-xs font-semibold text-gray-700 uppercase tracking-wider">
                       TC
                     </th>
-                    <th 
+                    <th
                       className="px-3 py-2 text-left text-xs font-semibold text-gray-700 uppercase tracking-wider cursor-pointer hover:bg-gray-100 select-none"
                       onClick={() => handleSort('createdAt')}
                     >
                       <div className="flex items-center gap-1">
                         Oluşturan
                         <div className="flex flex-col">
-                          <ChevronUp 
-                            size={10} 
-                            className={`${sortBy === 'createdAt' && sortOrder === 'asc' ? 'text-blue-600' : 'text-gray-400'}`} 
+                          <ChevronUp
+                            size={10}
+                            className={`${sortBy === 'createdAt' && sortOrder === 'asc' ? 'text-blue-600' : 'text-gray-400'}`}
                           />
-                          <ChevronDown 
-                            size={10} 
-                            className={`${sortBy === 'createdAt' && sortOrder === 'desc' ? 'text-blue-600' : 'text-gray-400'} -mt-1`} 
+                          <ChevronDown
+                            size={10}
+                            className={`${sortBy === 'createdAt' && sortOrder === 'desc' ? 'text-blue-600' : 'text-gray-400'} -mt-1`}
                           />
                         </div>
                       </div>
                     </th>
-                    <th 
+                    <th
                       className="px-3 py-2 text-left text-xs font-semibold text-gray-700 uppercase tracking-wider cursor-pointer hover:bg-gray-100 select-none"
                       onClick={() => handleSort('updatedAt')}
                     >
                       <div className="flex items-center gap-1">
                         Son Güncelleme
                         <div className="flex flex-col">
-                          <ChevronUp 
-                            size={10} 
-                            className={`${sortBy === 'updatedAt' && sortOrder === 'asc' ? 'text-blue-600' : 'text-gray-400'}`} 
+                          <ChevronUp
+                            size={10}
+                            className={`${sortBy === 'updatedAt' && sortOrder === 'asc' ? 'text-blue-600' : 'text-gray-400'}`}
                           />
-                          <ChevronDown 
-                            size={10} 
-                            className={`${sortBy === 'updatedAt' && sortOrder === 'desc' ? 'text-blue-600' : 'text-gray-400'} -mt-1`} 
+                          <ChevronDown
+                            size={10}
+                            className={`${sortBy === 'updatedAt' && sortOrder === 'desc' ? 'text-blue-600' : 'text-gray-400'} -mt-1`}
                           />
                         </div>
                       </div>
@@ -966,428 +984,433 @@ const Customers = () => {
             </div>
           )}
         </div>
-        </div>
-
-        {/* Pagination - Fixed at bottom */}
-        {totalPages > 1 && (
-          <div className="flex-shrink-0 bg-white border-t border-gray-200 px-4 sm:px-6 py-3 flex items-center justify-between">
-            <div className="flex-1 flex justify-between sm:hidden">
-              <button
-                onClick={() => setCurrentPage(prev => Math.max(prev - 1, 1))}
-                disabled={currentPage === 1}
-                className="relative inline-flex items-center px-3 py-1.5 border border-gray-300 text-xs font-medium rounded text-gray-700 bg-white hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed"
-              >
-                Önceki
-              </button>
-              <span className="text-xs text-gray-600 self-center">
-                Sayfa {currentPage} / {totalPages}
-              </span>
-              <button
-                onClick={() => setCurrentPage(prev => Math.min(prev + 1, totalPages))}
-                disabled={currentPage === totalPages}
-                className="relative inline-flex items-center px-3 py-1.5 border border-gray-300 text-xs font-medium rounded text-gray-700 bg-white hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed"
-              >
-                Sonraki
-              </button>
-            </div>
-            <div className="hidden sm:flex-1 sm:flex sm:items-center sm:justify-between">
-              <div>
-                <p className="text-xs text-gray-600">
-                  <span className="font-medium">{customers.length}</span> kayıt gösteriliyor
-                </p>
-                <p className="text-xs text-gray-600 mt-0.5">
-                  Sayfa <span className="font-medium">{currentPage}</span> / <span className="font-medium">{totalPages}</span>
-                </p>
-              </div>
-              <div>
-                <nav className="relative z-0 inline-flex rounded shadow-sm -space-x-px">
-                  <button
-                    onClick={() => setCurrentPage(prev => Math.max(prev - 1, 1))}
-                    disabled={currentPage === 1}
-                    className="relative inline-flex items-center px-2 py-1.5 rounded-l border border-gray-300 bg-white text-xs font-medium text-gray-500 hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed"
-                  >
-                    Önceki
-                  </button>
-                  <button
-                    onClick={() => setCurrentPage(prev => Math.min(prev + 1, totalPages))}
-                    disabled={currentPage === totalPages}
-                    className="relative inline-flex items-center px-2 py-1.5 rounded-r border border-gray-300 bg-white text-xs font-medium text-gray-500 hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed"
-                  >
-                    Sonraki
-                  </button>
-                </nav>
-              </div>
-            </div>
-          </div>
-        )}
       </div>
 
-      {/* Add/Edit Modal */}
-      {(showAddModal || showEditModal) && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
-          <div className="bg-white rounded-lg shadow-xl w-full max-w-5xl max-h-[90vh] overflow-y-auto">
-            <div className="px-6 py-4 border-b border-gray-200">
-              <div className="flex justify-between items-center">
-                <h2 className="text-xl font-semibold text-gray-900">
-                  {showEditModal ? 'Müşteri Düzenle' : 'Yeni Müşteri Ekle'}
-                </h2>
-                <button
-                  onClick={resetForm}
-                  className="text-gray-400 hover:text-gray-600 transition-colors"
-                >
-                  <X className="w-6 h-6" />
-                </button>
-              </div>
+      {/* Pagination - Fixed at bottom */}
+      {totalPages > 1 && (
+        <div className="flex-shrink-0 bg-white border-t border-gray-200 px-4 sm:px-6 py-3 flex items-center justify-between">
+          <div className="flex-1 flex justify-between sm:hidden">
+            <button
+              onClick={() => setCurrentPage(prev => Math.max(prev - 1, 1))}
+              disabled={currentPage === 1}
+              className="relative inline-flex items-center px-3 py-1.5 border border-gray-300 text-xs font-medium rounded text-gray-700 bg-white hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed"
+            >
+              Önceki
+            </button>
+            <span className="text-xs text-gray-600 self-center">
+              Sayfa {currentPage} / {totalPages}
+            </span>
+            <button
+              onClick={() => setCurrentPage(prev => Math.min(prev + 1, totalPages))}
+              disabled={currentPage === totalPages}
+              className="relative inline-flex items-center px-3 py-1.5 border border-gray-300 text-xs font-medium rounded text-gray-700 bg-white hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed"
+            >
+              Sonraki
+            </button>
+          </div>
+          <div className="hidden sm:flex-1 sm:flex sm:items-center sm:justify-between">
+            <div>
+              <p className="text-xs text-gray-600">
+                <span className="font-medium">{customers.length}</span> kayıt gösteriliyor
+              </p>
+              <p className="text-xs text-gray-600 mt-0.5">
+                Sayfa <span className="font-medium">{currentPage}</span> / <span className="font-medium">{totalPages}</span>
+              </p>
             </div>
-            <form onSubmit={handleSubmit} className="p-6">
-              <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
-                {/* Sol Kolon - Temel Bilgiler */}
-                <div className="space-y-6">
-                  <div className="bg-gray-50 rounded-lg p-6">
-                    <h3 className="text-lg font-medium text-gray-900 mb-6 flex items-center">
-                      <div className="w-2 h-2 bg-blue-600 rounded-full mr-3"></div>
-                      Temel Bilgiler
-                    </h3>
-                    
-                    <div className="space-y-6">
-                      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                        <div>
-                          <label className="block text-sm font-medium text-gray-700 mb-2">
-                            Ad <span className="text-red-500">*</span>
-                          </label>
-                          <input
-                            type="text"
-                            name="firstName"
-                            value={formData.firstName}
-                            onChange={handleInputChange}
-                            required
-                            className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-colors"
-                          />
-                        </div>
-                        <div>
-                          <label className="block text-sm font-medium text-gray-700 mb-2">
-                            Soyad <span className="text-red-500">*</span>
-                          </label>
-                          <input
-                            type="text"
-                            name="lastName"
-                            value={formData.lastName}
-                            onChange={handleInputChange}
-                            required
-                            className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-colors"
-                          />
-                        </div>
-                      </div>
-                      
-                      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                        <div>
-                          <label className="block text-sm font-medium text-gray-700 mb-2">TC Kimlik No</label>
-                          <input
-                            type="text"
-                            name="tcNumber"
-                            value={formData.tcNumber}
-                            onChange={handleInputChange}
-                            maxLength="11"
-                            pattern="[0-9]{11}"
-                            inputMode="numeric"
-                            placeholder="11 haneli TC kimlik numarası"
-                            className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-colors"
-                          />
-                        </div>
-                        <div>
-                          <label className="block text-sm font-medium text-gray-700 mb-2">Telefon</label>
-                          <input
-                            type="tel"
-                            name="phone"
-                            value={formData.phone}
-                            onChange={handleInputChange}
-                            pattern="[0-9+\-\s()]+"
-                            minLength="10"
-                            maxLength="11"
-                            className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-colors"
-                          />
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-
-                {/* Sağ Kolon - Adres Bilgileri */}
-                <div className="space-y-6">
-                  <div className="bg-blue-50 rounded-lg p-6">
-                    <h3 className="text-lg font-medium text-gray-900 mb-6 flex items-center">
-                      <div className="w-2 h-2 bg-blue-600 rounded-full mr-3"></div>
-                      Adres Bilgileri
-                    </h3>
-                    
-                    <div className="space-y-6">
-                      {/* Ana Adres */}
-                      <div>
-                        <label className="block text-sm font-medium text-gray-700 mb-2">
-                          Ana Adres
-                        </label>
-                        <textarea
-                          name="address"
-                          value={formData.address}
-                          onChange={handleInputChange}
-                          rows="4"
-                          className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent resize-none transition-colors"
-                        />
-                      </div>
-                      
-                      {/* Şehir ve İlçe */}
-                      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                        <div>
-                          <label className="block text-sm font-medium text-gray-700 mb-2">Şehir</label>
-                          <select
-                            name="city"
-                            value={formData.city}
-                            onChange={handleInputChange}
-                            className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-colors"
-                          >
-                            <option value="">Şehir seçiniz</option>
-                            <option value="Adana">Adana</option>
-                            <option value="Adıyaman">Adıyaman</option>
-                            <option value="Afyonkarahisar">Afyonkarahisar</option>
-                            <option value="Ağrı">Ağrı</option>
-                            <option value="Amasya">Amasya</option>
-                            <option value="Ankara">Ankara</option>
-                            <option value="Antalya">Antalya</option>
-                            <option value="Artvin">Artvin</option>
-                            <option value="Aydın">Aydın</option>
-                            <option value="Balıkesir">Balıkesir</option>
-                            <option value="Bilecik">Bilecik</option>
-                            <option value="Bingöl">Bingöl</option>
-                            <option value="Bitlis">Bitlis</option>
-                            <option value="Bolu">Bolu</option>
-                            <option value="Burdur">Burdur</option>
-                            <option value="Bursa">Bursa</option>
-                            <option value="Çanakkale">Çanakkale</option>
-                            <option value="Çankırı">Çankırı</option>
-                            <option value="Çorum">Çorum</option>
-                            <option value="Denizli">Denizli</option>
-                            <option value="Diyarbakır">Diyarbakır</option>
-                            <option value="Edirne">Edirne</option>
-                            <option value="Elazığ">Elazığ</option>
-                            <option value="Erzincan">Erzincan</option>
-                            <option value="Erzurum">Erzurum</option>
-                            <option value="Eskişehir">Eskişehir</option>
-                            <option value="Gaziantep">Gaziantep</option>
-                            <option value="Giresun">Giresun</option>
-                            <option value="Gümüşhane">Gümüşhane</option>
-                            <option value="Hakkâri">Hakkâri</option>
-                            <option value="Hatay">Hatay</option>
-                            <option value="Isparta">Isparta</option>
-                            <option value="Mersin">Mersin</option>
-                            <option value="İstanbul">İstanbul</option>
-                            <option value="İzmir">İzmir</option>
-                            <option value="Kars">Kars</option>
-                            <option value="Kastamonu">Kastamonu</option>
-                            <option value="Kayseri">Kayseri</option>
-                            <option value="Kırklareli">Kırklareli</option>
-                            <option value="Kırşehir">Kırşehir</option>
-                            <option value="Kocaeli">Kocaeli</option>
-                            <option value="Konya">Konya</option>
-                            <option value="Kütahya">Kütahya</option>
-                            <option value="Malatya">Malatya</option>
-                            <option value="Manisa">Manisa</option>
-                            <option value="Kahramanmaraş">Kahramanmaraş</option>
-                            <option value="Mardin">Mardin</option>
-                            <option value="Muğla">Muğla</option>
-                            <option value="Muş">Muş</option>
-                            <option value="Nevşehir">Nevşehir</option>
-                            <option value="Niğde">Niğde</option>
-                            <option value="Ordu">Ordu</option>
-                            <option value="Rize">Rize</option>
-                            <option value="Sakarya">Sakarya</option>
-                            <option value="Samsun">Samsun</option>
-                            <option value="Siirt">Siirt</option>
-                            <option value="Sinop">Sinop</option>
-                            <option value="Sivas">Sivas</option>
-                            <option value="Tekirdağ">Tekirdağ</option>
-                            <option value="Tokat">Tokat</option>
-                            <option value="Trabzon">Trabzon</option>
-                            <option value="Tunceli">Tunceli</option>
-                            <option value="Şanlıurfa">Şanlıurfa</option>
-                            <option value="Uşak">Uşak</option>
-                            <option value="Van">Van</option>
-                            <option value="Yozgat">Yozgat</option>
-                            <option value="Zonguldak">Zonguldak</option>
-                            <option value="Aksaray">Aksaray</option>
-                            <option value="Bayburt">Bayburt</option>
-                            <option value="Karaman">Karaman</option>
-                            <option value="Kırıkkale">Kırıkkale</option>
-                            <option value="Batman">Batman</option>
-                            <option value="Şırnak">Şırnak</option>
-                            <option value="Bartın">Bartın</option>
-                            <option value="Ardahan">Ardahan</option>
-                            <option value="Iğdır">Iğdır</option>
-                            <option value="Yalova">Yalova</option>
-                            <option value="Karabük">Karabük</option>
-                            <option value="Kilis">Kilis</option>
-                            <option value="Osmaniye">Osmaniye</option>
-                            <option value="Düzce">Düzce</option>
-                          </select>
-                        </div>
-                        <div>
-                          <label className="block text-sm font-medium text-gray-700 mb-2">İlçe</label>
-                          <select
-                            name="district"
-                            value={formData.district}
-                            onChange={handleInputChange}
-                            disabled={!formData.city}
-                            className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-colors disabled:bg-gray-100 disabled:cursor-not-allowed"
-                          >
-                            <option value="">İlçe seçiniz</option>
-                            {formData.city && districtsData[formData.city]?.map((district) => (
-                              <option key={district} value={district}>
-                                {district}
-                              </option>
-                            ))}
-                          </select>
-                        </div>
-                      </div>
-                      
-                    </div>
-                  </div>
-                </div>
-              </div>
-
-              
-              {/* Buttons */}
-              <div className="flex justify-end gap-4 pt-8 mt-8 border-t border-gray-200">
+            <div>
+              <nav className="relative z-0 inline-flex rounded shadow-sm -space-x-px">
                 <button
-                  type="button"
-                  onClick={resetForm}
-                  className="px-8 py-3 text-gray-700 bg-gray-100 rounded-lg hover:bg-gray-200 font-medium transition-colors"
+                  onClick={() => setCurrentPage(prev => Math.max(prev - 1, 1))}
+                  disabled={currentPage === 1}
+                  className="relative inline-flex items-center px-2 py-1.5 rounded-l border border-gray-300 bg-white text-xs font-medium text-gray-500 hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed"
                 >
-                  İptal
+                  Önceki
                 </button>
                 <button
-                  type="submit"
-                  disabled={formSubmitting}
-                  className="px-8 py-3 bg-blue-600 text-white rounded-lg hover:bg-blue-700 font-medium transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                  onClick={() => setCurrentPage(prev => Math.min(prev + 1, totalPages))}
+                  disabled={currentPage === totalPages}
+                  className="relative inline-flex items-center px-2 py-1.5 rounded-r border border-gray-300 bg-white text-xs font-medium text-gray-500 hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed"
                 >
-                  {formSubmitting ? 'İşleniyor...' : (showEditModal ? 'Güncelle' : 'Kaydet')}
+                  Sonraki
                 </button>
-              </div>
-            </form>
+              </nav>
+            </div>
           </div>
         </div>
       )}
+
+      {/* Add/Edit Modal */}
+      {
+        (showAddModal || showEditModal) && (
+          <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
+            <div className="bg-white rounded-lg shadow-xl w-full max-w-5xl max-h-[90vh] overflow-y-auto">
+              <div className="px-6 py-4 border-b border-gray-200">
+                <div className="flex justify-between items-center">
+                  <h2 className="text-xl font-semibold text-gray-900">
+                    {showEditModal ? 'Müşteri Düzenle' : 'Yeni Müşteri Ekle'}
+                  </h2>
+                  <button
+                    onClick={resetForm}
+                    className="text-gray-400 hover:text-gray-600 transition-colors"
+                  >
+                    <X className="w-6 h-6" />
+                  </button>
+                </div>
+              </div>
+              <form onSubmit={handleSubmit} className="p-6">
+                <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
+                  {/* Sol Kolon - Temel Bilgiler */}
+                  <div className="space-y-6">
+                    <div className="bg-gray-50 rounded-lg p-6">
+                      <h3 className="text-lg font-medium text-gray-900 mb-6 flex items-center">
+                        <div className="w-2 h-2 bg-blue-600 rounded-full mr-3"></div>
+                        Temel Bilgiler
+                      </h3>
+
+                      <div className="space-y-6">
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                          <div>
+                            <label className="block text-sm font-medium text-gray-700 mb-2">
+                              Ad <span className="text-red-500">*</span>
+                            </label>
+                            <input
+                              type="text"
+                              name="firstName"
+                              value={formData.firstName}
+                              onChange={handleInputChange}
+                              required
+                              className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-colors"
+                            />
+                          </div>
+                          <div>
+                            <label className="block text-sm font-medium text-gray-700 mb-2">
+                              Soyad <span className="text-red-500">*</span>
+                            </label>
+                            <input
+                              type="text"
+                              name="lastName"
+                              value={formData.lastName}
+                              onChange={handleInputChange}
+                              required
+                              className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-colors"
+                            />
+                          </div>
+                        </div>
+
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                          <div>
+                            <label className="block text-sm font-medium text-gray-700 mb-2">TC Kimlik No</label>
+                            <input
+                              type="text"
+                              name="tcNumber"
+                              value={formData.tcNumber}
+                              onChange={handleInputChange}
+                              maxLength="11"
+                              pattern="[0-9]{11}"
+                              inputMode="numeric"
+                              placeholder="11 haneli TC kimlik numarası"
+                              className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-colors"
+                            />
+                          </div>
+                          <div>
+                            <label className="block text-sm font-medium text-gray-700 mb-2">Telefon</label>
+                            <input
+                              type="tel"
+                              name="phone"
+                              value={formData.phone}
+                              onChange={handleInputChange}
+                              pattern="[0-9+\-\s()]+"
+                              minLength="10"
+                              maxLength="11"
+                              className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-colors"
+                            />
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Sağ Kolon - Adres Bilgileri */}
+                  <div className="space-y-6">
+                    <div className="bg-blue-50 rounded-lg p-6">
+                      <h3 className="text-lg font-medium text-gray-900 mb-6 flex items-center">
+                        <div className="w-2 h-2 bg-blue-600 rounded-full mr-3"></div>
+                        Adres Bilgileri
+                      </h3>
+
+                      <div className="space-y-6">
+                        {/* Ana Adres */}
+                        <div>
+                          <label className="block text-sm font-medium text-gray-700 mb-2">
+                            Ana Adres
+                          </label>
+                          <textarea
+                            name="address"
+                            value={formData.address}
+                            onChange={handleInputChange}
+                            rows="4"
+                            className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent resize-none transition-colors"
+                          />
+                        </div>
+
+                        {/* Şehir ve İlçe */}
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                          <div>
+                            <label className="block text-sm font-medium text-gray-700 mb-2">Şehir</label>
+                            <select
+                              name="city"
+                              value={formData.city}
+                              onChange={handleInputChange}
+                              className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-colors"
+                            >
+                              <option value="">Şehir seçiniz</option>
+                              <option value="Adana">Adana</option>
+                              <option value="Adıyaman">Adıyaman</option>
+                              <option value="Afyonkarahisar">Afyonkarahisar</option>
+                              <option value="Ağrı">Ağrı</option>
+                              <option value="Amasya">Amasya</option>
+                              <option value="Ankara">Ankara</option>
+                              <option value="Antalya">Antalya</option>
+                              <option value="Artvin">Artvin</option>
+                              <option value="Aydın">Aydın</option>
+                              <option value="Balıkesir">Balıkesir</option>
+                              <option value="Bilecik">Bilecik</option>
+                              <option value="Bingöl">Bingöl</option>
+                              <option value="Bitlis">Bitlis</option>
+                              <option value="Bolu">Bolu</option>
+                              <option value="Burdur">Burdur</option>
+                              <option value="Bursa">Bursa</option>
+                              <option value="Çanakkale">Çanakkale</option>
+                              <option value="Çankırı">Çankırı</option>
+                              <option value="Çorum">Çorum</option>
+                              <option value="Denizli">Denizli</option>
+                              <option value="Diyarbakır">Diyarbakır</option>
+                              <option value="Edirne">Edirne</option>
+                              <option value="Elazığ">Elazığ</option>
+                              <option value="Erzincan">Erzincan</option>
+                              <option value="Erzurum">Erzurum</option>
+                              <option value="Eskişehir">Eskişehir</option>
+                              <option value="Gaziantep">Gaziantep</option>
+                              <option value="Giresun">Giresun</option>
+                              <option value="Gümüşhane">Gümüşhane</option>
+                              <option value="Hakkâri">Hakkâri</option>
+                              <option value="Hatay">Hatay</option>
+                              <option value="Isparta">Isparta</option>
+                              <option value="Mersin">Mersin</option>
+                              <option value="İstanbul">İstanbul</option>
+                              <option value="İzmir">İzmir</option>
+                              <option value="Kars">Kars</option>
+                              <option value="Kastamonu">Kastamonu</option>
+                              <option value="Kayseri">Kayseri</option>
+                              <option value="Kırklareli">Kırklareli</option>
+                              <option value="Kırşehir">Kırşehir</option>
+                              <option value="Kocaeli">Kocaeli</option>
+                              <option value="Konya">Konya</option>
+                              <option value="Kütahya">Kütahya</option>
+                              <option value="Malatya">Malatya</option>
+                              <option value="Manisa">Manisa</option>
+                              <option value="Kahramanmaraş">Kahramanmaraş</option>
+                              <option value="Mardin">Mardin</option>
+                              <option value="Muğla">Muğla</option>
+                              <option value="Muş">Muş</option>
+                              <option value="Nevşehir">Nevşehir</option>
+                              <option value="Niğde">Niğde</option>
+                              <option value="Ordu">Ordu</option>
+                              <option value="Rize">Rize</option>
+                              <option value="Sakarya">Sakarya</option>
+                              <option value="Samsun">Samsun</option>
+                              <option value="Siirt">Siirt</option>
+                              <option value="Sinop">Sinop</option>
+                              <option value="Sivas">Sivas</option>
+                              <option value="Tekirdağ">Tekirdağ</option>
+                              <option value="Tokat">Tokat</option>
+                              <option value="Trabzon">Trabzon</option>
+                              <option value="Tunceli">Tunceli</option>
+                              <option value="Şanlıurfa">Şanlıurfa</option>
+                              <option value="Uşak">Uşak</option>
+                              <option value="Van">Van</option>
+                              <option value="Yozgat">Yozgat</option>
+                              <option value="Zonguldak">Zonguldak</option>
+                              <option value="Aksaray">Aksaray</option>
+                              <option value="Bayburt">Bayburt</option>
+                              <option value="Karaman">Karaman</option>
+                              <option value="Kırıkkale">Kırıkkale</option>
+                              <option value="Batman">Batman</option>
+                              <option value="Şırnak">Şırnak</option>
+                              <option value="Bartın">Bartın</option>
+                              <option value="Ardahan">Ardahan</option>
+                              <option value="Iğdır">Iğdır</option>
+                              <option value="Yalova">Yalova</option>
+                              <option value="Karabük">Karabük</option>
+                              <option value="Kilis">Kilis</option>
+                              <option value="Osmaniye">Osmaniye</option>
+                              <option value="Düzce">Düzce</option>
+                            </select>
+                          </div>
+                          <div>
+                            <label className="block text-sm font-medium text-gray-700 mb-2">İlçe</label>
+                            <select
+                              name="district"
+                              value={formData.district}
+                              onChange={handleInputChange}
+                              disabled={!formData.city}
+                              className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-colors disabled:bg-gray-100 disabled:cursor-not-allowed"
+                            >
+                              <option value="">İlçe seçiniz</option>
+                              {formData.city && districtsData[formData.city]?.map((district) => (
+                                <option key={district} value={district}>
+                                  {district}
+                                </option>
+                              ))}
+                            </select>
+                          </div>
+                        </div>
+
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+
+                {/* Buttons */}
+                <div className="flex justify-end gap-4 pt-8 mt-8 border-t border-gray-200">
+                  <button
+                    type="button"
+                    onClick={resetForm}
+                    className="px-8 py-3 text-gray-700 bg-gray-100 rounded-lg hover:bg-gray-200 font-medium transition-colors"
+                  >
+                    İptal
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={formSubmitting}
+                    className="px-8 py-3 bg-blue-600 text-white rounded-lg hover:bg-blue-700 font-medium transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                  >
+                    {formSubmitting ? 'İşleniyor...' : (showEditModal ? 'Güncelle' : 'Kaydet')}
+                  </button>
+                </div>
+              </form>
+            </div>
+          </div>
+        )
+      }
 
       {/* Balance Transaction Modal */}
-      {showBalanceModal && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
-          <div className="bg-white rounded-lg shadow-xl w-full max-w-md max-h-[90vh] overflow-y-auto">
-            <div className="px-6 py-4 border-b border-gray-200">
-              <h2 className="text-xl font-semibold text-gray-900">
-                {selectedCustomer?.fullName} - Ödeme İşlemi
-              </h2>
-            </div>
-            <form onSubmit={handleBalanceSubmit} className="p-6 space-y-4">
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Yapılan İşlem</label>
-                <input
-                  type="text"
-                  name="type"
-                  value={balanceFormData.type}
-                  onChange={handleBalanceInputChange}
-                  placeholder="Yapılan işlemi yazın (örn: Tamir, Bakım, Satış)"
-                  className="w-full px-3 py-2 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-                />
+      {
+        showBalanceModal && (
+          <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
+            <div className="bg-white rounded-lg shadow-xl w-full max-w-md max-h-[90vh] overflow-y-auto">
+              <div className="px-6 py-4 border-b border-gray-200">
+                <h2 className="text-xl font-semibold text-gray-900">
+                  {selectedCustomer?.fullName} - Ödeme İşlemi
+                </h2>
               </div>
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Tutar</label>
-                <div className="relative">
+              <form onSubmit={handleBalanceSubmit} className="p-6 space-y-4">
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">Yapılan İşlem</label>
                   <input
                     type="text"
-                    name="amount"
-                    value={amountInput}
-                    onChange={handleAmountChange}
-                    onBlur={handleAmountBlur}
-                    placeholder="0,00"
-                    inputMode="decimal"
-                    pattern="[0-9.,]+"
-                    className="w-full pr-10 px-3 py-2 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent text-right text-lg font-semibold"
+                    name="type"
+                    value={balanceFormData.type}
+                    onChange={handleBalanceInputChange}
+                    placeholder="Yapılan işlemi yazın (örn: Tamir, Bakım, Satış)"
+                    className="w-full px-3 py-2 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
                   />
-                  <span className="absolute inset-y-0 right-3 flex items-center text-gray-500">₺</span>
                 </div>
-              </div>
-              <div className="p-3 bg-gray-50 rounded-lg">
-                <p className="text-sm text-gray-600">Geçmiş Ödeme:</p>
-                <p className={`text-lg font-bold ${selectedCustomer?.balance > 0 ? 'text-red-600' : selectedCustomer?.balance < 0 ? 'text-green-600' : 'text-gray-600'}`}>
-                  {formatNumberForDisplay(Math.abs(selectedCustomer?.balance || 0))} ₺
-                </p>
-              </div>
-              <div className="flex justify-end gap-3">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setShowBalanceModal(false);
-                    setBalanceFormData({
-                      type: '',
-                      amount: ''
-                    });
-                  }}
-                  className="px-6 py-2.5 text-gray-700 bg-gray-100 rounded-lg hover:bg-gray-200 font-medium transition-colors"
-                >
-                  İptal
-                </button>
-                <button
-                  type="submit"
-                  disabled={formSubmitting}
-                  className="px-6 py-2.5 bg-blue-600 text-white rounded-lg hover:bg-blue-700 font-medium transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-                >
-                  {formSubmitting ? 'İşleniyor...' : 'İşlemi Kaydet'}
-                </button>
-              </div>
-            </form>
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">Tutar</label>
+                  <div className="relative">
+                    <input
+                      type="text"
+                      name="amount"
+                      value={amountInput}
+                      onChange={handleAmountChange}
+                      onBlur={handleAmountBlur}
+                      placeholder="0,00"
+                      inputMode="decimal"
+                      pattern="[0-9.,]+"
+                      className="w-full pr-10 px-3 py-2 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent text-right text-lg font-semibold"
+                    />
+                    <span className="absolute inset-y-0 right-3 flex items-center text-gray-500">₺</span>
+                  </div>
+                </div>
+                <div className="p-3 bg-gray-50 rounded-lg">
+                  <p className="text-sm text-gray-600">Geçmiş Ödeme:</p>
+                  <p className={`text-lg font-bold ${selectedCustomer?.balance > 0 ? 'text-red-600' : selectedCustomer?.balance < 0 ? 'text-green-600' : 'text-gray-600'}`}>
+                    {formatNumberForDisplay(Math.abs(selectedCustomer?.balance || 0))} ₺
+                  </p>
+                </div>
+                <div className="flex justify-end gap-3">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setShowBalanceModal(false);
+                      setBalanceFormData({
+                        type: '',
+                        amount: ''
+                      });
+                    }}
+                    className="px-6 py-2.5 text-gray-700 bg-gray-100 rounded-lg hover:bg-gray-200 font-medium transition-colors"
+                  >
+                    İptal
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={formSubmitting}
+                    className="px-6 py-2.5 bg-blue-600 text-white rounded-lg hover:bg-blue-700 font-medium transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                  >
+                    {formSubmitting ? 'İşleniyor...' : 'İşlemi Kaydet'}
+                  </button>
+                </div>
+              </form>
+            </div>
           </div>
-        </div>
-      )}
+        )
+      }
 
       {/* Customers List Modal */}
-      {showCustomersListModal && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
-          <div className="bg-white rounded-lg shadow-xl w-full max-w-2xl max-h-[80vh] overflow-y-auto">
-            <div className="px-6 py-4 border-b border-gray-200">
-              <div className="flex justify-between items-center">
-                <h2 className="text-xl font-semibold text-gray-900">Müşteri Listesi (Alfabetik Sıralı)</h2>
-                <button
-                  onClick={() => setShowCustomersListModal(false)}
-                  className="text-gray-400 hover:text-gray-600"
-                >
-                  <X className="w-6 h-6" />
-                </button>
+      {
+        showCustomersListModal && (
+          <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
+            <div className="bg-white rounded-lg shadow-xl w-full max-w-2xl max-h-[80vh] overflow-y-auto">
+              <div className="px-6 py-4 border-b border-gray-200">
+                <div className="flex justify-between items-center">
+                  <h2 className="text-xl font-semibold text-gray-900">Müşteri Listesi (Alfabetik Sıralı)</h2>
+                  <button
+                    onClick={() => setShowCustomersListModal(false)}
+                    className="text-gray-400 hover:text-gray-600"
+                  >
+                    <X className="w-6 h-6" />
+                  </button>
+                </div>
               </div>
-            </div>
-            <div className="p-6">
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                {customers
-                  .sort((a, b) => a.fullName.localeCompare(b.fullName, 'tr'))
-                  .map((customer) => (
-                    <div
-                      key={customer.id}
-                      className="p-3 border border-gray-200 rounded-lg hover:bg-gray-50 cursor-pointer transition-colors"
-                      onClick={() => {
-                        setShowCustomersListModal(false);
-                        navigate(`/customers/${customer.id}`);
-                      }}
-                    >
-                      <div className="font-medium text-gray-900">{displayUpperCase(customer.fullName)}</div>
-                      <div className="text-sm text-gray-500">{displayUpperCase(customer.phone)}</div>
-                      {customer.tcNumber && (
-                        <div className="text-xs text-gray-400">TC: {displayUpperCase(customer.tcNumber)}</div>
-                      )}
-                    </div>
-                  ))}
+              <div className="p-6">
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                  {customers
+                    .sort((a, b) => a.fullName.localeCompare(b.fullName, 'tr'))
+                    .map((customer) => (
+                      <div
+                        key={customer.id}
+                        className="p-3 border border-gray-200 rounded-lg hover:bg-gray-50 cursor-pointer transition-colors"
+                        onClick={() => {
+                          setShowCustomersListModal(false);
+                          navigate(`/customers/${customer.id}`);
+                        }}
+                      >
+                        <div className="font-medium text-gray-900">{displayUpperCase(customer.fullName)}</div>
+                        <div className="text-sm text-gray-500">{displayUpperCase(customer.phone)}</div>
+                        {customer.tcNumber && (
+                          <div className="text-xs text-gray-400">TC: {displayUpperCase(customer.tcNumber)}</div>
+                        )}
+                      </div>
+                    ))}
+                </div>
               </div>
             </div>
           </div>
-        </div>
-      )}
-    </div>
+        )
+      }
+    </div >
   );
 };
 

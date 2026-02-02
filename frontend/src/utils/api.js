@@ -781,6 +781,25 @@ export const customersAPI = {
       query = query.range(offset, offset + params.limit - 1);
     }
 
+    // Apply sorting
+    if (params.sortBy) {
+      // Map frontend column names to backend column names if necessary
+      const sortColumnMap = {
+        'firstName': 'first_name',
+        'lastName': 'last_name',
+        'phone': 'phone',
+        'city': 'city',
+        'createdAt': 'created_at',
+        'updatedAt': 'updated_at',
+        'balance': 'balance'
+      };
+
+      const sortField = sortColumnMap[params.sortBy] || params.sortBy;
+      query = query.order(sortField, { ascending: params.sortOrder === 'asc' });
+    } else {
+      query = query.order('created_at', { ascending: false });
+    }
+
     const { data, error, count } = await query;
 
     if (error) throw error;
