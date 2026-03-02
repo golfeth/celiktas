@@ -264,7 +264,6 @@ export const productsAPI = {
       supplier: productData.supplier,
       image_url: productData.image_url,
       is_active: productData.is_active !== false,
-      cost: toDecimalOrNull(productData.cost),
       min_stock: toIntegerOrZero(productData.min_stock),
       updated_by: userId || null
     };
@@ -274,15 +273,20 @@ export const productsAPI = {
       supabaseData.stock = toIntegerOrZero(productData.stock);
     }
 
-
-    // Handle price based on user role
+    // Handle cost based on user role (same protection as price)
     // Warehouse role can only view prices, not edit them
     if (userRole === 'warehouse') {
-      // Don't update price for warehouse role
-      // Price will remain unchanged in the database
+      // Don't update cost or price for warehouse role
+      // Both will remain unchanged in the database
     } else {
-      // Admin and other roles can update prices
-      supabaseData.price = toDecimalOrNull(productData.price) || 0;
+      // Admin and other roles can update cost, but only if explicitly provided
+      if (productData.cost !== undefined) {
+        supabaseData.cost = toDecimalOrNull(productData.cost);
+      }
+      // Admin and other roles can update prices, but only if explicitly provided
+      if (productData.price !== undefined) {
+        supabaseData.price = toDecimalOrNull(productData.price) || 0;
+      }
     }
 
     const { data, error } = await supabase

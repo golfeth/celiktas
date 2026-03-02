@@ -24,6 +24,8 @@ const Dashboard = () => {
         dashboardData,
         serviceData,
         loading,
+        refreshing,
+        adminDataLoading,
         fetchDashboardData,
         fetchAdminDashboardData
     } = useDashboardData(userRole, showError);
@@ -490,6 +492,7 @@ const Dashboard = () => {
                             setShowActiveCustomersModal={setShowActiveCustomersModal}
                             setShowProfitModal={setShowProfitModal}
                             cashIncomeData={cashIncomeData}
+                            adminDataLoading={adminDataLoading}
                             section="cashflow"
                         />
 
@@ -505,6 +508,7 @@ const Dashboard = () => {
                             setCashExpenseModalLoading={setCashExpenseModalLoading}
                             setShowActiveCustomersModal={setShowActiveCustomersModal}
                             setShowProfitModal={setShowProfitModal}
+                            adminDataLoading={adminDataLoading}
                             section="financial-summary"
                         />
                     </div>
@@ -626,9 +630,10 @@ const Dashboard = () => {
                         onClick={() => fetchDashboardData(startDate, endDate)}
                         className="inline-flex items-center gap-2 rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm font-medium text-gray-700 transition-colors hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-blue-500"
                         title="Yenile"
+                        disabled={refreshing}
                     >
-                        <RefreshCw className={`w-5 h-5`} />
-                        Yenile
+                        <RefreshCw className={`w-5 h-5 transition-transform duration-500 ${refreshing ? 'animate-spin' : ''}`} />
+                        {refreshing ? 'Yenileniyor...' : 'Yenile'}
                     </button>
                 }
             >
@@ -745,7 +750,34 @@ const Dashboard = () => {
             </PageToolbar>
 
             <div className="px-4 py-4">
-                {getDashboardContent()}
+                {/* Loading indicator bar */}
+                {refreshing && (
+                    <div className="mb-4 overflow-hidden rounded-full">
+                        <div className="h-1 bg-blue-500 rounded-full animate-pulse" style={{ animation: 'loading-bar 1.5s ease-in-out infinite' }}></div>
+                    </div>
+                )}
+                <style>{`
+                    @keyframes loading-bar {
+                        0% { width: 0%; opacity: 1; }
+                        50% { width: 80%; opacity: 0.8; }
+                        100% { width: 100%; opacity: 0.3; }
+                    }
+                    .dashboard-fade-enter {
+                        opacity: 0.4;
+                        transform: translateY(4px);
+                    }
+                    .dashboard-fade-active {
+                        opacity: 1;
+                        transform: translateY(0);
+                        transition: opacity 0.4s ease-out, transform 0.4s ease-out;
+                    }
+                `}</style>
+                <div
+                    className={refreshing ? 'dashboard-fade-enter' : 'dashboard-fade-active'}
+                    style={{ transition: 'opacity 0.4s ease-out, transform 0.4s ease-out' }}
+                >
+                    {getDashboardContent()}
+                </div>
 
                 <DashboardModals
                     showActiveCustomersModal={showActiveCustomersModal}

@@ -18,8 +18,14 @@ const DashboardAdminOverview = ({
     onSoldQuantityModalOpen,
     onCarSoldQuantityModalOpen,
     cashIncomeData,
+    adminDataLoading,
     section
 }) => {
+
+    // Skeleton loader component for numbers
+    const SkeletonField = ({ width = "w-24", height = "h-8" }) => (
+        <div className={`${width} ${height} bg-gray-200 animate-pulse rounded-md`}></div>
+    );
 
     // Use cashExpenses from dashboardData with memoization
     const cashExpenses = useMemo(() => {
@@ -50,7 +56,7 @@ const DashboardAdminOverview = ({
                                     <p className="text-sm font-bold text-gray-700 mb-2 tracking-wide">TOPLAM SATIŞ</p>
                                 </div>
                                 <p className="text-3xl font-black text-gray-900 mb-2 tracking-tight">
-                                    {(dashboardData.salesSummary?.totalSalesAmount || 0).toLocaleString('tr-TR', { minimumFractionDigits: 0 })} ₺
+                                    {adminDataLoading ? <SkeletonField width="w-32" height="h-9" /> : `${(dashboardData.salesSummary?.totalSalesAmount || 0).toLocaleString('tr-TR', { minimumFractionDigits: 0 })} ₺`}
                                 </p>
                                 <p className="text-xs text-gray-600 font-medium">Toplam gelir</p>
                             </div>
@@ -65,7 +71,7 @@ const DashboardAdminOverview = ({
                                     <p className="text-sm font-bold text-gray-700 mb-2 tracking-wide">TOPLAM KAR</p>
                                 </div>
                                 <p className="text-3xl font-black text-gray-900 mb-2 tracking-tight">
-                                    {(dashboardData.productProfits?.totalProfit || 0).toLocaleString('tr-TR', { minimumFractionDigits: 0 })} ₺
+                                    {adminDataLoading ? <SkeletonField width="w-32" height="h-9" /> : `${(dashboardData.productProfits?.totalProfit || 0).toLocaleString('tr-TR', { minimumFractionDigits: 0 })} ₺`}
                                 </p>
                                 <p className="text-xs text-gray-600 font-medium">
                                     {dashboardData.productProfits?.profitMargin > 0
@@ -151,7 +157,7 @@ const DashboardAdminOverview = ({
                                 <div className="p-4 bg-white rounded-xl border border-gray-200 hover:shadow-lg hover:border-primary-300 transition-all duration-300">
                                     <p className="text-sm font-bold text-gray-700 mb-2 tracking-wide">ARAÇ SATIŞ GELİRİ</p>
                                     <p className="text-2xl font-black text-gray-900 tracking-tight">
-                                        {(dashboardData.carSalesFlow?.income || 0).toLocaleString('tr-TR', { minimumFractionDigits: 0 })} ₺
+                                        {adminDataLoading ? <SkeletonField width="w-24" /> : `${(dashboardData.carSalesFlow?.income || 0).toLocaleString('tr-TR', { minimumFractionDigits: 0 })} ₺`}
                                     </p>
                                 </div>
 
@@ -186,7 +192,7 @@ const DashboardAdminOverview = ({
                             <div className="relative p-5 bg-white rounded-xl border border-gray-200 shadow-md hover:shadow-xl transition-all duration-300 hover:scale-[1.02] hover:border-primary-300">
                                 <p className="text-sm font-bold text-gray-700 mb-2 tracking-wide">MÜŞTERİ ÖDEMELERİ</p>
                                 <p className="text-3xl font-black text-gray-900 mb-2 tracking-tight">
-                                    {(dashboardData.dailyCashFlow.cashPaymentsIncome || 0).toLocaleString('tr-TR', { minimumFractionDigits: 0 })} ₺
+                                    {adminDataLoading ? <SkeletonField width="w-32" height="h-9" /> : `${(dashboardData.dailyCashFlow.cashPaymentsIncome || 0).toLocaleString('tr-TR', { minimumFractionDigits: 0 })} ₺`}
                                 </p>
                                 <p className="text-xs text-gray-600 font-medium">Toplam müşteri ödemeleri</p>
                             </div>
@@ -254,7 +260,9 @@ const DashboardAdminOverview = ({
                                         ))}
                                         <div className="flex items-center justify-between p-3 bg-green-50 rounded-xl border-2 border-green-200 shadow-sm">
                                             <span className="text-sm font-bold text-gray-800">TOPLAM SERVİS GELİRİ</span>
-                                            <span className="font-bold text-lg text-green-600">{getTotalAmount(serviceData.income || []).toLocaleString('tr-TR', { minimumFractionDigits: 0 })} ₺</span>
+                                            <span className="font-bold text-lg text-green-600">
+                                                {adminDataLoading ? <SkeletonField /> : `${getTotalAmount(serviceData.income || []).toLocaleString('tr-TR', { minimumFractionDigits: 0 })} ₺`}
+                                            </span>
                                         </div>
                                     </div>
                                 </div>
@@ -271,7 +279,9 @@ const DashboardAdminOverview = ({
                                         ))}
                                         <div className="flex items-center justify-between p-3 bg-red-50 rounded-xl border-2 border-red-200 shadow-sm">
                                             <span className="text-sm font-bold text-gray-800">SERVİS GİDERİ</span>
-                                            <span className="font-bold text-lg text-red-600">-{getTotalAmount(serviceData.expenses || []).toLocaleString('tr-TR', { minimumFractionDigits: 0 })} ₺</span>
+                                            <span className="font-bold text-lg text-red-600">
+                                                {adminDataLoading ? <SkeletonField /> : `-${getTotalAmount(serviceData.expenses || []).toLocaleString('tr-TR', { minimumFractionDigits: 0 })} ₺`}
+                                            </span>
                                         </div>
                                     </div>
                                 </div>
@@ -307,7 +317,9 @@ const DashboardAdminOverview = ({
                                         ))}
                                         <div className="flex items-center justify-between p-3 bg-green-50 rounded-xl border-2 border-green-200 shadow-sm">
                                             <span className="text-sm font-bold text-gray-800">TOPLAM KASA GELİRİ</span>
-                                            <span className="font-bold text-lg text-green-600">{(dashboardData.dailyCashFlow.cashIncome || 0).toLocaleString('tr-TR', { minimumFractionDigits: 0 })} ₺</span>
+                                            <span className="font-bold text-lg text-green-600">
+                                                {adminDataLoading ? <SkeletonField /> : `${(dashboardData.dailyCashFlow.cashIncome || 0).toLocaleString('tr-TR', { minimumFractionDigits: 0 })} ₺`}
+                                            </span>
                                         </div>
                                     </div>
                                 </div>
@@ -332,13 +344,17 @@ const DashboardAdminOverview = ({
                                                 </div>
                                                 <div className="flex items-center justify-between p-3 bg-red-50 rounded-xl border-2 border-red-200 shadow-sm">
                                                     <span className="text-sm font-bold text-gray-800">KASA GİDERİ</span>
-                                                    <span className="font-bold text-lg text-red-600">-{getTotalAmount(cashExpenses).toLocaleString('tr-TR', { minimumFractionDigits: 0 })} ₺</span>
+                                                    <span className="font-bold text-lg text-red-600">
+                                                        {adminDataLoading ? <SkeletonField /> : `-${getTotalAmount(cashExpenses).toLocaleString('tr-TR', { minimumFractionDigits: 0 })} ₺`}
+                                                    </span>
                                                 </div>
                                             </>
                                         ) : (
                                             <div className="flex items-center justify-between p-3 bg-red-50 rounded-xl border-2 border-red-200 shadow-sm">
                                                 <span className="text-sm font-bold text-gray-800">TOPLAM KASA GİDEN</span>
-                                                <span className="font-bold text-lg text-red-600">-{getTotalAmount(cashExpenses).toLocaleString('tr-TR', { minimumFractionDigits: 0 })} ₺</span>
+                                                <span className="font-bold text-lg text-red-600">
+                                                    {adminDataLoading ? <SkeletonField /> : `-${getTotalAmount(cashExpenses).toLocaleString('tr-TR', { minimumFractionDigits: 0 })} ₺`}
+                                                </span>
                                             </div>
                                         )}
                                     </div>
@@ -358,7 +374,7 @@ const DashboardAdminOverview = ({
                                     <div className="relative p-4 bg-white rounded-xl border border-green-200 shadow-md hover:shadow-lg transition-all duration-300 hover:scale-[1.02]">
                                         <div className="text-center">
                                             <div className="text-2xl font-black text-gray-900 mb-1 tracking-tight">
-                                                {dashboardData.dailyCashFlow.income.toLocaleString('tr-TR', { minimumFractionDigits: 0 })} ₺
+                                                {adminDataLoading ? <div className="flex justify-center"><SkeletonField width="w-32" /></div> : `${dashboardData.dailyCashFlow.income.toLocaleString('tr-TR', { minimumFractionDigits: 0 })} ₺`}
                                             </div>
                                             <div className="text-sm font-bold text-gray-700 tracking-wide">TOPLAM GELİR</div>
                                         </div>
@@ -369,7 +385,7 @@ const DashboardAdminOverview = ({
                                     <div className="relative p-4 bg-white rounded-xl border border-red-200 shadow-md hover:shadow-lg transition-all duration-300 hover:scale-[1.02]">
                                         <div className="text-center">
                                             <div className="text-2xl font-black text-gray-900 mb-1 tracking-tight">
-                                                {dashboardData.dailyCashFlow.expenses.toLocaleString('tr-TR', { minimumFractionDigits: 0 })} ₺
+                                                {adminDataLoading ? <div className="flex justify-center"><SkeletonField width="w-32" /></div> : `${dashboardData.dailyCashFlow.expenses.toLocaleString('tr-TR', { minimumFractionDigits: 0 })} ₺`}
                                             </div>
                                             <div className="text-sm font-bold text-gray-700 tracking-wide">TOPLAM GİDER</div>
                                         </div>
@@ -377,19 +393,19 @@ const DashboardAdminOverview = ({
                                 </div>
                                 <div className="group relative overflow-hidden">
                                     <div className={`absolute inset-0 ${dashboardData.dailyCashFlow.netFlow >= 0
-                                            ? 'bg-green-50'
-                                            : 'bg-red-50'
+                                        ? 'bg-green-50'
+                                        : 'bg-red-50'
                                         }`}></div>
                                     <div className={`relative p-4 bg-white rounded-xl border shadow-md hover:shadow-lg transition-all duration-300 hover:scale-[1.02] ${dashboardData.dailyCashFlow.netFlow >= 0
-                                            ? 'border-green-200'
-                                            : 'border-red-200'
+                                        ? 'border-green-200'
+                                        : 'border-red-200'
                                         }`}>
                                         <div className="text-center">
                                             <div className={`text-2xl font-black mb-1 tracking-tight ${dashboardData.dailyCashFlow.netFlow >= 0
-                                                    ? 'text-green-600'
-                                                    : 'text-red-600'
+                                                ? 'text-green-600'
+                                                : 'text-red-600'
                                                 }`}>
-                                                {dashboardData.dailyCashFlow.netFlow.toLocaleString('tr-TR', { minimumFractionDigits: 0 })} ₺
+                                                {adminDataLoading ? <div className="flex justify-center"><SkeletonField width="w-32" /></div> : `${dashboardData.dailyCashFlow.netFlow.toLocaleString('tr-TR', { minimumFractionDigits: 0 })} ₺`}
                                             </div>
                                             <div className="text-sm font-bold text-gray-700 tracking-wide">NET DURUM</div>
                                         </div>
@@ -404,7 +420,7 @@ const DashboardAdminOverview = ({
     }
 
     if (section === 'financial-summary') {
-        return <FinancialReports dashboardData={dashboardData} dateFilter={dateFilter} />;
+        return <FinancialReports dashboardData={dashboardData} dateFilter={dateFilter} adminDataLoading={adminDataLoading} />;
     }
 
     return null;

@@ -1,6 +1,11 @@
 import React, { useState, useMemo } from 'react';
 
-const FinancialReports = ({ dashboardData, dateFilter }) => {
+const FinancialReports = ({ dashboardData, dateFilter, adminDataLoading }) => {
+    // Skeleton loader component
+    const SkeletonField = ({ width = "w-24", height = "h-6" }) => (
+        <div className={`${width} ${height} bg-gray-200 animate-pulse rounded-md inline-block`}></div>
+    );
+
     // Active tab state
     const [activeTab, setActiveTab] = useState('daily');
 
@@ -264,7 +269,7 @@ const FinancialReports = ({ dashboardData, dateFilter }) => {
                                 TOPLAM GELİR
                             </p>
                             <p className="text-2xl font-black text-gray-900 tracking-tight mb-2">
-                                {formatCurrency(summaryMetrics.totalIncome)} ₺
+                                {adminDataLoading ? <SkeletonField height="h-8" width="w-32" /> : `${formatCurrency(summaryMetrics.totalIncome)} ₺`}
                             </p>
                             <p className="text-xs text-gray-600 font-medium">
                                 {summaryMetrics.periodInfo}
@@ -279,7 +284,7 @@ const FinancialReports = ({ dashboardData, dateFilter }) => {
                                 TOPLAM GİDER
                             </p>
                             <p className="text-2xl font-black text-gray-900 tracking-tight mb-2">
-                                {formatCurrency(summaryMetrics.totalExpense)} ₺
+                                {adminDataLoading ? <SkeletonField height="h-8" width="w-32" /> : `${formatCurrency(summaryMetrics.totalExpense)} ₺`}
                             </p>
                             <p className="text-xs text-gray-600 font-medium">
                                 {summaryMetrics.periodInfo}
@@ -294,7 +299,7 @@ const FinancialReports = ({ dashboardData, dateFilter }) => {
                                 NET
                             </p>
                             <p className={`text-2xl font-black tracking-tight mb-2 ${summaryMetrics.netAmount >= 0 ? 'text-green-600' : 'text-red-600'}`}>
-                                {formatCurrency(summaryMetrics.netAmount)} ₺
+                                {adminDataLoading ? <SkeletonField height="h-8" width="w-32" /> : `${formatCurrency(summaryMetrics.netAmount)} ₺`}
                             </p>
                             <p className="text-xs text-gray-600 font-medium">
                                 {summaryMetrics.periodInfo}
@@ -310,41 +315,37 @@ const FinancialReports = ({ dashboardData, dateFilter }) => {
                 <div className="flex">
                     <button
                         onClick={() => setActiveTab('daily')}
-                        className={`flex-1 px-4 py-3 text-sm font-medium transition-all ${
-                            activeTab === 'daily'
-                                ? 'text-primary-600 border-b-2 border-primary-600 bg-primary-50/50'
-                                : 'text-gray-600 hover:text-gray-900 hover:bg-gray-50'
-                        }`}
+                        className={`flex-1 px-4 py-3 text-sm font-medium transition-all ${activeTab === 'daily'
+                            ? 'text-primary-600 border-b-2 border-primary-600 bg-primary-50/50'
+                            : 'text-gray-600 hover:text-gray-900 hover:bg-gray-50'
+                            }`}
                     >
                         Günlük
                     </button>
                     <button
                         onClick={() => setActiveTab('weekly')}
-                        className={`flex-1 px-4 py-3 text-sm font-medium transition-all ${
-                            activeTab === 'weekly'
-                                ? 'text-primary-600 border-b-2 border-primary-600 bg-primary-50/50'
-                                : 'text-gray-600 hover:text-gray-900 hover:bg-gray-50'
-                        }`}
+                        className={`flex-1 px-4 py-3 text-sm font-medium transition-all ${activeTab === 'weekly'
+                            ? 'text-primary-600 border-b-2 border-primary-600 bg-primary-50/50'
+                            : 'text-gray-600 hover:text-gray-900 hover:bg-gray-50'
+                            }`}
                     >
                         Haftalık
                     </button>
                     <button
                         onClick={() => setActiveTab('monthly')}
-                        className={`flex-1 px-4 py-3 text-sm font-medium transition-all ${
-                            activeTab === 'monthly'
-                                ? 'text-primary-600 border-b-2 border-primary-600 bg-primary-50/50'
-                                : 'text-gray-600 hover:text-gray-900 hover:bg-gray-50'
-                        }`}
+                        className={`flex-1 px-4 py-3 text-sm font-medium transition-all ${activeTab === 'monthly'
+                            ? 'text-primary-600 border-b-2 border-primary-600 bg-primary-50/50'
+                            : 'text-gray-600 hover:text-gray-900 hover:bg-gray-50'
+                            }`}
                     >
                         Aylık
                     </button>
                     <button
                         onClick={() => setActiveTab('yearly')}
-                        className={`flex-1 px-4 py-3 text-sm font-medium transition-all ${
-                            activeTab === 'yearly'
-                                ? 'text-primary-600 border-b-2 border-primary-600 bg-primary-50/50'
-                                : 'text-gray-600 hover:text-gray-900 hover:bg-gray-50'
-                        }`}
+                        className={`flex-1 px-4 py-3 text-sm font-medium transition-all ${activeTab === 'yearly'
+                            ? 'text-primary-600 border-b-2 border-primary-600 bg-primary-50/50'
+                            : 'text-gray-600 hover:text-gray-900 hover:bg-gray-50'
+                            }`}
                     >
                         Yıllık
                     </button>
@@ -393,9 +394,11 @@ const FinancialReports = ({ dashboardData, dateFilter }) => {
                                         </td>
                                         <td className="px-4 py-4 whitespace-nowrap text-right">
                                             <div className="flex items-center justify-end gap-1">
-                                                <span className={`text-sm font-bold ${(parseFloat(item.net_amount || item.netAmount || 0)) >= 0 ? 'text-green-600' : 'text-red-600'}`}>
-                                                    {formatCurrency(item.net_amount || item.netAmount)} ₺
-                                                </span>
+                                                {adminDataLoading ? <SkeletonField width="w-20" /> : (
+                                                    <span className={`text-sm font-bold ${(parseFloat(item.net_amount || item.netAmount || 0)) >= 0 ? 'text-green-600' : 'text-red-600'}`}>
+                                                        {formatCurrency(item.net_amount || item.netAmount)} ₺
+                                                    </span>
+                                                )}
                                             </div>
                                         </td>
                                         <td className="px-4 py-4 whitespace-nowrap text-right">

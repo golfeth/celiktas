@@ -26,28 +26,28 @@ export const AuthProvider = ({ children }) => {
       setUserRole(null);
       return;
     }
-    
+
     try {
       // Rol bilgisini user metadata'dan al
       let role = user.user_metadata?.role;
-      
+
       // Eğer rol yoksa, default rol ata ve güncelle
       if (!role) {
         console.log('No role found in user metadata, setting default role to admin');
         role = 'admin'; // İlk kullanıcı için admin rolü
-        
+
         // Rol bilgisini user metadata'ya kaydet
         const { error: updateError } = await supabase.auth.updateUser({
           data: { role: role }
         });
-        
+
         if (updateError) {
           console.error('Error updating user role:', updateError);
         } else {
           console.log('User role updated to admin');
         }
       }
-      
+
       setUserRole(role);
     } catch (error) {
       console.error('Error loading user role:', error);
@@ -61,7 +61,7 @@ export const AuthProvider = ({ children }) => {
       try {
         // Get initial session
         const { data: { session }, error } = await supabase.auth.getSession();
-        
+
         if (error) {
           console.error('Auth session error:', error);
           setError('Authentication error: ' + error.message);
@@ -100,31 +100,64 @@ export const AuthProvider = ({ children }) => {
     return () => subscription.unsubscribe();
   }, []);
 
+  // Translate Supabase auth error messages to Turkish
+  const translateAuthError = (errorMessage) => {
+    const errorMap = {
+      'Invalid login credentials': 'E-posta adresi veya şifre hatalı',
+      'Email not confirmed': 'E-posta adresiniz henüz doğrulanmamış. Lütfen e-postanızı kontrol edin.',
+      'Invalid email or password': 'E-posta adresi veya şifre hatalı',
+      'User not found': 'Bu e-posta adresine ait kullanıcı bulunamadı',
+      'Email rate limit exceeded': 'Çok fazla giriş denemesi yaptınız. Lütfen biraz bekleyin.',
+      'Request rate limit reached': 'Çok fazla istek gönderildi. Lütfen biraz bekleyin.',
+      'For security purposes, you can only request this after': 'Güvenlik nedeniyle şu an giriş yapamazsınız. Lütfen birkaç dakika bekleyin.',
+      'Signup requires a valid password': 'Geçerli bir şifre girin (en az 6 karakter)',
+      'User already registered': 'Bu e-posta adresi zaten kayıtlı',
+      'Password should be at least 6 characters': 'Şifre en az 6 karakter olmalıdır',
+      'Unable to validate email address: invalid format': 'Geçersiz e-posta formatı',
+      'Network error': 'Bağlantı hatası. İnternet bağlantınızı kontrol edin.',
+      'Failed to fetch': 'Sunucuya bağlanılamadı. İnternet bağlantınızı kontrol edin.',
+      'Supabase not configured. Please set up environment variables.': 'Sistem yapılandırması eksik. Lütfen yöneticiyle iletişime geçin.',
+      'Auth session missing!': 'Oturum süresi doldu. Lütfen tekrar giriş yapın.',
+      'Failed to initialize authentication': 'Kimlik doğrulama başlatılamadı. Sayfayı yenileyip tekrar deneyin.',
+    };
+
+    // Check for exact match first
+    if (errorMap[errorMessage]) return errorMap[errorMessage];
+
+    // Check for partial match
+    for (const [key, value] of Object.entries(errorMap)) {
+      if (errorMessage?.toLowerCase().includes(key.toLowerCase())) return value;
+    }
+
+    // If no match, return a generic Turkish message with the original error for debugging
+    console.warn('Untranslated auth error:', errorMessage);
+    return `Giriş yapılamadı. (${errorMessage || 'Bilinmeyen hata'})`;
+  };
+
   const login = async (credentials) => {
     try {
       setError(null);
-      setLoading(true);
-      
+
       const { error } = await supabase.auth.signInWithPassword({
         email: credentials.email,
         password: credentials.password
       });
 
       if (error) {
-        setError(error.message);
-        return { success: false, error: error.message };
+        const translatedError = translateAuthError(error.message);
+        setError(translatedError);
+        return { success: false, error: translatedError };
       }
 
       // User and session will be set automatically by the auth state change listener
       return { success: true };
     } catch (err) {
-      const errorMessage = err.message || 'Login failed';
-      setError(errorMessage);
-      return { success: false, error: errorMessage };
-    } finally {
-      setLoading(false);
+      const translatedError = translateAuthError(err.message || 'Login failed');
+      setError(translatedError);
+      return { success: false, error: translatedError };
     }
   };
+
 
   const logout = async () => {
     try {
@@ -159,7 +192,7 @@ export const AuthProvider = ({ children }) => {
     try {
       setError(null);
       setLoading(true);
-      
+
       const { error } = await supabase.auth.signUp({
         email: credentials.email,
         password: credentials.password,
@@ -188,7 +221,7 @@ export const AuthProvider = ({ children }) => {
   // Enhanced permission check functions
   const hasPermission = (permission) => {
     if (!userRole) return false;
-    
+
     const permissions = {
       admin: [
         'dashboard', 'customers', 'products', 'settings', 'users', 'reports', 'transactions',
@@ -208,7 +241,7 @@ export const AuthProvider = ({ children }) => {
         'customers:create', 'customers:read', 'customers:update', 'customers:delete'
       ]
     };
-    
+
     return permissions[userRole]?.includes(permission) || false;
   };
 
