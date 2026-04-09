@@ -1,19 +1,23 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import {
-Package,
-Plus,
-Search,
-Edit,
-Trash2,
-AlertTriangle,
-Eye,
-RefreshCw
+    Package,
+    Plus,
+    Minus,
+    Search,
+    Edit,
+    Trash2,
+    AlertTriangle,
+    Eye,
+    RefreshCw,
+    History,
+    ArrowRight
 } from 'lucide-react';
-import { productsAPI } from '../utils/api';
+import { productsAPI, salesAPI, stockMovementsAPI } from '../utils/api';
 import { useAuth } from '../contexts/AuthContext';
 import { useNotification } from '../contexts/NotificationContext';
 import PageToolbar from '../components/PageToolbar';
 import { useNavigate } from 'react-router-dom';
+import Modal from '../components/Modal';
 
 // Not: Kategori kodları artık backend'de yönetiliyor
 
@@ -25,7 +29,6 @@ const Products = () => {
         userRole,
         isWarehouse,
         canCreateProduct,
-        canUpdateProduct,
         canDeleteProduct,
         canEditProductPrices
     } = useAuth();
@@ -42,6 +45,10 @@ const Products = () => {
     const [totalPages, setTotalPages] = useState(1);
     const [showAddModal, setShowAddModal] = useState(false);
     const [showEditModal, setShowEditModal] = useState(false);
+    const [showHistoryModal, setShowHistoryModal] = useState(false);
+    const [productHistory, setProductHistory] = useState([]);
+    const [loadingHistory, setLoadingHistory] = useState(false);
+    const [historyTab, setHistoryTab] = useState('all'); // 'all', 'in', 'out'
     const [selectedProduct, setSelectedProduct] = useState(null);
     const [sortField, setSortField] = useState('name');
     const [sortDirection, setSortDirection] = useState('asc');
@@ -115,11 +122,48 @@ const Products = () => {
             console.error('Fetch products error:', error);
             console.error('Error response:', error.response?.data);
             console.error('Error status:', error.response?.status);
-            console.error(error.response?.data?.message || 'Ürünler yüklenemedi. Lütfen tekrar deneyin.', { duration: 4000 });
+            showError(error.response?.data?.message || 'Ürünler yüklenemedi. Lütfen tekrar deneyin.', { duration: 4000 });
         } finally {
             setLoading(false);
         }
-    }, [currentPage, debouncedSearchTerm, showLowStock, sortField, sortDirection]);
+    }, [currentPage, debouncedSearchTerm, showLowStock, sortField, sortDirection, showError]);
+
+    // Fetch unified history for a product
+    const fetchProductHistory = useCallback(async (productId) => {
+        try {
+            setLoadingHistory(true);
+            const response = await productsAPI.getUnifiedProductHistory(productId);
+            const historyItems = response.data.history || [];
+
+            // Calculate running balance BACKWARDS from current stock
+            const product = products.find(p => p.id === productId);
+            let balance = parseFloat(product?.stock || 0);
+
+            const historyWithBalances = historyItems.map(item => {
+                const newBalance = balance;
+                // Only subtract from balance if it affected the warehouse stock
+                // Since historyItems is sorted newest first, we work backwards:
+                // Current Balance = Prev Balance + Change
+                // So Prev Balance = Current Balance - Change
+                const change = item.affectsWarehouse ? item.quantity : 0;
+                const prevBalance = newBalance - change;
+                balance = prevBalance;
+
+                return {
+                    ...item,
+                    prevBalance,
+                    newBalance
+                };
+            });
+
+            setProductHistory(historyWithBalances);
+        } catch (error) {
+            console.error('Error fetching product history:', error);
+            showError('Stok geçmişi yüklenirken hata oluştu');
+        } finally {
+            setLoadingHistory(false);
+        }
+    }, [products, showError]);
 
 
 
@@ -297,6 +341,33 @@ const Products = () => {
         }
     };
 
+    // Handle delete sale
+    const handleDeleteSale = async (saleId, quantity, productId) => {
+        if (!window.confirm('Bu satışı silmek istediğinizden emin misiniz?')) return;
+        try {
+            await salesAPI.deleteSale(saleId, quantity, productId);
+            showSuccess('Satış silindi ve stok iade edildi');
+            fetchProducts();
+            if (selectedProduct) fetchProductHistory(selectedProduct.id);
+        } catch (error) {
+            console.error('Delete sale error:', error);
+            showError('Satış silinirken hata oluştu');
+        }
+    };
+
+    // Handle delete stock movement
+    const handleDeleteStockMovement = async (movementId) => {
+        if (!window.confirm('Bu stok hareketini silmek istediğinizden emin misiniz?')) return;
+        try {
+            await stockMovementsAPI.deleteStockMovement(movementId);
+            showSuccess('Stok hareketi silindi');
+            fetchProducts();
+            if (selectedProduct) fetchProductHistory(selectedProduct.id);
+        } catch (error) {
+            console.error('Delete movement error:', error);
+            showError('Stok hareketi silinirken hata oluştu');
+        }
+    };
 
 
 
@@ -576,18 +647,28 @@ const Products = () => {
                                                     >
                                                         <Eye className="w-3 h-3" />
                                                     </button>
-                                                    {canUpdateProduct() && (
-                                                        <button
-                                                            onClick={(e) => {
-                                                                e.stopPropagation();
-                                                                handleEdit(product);
-                                                            }}
-                                                            className="inline-flex items-center p-1 border border-transparent text-xs font-medium rounded text-amber-700 bg-amber-100 hover:bg-amber-200 focus:outline-none focus:ring-1 focus:ring-amber-500 transition-colors"
-                                                            title="Düzenle"
-                                                        >
-                                                            <Edit className="w-3 h-3" />
-                                                        </button>
-                                                    )}
+                                                    <button
+                                                        onClick={(e) => {
+                                                            e.stopPropagation();
+                                                            setSelectedProduct(product);
+                                                            setShowHistoryModal(true);
+                                                            fetchProductHistory(product.id);
+                                                        }}
+                                                        className="inline-flex items-center p-1 border border-transparent text-xs font-medium rounded text-indigo-700 bg-indigo-100 hover:bg-indigo-200 focus:outline-none focus:ring-1 focus:ring-indigo-500 transition-colors"
+                                                        title="Geçmiş"
+                                                    >
+                                                        <History className="w-3 h-3" />
+                                                    </button>
+                                                    <button
+                                                        onClick={(e) => {
+                                                            e.stopPropagation();
+                                                            handleEdit(product);
+                                                        }}
+                                                        className="inline-flex items-center p-1 border border-transparent text-xs font-medium rounded text-amber-700 bg-amber-100 hover:bg-amber-200 focus:outline-none focus:ring-1 focus:ring-amber-500 transition-colors"
+                                                        title="Düzenle"
+                                                    >
+                                                        <Edit className="w-3 h-3" />
+                                                    </button>
                                                     {canDeleteProduct() && (
                                                         <button
                                                             onClick={(e) => {
@@ -817,7 +898,7 @@ const Products = () => {
                                     </div>
                                 </div>
 
-                                {/* Buttons */}
+                                {/* Buttons - Form seviyesinde, sütunların altında */}
                                 <div className="flex justify-end gap-4 pt-8 mt-8 border-t border-gray-200">
                                     <button
                                         type="button"
@@ -839,9 +920,127 @@ const Products = () => {
                 </div>
             )}
 
-            
+            {/* Stok Geçmişi Modalı */}
+            {showHistoryModal && (
+                <Modal
+                    isOpen={showHistoryModal}
+                    onClose={() => setShowHistoryModal(false)}
+                    title="Stok Geçmişi"
+                    width="800px"
+                >
+                    <div className="flex flex-col h-[600px]">
+                        {/* Tabs */}
+                        <div className="flex gap-4 border-b border-gray-200 mb-4 pb-1">
+                            <button
+                                onClick={() => setHistoryTab('all')}
+                                className={`px-4 py-2 text-sm font-medium transition-colors relative ${historyTab === 'all' ? 'text-blue-600' : 'text-gray-500 hover:text-gray-700'
+                                    }`}
+                            >
+                                Tüm Hareketler
+                                {historyTab === 'all' && <div className="absolute bottom-[-1px] left-0 w-full h-0.5 bg-blue-600" />}
+                            </button>
+                            <button
+                                onClick={() => setHistoryTab('in')}
+                                className={`px-4 py-2 text-sm font-medium transition-colors relative ${historyTab === 'in' ? 'text-green-600' : 'text-gray-500 hover:text-gray-700'
+                                    }`}
+                            >
+                                Gelen Stok
+                                {historyTab === 'in' && <div className="absolute bottom-[-1px] left-0 w-full h-0.5 bg-green-600" />}
+                            </button>
+                            <button
+                                onClick={() => setHistoryTab('out')}
+                                className={`px-4 py-2 text-sm font-medium transition-colors relative ${historyTab === 'out' ? 'text-red-600' : 'text-gray-500 hover:text-gray-700'
+                                    }`}
+                            >
+                                Çıkan Stok
+                                {historyTab === 'out' && <div className="absolute bottom-[-1px] left-0 w-full h-0.5 bg-red-600" />}
+                            </button>
+                        </div>
 
+                        <div className="flex-1 overflow-auto">
+                            {loadingHistory ? (
+                                <div className="flex items-center justify-center h-full">
+                                    <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600" />
+                                </div>
+                            ) : productHistory.length === 0 ? (
+                                <div className="flex flex-col items-center justify-center h-full text-gray-500">
+                                    <History size={48} className="mb-4 opacity-20" />
+                                    <p>Bu ürün için henüz bir hareket bulunmuyor.</p>
+                                </div>
+                            ) : (
+                                <div className="space-y-3 pr-2">
+                                    {productHistory
+                                        .filter(item => {
+                                            if (historyTab === 'all') return true;
+                                            if (historyTab === 'in') return item.quantity > 0;
+                                            if (historyTab === 'out') return item.quantity < 0;
+                                            return true;
+                                        })
+                                        .map((item) => (
+                                            <div key={item.id} className="bg-white border border-gray-100 rounded-xl p-4 hover:shadow-md transition-shadow group">
+                                                <div className="flex justify-between items-start">
+                                                    <div className="flex gap-4">
+                                                        <div className={`p-3 rounded-xl ${item.quantity > 0 ? 'bg-green-50 text-green-600' : 'bg-red-50 text-red-600'
+                                                            }`}>
+                                                            {item.quantity > 0 ? <Plus size={20} /> : <Minus size={20} />}
+                                                        </div>
+                                                        <div>
+                                                            <div className="flex items-center gap-2 mb-1">
+                                                                <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-tight ${item.type === 'Araç Transferi' ? 'bg-purple-100 text-purple-800' :
+                                                                    item.typeKey === 'inflow' ? 'bg-green-100 text-green-800' :
+                                                                        item.typeKey === 'outflow' ? 'bg-red-100 text-red-800' :
+                                                                            'bg-amber-100 text-amber-800'
+                                                                    }`}>
+                                                                    {item.type}
+                                                                </span>
+                                                                <span className="text-[10px] font-medium text-gray-400">
+                                                                    {new Date(item.date).toLocaleString('tr-TR')}
+                                                                </span>
+                                                            </div>
+                                                            <p className="text-sm font-semibold text-gray-800">
+                                                                {item.quantity > 0 ? '+' : ''}{item.quantity} Adet
+                                                                <span className="mx-2 text-gray-300 font-normal">|</span>
+                                                                <span className="text-gray-500 font-normal text-xs">
+                                                                    Bakiye: <span className="font-medium text-gray-700">{item.prevBalance}</span>
+                                                                    <ArrowRight size={10} className="inline mx-1 text-gray-400" />
+                                                                    <span className="font-bold text-gray-900">{item.newBalance}</span>
+                                                                </span>
+                                                            </p>
+                                                            {item.notes && (
+                                                                <p className="text-xs text-gray-500 mt-1 italic">
+                                                                    "{item.notes}"
+                                                                </p>
+                                                            )}
+                                                        </div>
+                                                    </div>
+                                                    <button
+                                                        onClick={() => {
+                                                            if (item.id.startsWith('s-')) handleDeleteSale(item.rawId);
+                                                            else if (item.id.startsWith('m-')) handleDeleteStockMovement(item.rawId);
+                                                        }}
+                                                        className="p-2 text-red-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors opacity-0 group-hover:opacity-100"
+                                                        title="Kaydı Sil"
+                                                    >
+                                                        <Trash2 size={16} />
+                                                    </button>
+                                                </div>
+                                            </div>
+                                        ))}
+                                </div>
+                            )}
+                        </div>
 
+                        <div className="mt-6 pt-6 border-t border-gray-100 flex justify-end">
+                            <button
+                                onClick={() => setShowHistoryModal(false)}
+                                className="px-6 py-2 bg-gray-900 text-white rounded-lg hover:bg-black transition-colors text-sm font-medium"
+                            >
+                                Kapat
+                            </button>
+                        </div>
+                    </div>
+                </Modal>
+            )}
         </div>
     );
 };

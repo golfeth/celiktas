@@ -348,6 +348,76 @@ export const productsAPI = {
     }
   },
 
+  // Get unified product history (warehouse-centric)
+  getUnifiedProductHistory: async (productId, params = {}) => {
+    try {
+      if (!productId) throw new Error('Product ID is required');
+
+      // 1. Fetch stock movements (adjustments, transfers)
+      const movementsRes = await stockMovementsAPI.getByProduct(productId, params);
+      const movements = movementsRes.data || [];
+
+      // 2. Fetch direct warehouse sales
+      const salesRes = await salesAPI.getSalesHistory({ ...params, productId });
+      const sales = salesRes.data.sales || [];
+
+      // 3. Fetch car sales (for informational purposes)
+      const carSalesRes = await carSalesAPI.getByProduct(productId, params);
+      const carSales = carSalesRes.data || [];
+
+      // Normalize and merge
+      const history = [
+        ...movements.map(m => ({
+          id: `m-${m.id}`,
+          date: m.created_at,
+          type: m.reference_type === 'car_transfer' ? 'Araç Transferi' :
+            m.movement_type === 'in' ? 'Stok Giriş' : 'Stok Çıkış',
+          typeKey: m.movement_type === 'in' ? 'inflow' : 'outflow',
+          quantity: m.movement_type === 'in' ? Math.abs(m.quantity) : -Math.abs(m.quantity),
+          notes: m.notes,
+          user: m.created_by,
+          rawId: m.id,
+          referenceType: m.reference_type,
+          affectsWarehouse: true
+        })),
+        ...sales.map(s => ({
+          id: `s-${s.id}`,
+          date: s.sale_date,
+          type: 'Satış (Depo)',
+          typeKey: 'outflow',
+          quantity: -Math.abs(s.quantity),
+          notes: s.notes,
+          user: s.created_by,
+          rawId: s.id,
+          unitPrice: s.unit_price || s.unitPrice,
+          totalPrice: s.total_price || s.totalPrice,
+          affectsWarehouse: true
+        })),
+        ...carSales.map(cs => ({
+          id: `cs-${cs.id}`,
+          date: cs.sale_date,
+          type: 'Araç Satışı',
+          typeKey: 'outflow',
+          quantity: -Math.abs(cs.quantity),
+          notes: cs.notes || `${cs.car_plate} plakalı araçtan satış`,
+          user: cs.created_by,
+          rawId: cs.id,
+          unitPrice: cs.unit_price,
+          totalPrice: cs.total_price,
+          affectsWarehouse: false // Important: This already left the warehouse via transfer
+        }))
+      ];
+
+      // Sort by date descending
+      history.sort((a, b) => new Date(b.date) - new Date(a.date));
+
+      return { data: { history } };
+    } catch (error) {
+      console.error('Get unified product history error:', error);
+      throw error;
+    }
+  },
+
   searchProductsForPOS: async (params = {}) => {
     let query = supabase
       .from('products')
@@ -2871,6 +2941,63 @@ export const carsAPI = {
       console.error('Delete car error:', error);
       throw error;
     }
+  },
+
+  // Get unified stock history for a car (merges transfers and sales)
+  getUnifiedHistory: async (carId, params = {}) => {
+    try {
+      if (!carId) throw new Error('Car ID is required');
+
+      // Fetch transfers
+      const transfersResponse = await carTransfersAPI.getByCarId(carId, params);
+      const transfers = transfersResponse.data.transfers || [];
+
+      // Fetch sales
+      const salesResponse = await carSalesAPI.getByCarId(carId, params);
+      const sales = salesResponse.data.sales || [];
+
+      // Normalize and merge
+      const history = [
+        ...transfers.map(t => ({
+          id: `t-${t.id}`,
+          date: t.transferDate,
+          type: t.quantity > 0 ? 'Transfer (Giriş)' : 'Transfer (İade)',
+          typeKey: t.quantity > 0 ? 'transfer_in' : 'transfer_out',
+          productId: t.productId,
+          productName: t.productName,
+          productBrand: t.productBrand,
+          productCode: t.productCode,
+          quantity: t.quantity,
+          notes: t.notes,
+          user: t.createdBy,
+          rawId: t.id
+        })),
+        ...sales.map(s => ({
+          id: `s-${s.id}`,
+          date: s.saleDate,
+          type: 'Satış',
+          typeKey: 'sale',
+          productId: s.productId,
+          productName: s.productName,
+          productBrand: s.productBrand,
+          productCode: s.productCode,
+          quantity: -Math.abs(s.quantity), // Sales are always outflows from the car
+          notes: s.notes,
+          user: s.createdBy,
+          rawId: s.id,
+          unitPrice: s.unitPrice,
+          totalPrice: s.totalPrice
+        }))
+      ];
+
+      // Sort by date descending
+      history.sort((a, b) => new Date(b.date) - new Date(a.date));
+
+      return { data: { history } };
+    } catch (error) {
+      console.error('Get unified history error:', error);
+      throw error;
+    }
   }
 };
 
@@ -3270,7 +3397,7 @@ export const dashboardAPI = {
           .from('sales')
           .select(`
             *,
-            products (
+            products(
               id,
               name,
               cost,
@@ -3282,18 +3409,18 @@ export const dashboardAPI = {
         supabase
           .from('car_sales')
           .select(`
-            *,
-            products (
+          *,
+            products(
               id,
               name,
               cost,
               price
             ),
-            cars (
+            cars(
               id,
               plate
             )
-          `)
+              `)
           .gte('sale_date', startDate.toISOString())
           .lte('sale_date', endDate.toISOString())
       ]);
@@ -3391,14 +3518,14 @@ export const dashboardAPI = {
       const { data: paymentsData, error: paymentsError } = await supabase
         .from('balance_transactions')
         .select(`
-          *,
-          customers(
-            id,
-            first_name,
-            last_name,
-            phone
-          )
-        `)
+            *,
+            customers(
+              id,
+              first_name,
+              last_name,
+              phone
+            )
+              `)
         .gte('transaction_date', startDate.toISOString().split('T')[0])
         .lte('transaction_date', endDate.toISOString().split('T')[0])
         .or('type.eq.payment,amount.gt.0')
@@ -3426,13 +3553,13 @@ export const dashboardAPI = {
             .from('product_operation_details')
             .select(`
               id,
-              product_operations(
-                id,
-                product_name,
-                model,
-                brand
-              )
-            `)
+            product_operations(
+              id,
+              product_name,
+              model,
+              brand
+            )
+              `)
             .in('id', detailIds);
 
           if (operationDetails) {
@@ -4520,13 +4647,13 @@ export const dashboardAPI = {
         .from('sales')
         .select(`
            quantity,
-           products (
-             id,
-             name,
-             cost,
-             price
-           )
-         `)
+            products(
+              id,
+              name,
+              cost,
+              price
+            )
+              `)
         .gte('sale_date', startDate.toISOString())
         .lte('sale_date', endDate.toISOString());
 
@@ -4614,17 +4741,17 @@ export const dashboardAPI = {
         .from('car_sales')
         .select(`
            quantity,
-           products (
-             id,
-             name,
-             cost,
-             price
-           ),
-           cars (
-             id,
-             plate
-           )
-         `)
+            products(
+              id,
+              name,
+              cost,
+              price
+            ),
+            cars(
+              id,
+              plate
+            )
+              `)
         .gte('sale_date', startDate.toISOString())
         .lte('sale_date', endDate.toISOString());
 
@@ -4639,7 +4766,7 @@ export const dashboardAPI = {
         const product = sale.products;
         const car = sale.cars;
         if (product && car) {
-          const key = `${product.id}-${car.id}`;
+          const key = `${product.id} - ${car.id}`;
           if (!productCarQuantities[key]) {
             productCarQuantities[key] = {
               productId: product.id,
@@ -4870,7 +4997,7 @@ export const dashboardAPI = {
         const months = {};
         data.forEach(item => {
           const date = new Date(item.date);
-          const monthKey = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`;
+          const monthKey = `${date.getFullYear()} - ${String(date.getMonth() + 1).padStart(2, '0')}`;
 
           if (!months[monthKey]) {
             months[monthKey] = {
@@ -4914,7 +5041,7 @@ export const employeesAPI = {
         .eq('is_active', true);
 
       if (params.search) {
-        query = query.or(`first_name.ilike.%${params.search}%, last_name.ilike.%${params.search}%`);
+        query = query.or(`first_name.ilike.% ${params.search}%, last_name.ilike.% ${params.search}% `);
       }
 
       query = query.order('created_at', { ascending: false });
@@ -5032,15 +5159,15 @@ export const employeeBonusesAPI = {
       let query = supabase
         .from('employee_bonuses')
         .select(`
-          id,
-          employee_id,
-          amount,
-          bonus_date,
-          employees:employee_id (
-            id,
-            first_name,
-            last_name
-          )
+    id,
+      employee_id,
+      amount,
+      bonus_date,
+      employees: employee_id(
+        id,
+        first_name,
+        last_name
+      )
         `);
 
       if (params.employeeId) {
@@ -5072,15 +5199,15 @@ export const employeeBonusesAPI = {
       const { data, error } = await supabase
         .from('employee_bonuses')
         .select(`
-          id,
-          employee_id,
-          amount,
-          bonus_date,
-          employees:employee_id (
-            id,
-            first_name,
-            last_name
-          )
+    id,
+      employee_id,
+      amount,
+      bonus_date,
+      employees: employee_id(
+        id,
+        first_name,
+        last_name
+      )
         `)
         .eq('id', id)
         .single();
@@ -5109,15 +5236,15 @@ export const employeeBonusesAPI = {
         .from('employee_bonuses')
         .insert([dataWithUser])
         .select(`
-          id,
-          employee_id,
-          amount,
-          bonus_date,
-          employees:employee_id (
-            id,
-            first_name,
-            last_name
-          )
+    id,
+      employee_id,
+      amount,
+      bonus_date,
+      employees: employee_id(
+        id,
+        first_name,
+        last_name
+      )
         `)
         .single();
 
@@ -5137,15 +5264,15 @@ export const employeeBonusesAPI = {
         .update(bonusData)
         .eq('id', id)
         .select(`
-          id,
-          employee_id,
-          amount,
-          bonus_date,
-          employees:employee_id (
-            id,
-            first_name,
-            last_name
-          )
+    id,
+      employee_id,
+      amount,
+      bonus_date,
+      employees: employee_id(
+        id,
+        first_name,
+        last_name
+      )
         `)
         .single();
 

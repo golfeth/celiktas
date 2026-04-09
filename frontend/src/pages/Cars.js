@@ -1,23 +1,25 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
-import { 
-  Car, 
-  Plus, 
-  Search, 
+import {
+  Car,
+  Plus,
+  Search,
   Package,
   Trash2,
   Edit,
-  X,
-  ArrowRight
+  ArrowRight,
+  History
 } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
 import { useNotification } from '../contexts/NotificationContext';
 import { productsAPI, carsAPI, carTransfersAPI, carSalesAPI } from '../utils/api';
 import PageToolbar from '../components/PageToolbar';
+import Modal from '../components/Modal';
+
 
 const Cars = () => {
   const { user } = useAuth();
   const { showSuccess, showError } = useNotification();
-  
+
   // State for cars
   const [cars, setCars] = useState([]);
   const [loading, setLoading] = useState(false);
@@ -43,7 +45,14 @@ const Cars = () => {
   const [showSalesModal, setShowSalesModal] = useState(false);
   const [saleProductId, setSaleProductId] = useState('');
   const [saleQuantity, setSaleQuantity] = useState('');
-  
+
+  // State for Stock History
+  const [showHistoryModal, setShowHistoryModal] = useState(false);
+  const [carHistory, setCarHistory] = useState([]);
+  const [loadingHistory, setLoadingHistory] = useState(false);
+  const [historyTab, setHistoryTab] = useState('all'); // 'all', 'in', 'out'
+
+
   // Loading states for buttons
   const [isAddingCar, setIsAddingCar] = useState(false);
   const [isUpdatingCar, setIsUpdatingCar] = useState(false);
@@ -57,7 +66,7 @@ const Cars = () => {
   const fetchData = useCallback(async () => {
     try {
       setLoading(true);
-      
+
       // Fetch cars
       const carsResponse = await carsAPI.getAll({ search: searchTerm });
       setCars(carsResponse.data.cars || []);
@@ -90,6 +99,41 @@ const Cars = () => {
       showError('Transferler yüklenirken hata oluştu');
     }
   }, [showError]);
+
+  // Fetch unified history for a car
+  const fetchCarHistory = useCallback(async (carId) => {
+    try {
+      setLoadingHistory(true);
+      const response = await carsAPI.getUnifiedHistory(carId);
+      const historyItems = response.data.history || [];
+
+      // Calculate per-product running balance
+      // Data is sorted descending in API, so reverse it first to calculate correctly
+      const sortedHistory = [...historyItems].reverse();
+      const productBalances = {};
+
+      const historyWithBalances = sortedHistory.map(item => {
+        const prevBalance = productBalances[item.productId] || 0;
+        const newBalance = prevBalance + item.quantity;
+        productBalances[item.productId] = newBalance;
+
+        return {
+          ...item,
+          prevBalance,
+          newBalance
+        };
+      });
+
+      // Reverse back for display (newest first)
+      setCarHistory(historyWithBalances.reverse());
+    } catch (error) {
+      console.error('Error fetching car history:', error);
+      showError('Stok geçmişi yüklenirken hata oluştu');
+    } finally {
+      setLoadingHistory(false);
+    }
+  }, [showError]);
+
 
   // Fetch stock for all cars
   const fetchCarStocks = useCallback(async () => {
@@ -193,7 +237,7 @@ const Cars = () => {
 
       const response = await carsAPI.create(carData);
       const newCar = response.data.car;
-      
+
       setCars(prev => [newCar, ...prev]);
       setShowAddModal(false);
       setCarPlate('');
@@ -229,11 +273,11 @@ const Cars = () => {
 
       const response = await carsAPI.update(editingCar.id, carData);
       const updatedCar = response.data.car;
-      
-      setCars(prev => prev.map(car => 
+
+      setCars(prev => prev.map(car =>
         car.id === editingCar.id ? updatedCar : car
       ));
-      
+
       setEditingCar(null);
       setCarPlate('');
       showSuccess('Araba başarıyla güncellendi');
@@ -255,7 +299,7 @@ const Cars = () => {
     try {
       setIsDeletingCar(carId);
       await carsAPI.delete(carId);
-      
+
       setCars(prev => prev.filter(car => car.id !== carId));
       showSuccess('Araba başarıyla silindi');
     } catch (error) {
@@ -283,7 +327,7 @@ const Cars = () => {
   // Handle transfer
   const handleTransfer = async () => {
     const quantity = parseInt(transferQuantity);
-    
+
     if (!transferProductId || !transferQuantity || isNaN(quantity) || quantity <= 0) {
       showError('Lütfen ürün seçin ve geçerli bir miktar girin');
       return;
@@ -307,7 +351,7 @@ const Cars = () => {
       };
 
       const transferResult = await carTransfersAPI.create(transferData);
-      
+
       // Update product stock with movement tracking
       if (product) {
         await productsAPI.updateStock(transferProductId, -quantity, {
@@ -323,12 +367,12 @@ const Cars = () => {
       setSelectedCar(null);
       setTransferProductId('');
       setTransferQuantity('');
-      
+
       // Refresh data
       fetchData();
       fetchProducts();
       fetchCarStocks();
-      
+
       showSuccess('Transfer başarıyla yapıldı');
     } catch (error) {
       console.error('Error creating transfer:', error);
@@ -338,12 +382,6 @@ const Cars = () => {
     }
   };
 
-  // Handle show transfers
-  const handleShowTransfers = async (car) => {
-    setSelectedCar(car);
-    setShowTransfers(true);
-    await fetchTransfers(car.id);
-  };
 
   // Handle delete transfer
   const handleDeleteTransfer = async (transferId) => {
@@ -376,9 +414,12 @@ const Cars = () => {
       }
 
       // Refresh data
-      await fetchTransfers(selectedCar.id);
-      await fetchCarStocks();
-      await fetchProducts(); // Refresh products to show updated stock
+      await Promise.all([
+        fetchTransfers(selectedCar.id),
+        fetchCarStocks(),
+        fetchProducts(),
+        fetchCarHistory(selectedCar.id)
+      ]);
 
       showSuccess('Transfer silindi ve stok ana stoğa geri eklendi');
     } catch (error) {
@@ -386,6 +427,27 @@ const Cars = () => {
       showError('Transfer silinirken hata oluştu');
     } finally {
       setIsDeletingTransfer(null);
+    }
+  };
+
+  const handleDeleteSale = async (saleId) => {
+    if (!window.confirm('Bu satışı silmek istediğinizden emin misiniz? Satılan miktar araç stoğuna geri eklenecek.')) {
+      return;
+    }
+
+    try {
+      await carSalesAPI.deleteCarSale(saleId);
+
+      // Refresh all related data
+      await Promise.all([
+        fetchCarStocks(),
+        fetchCarHistory(selectedCar.id)
+      ]);
+
+      showSuccess('Satış silindi ve miktar araç stoğuna iade edildi');
+    } catch (error) {
+      console.error('Delete sale error:', error);
+      showError('Satış silinirken bir hata oluştu');
     }
   };
 
@@ -400,7 +462,7 @@ const Cars = () => {
   // Handle update stock
   const handleUpdateStock = async () => {
     const newQuantity = parseInt(newStockQuantity);
-    
+
     if (!newQuantity || isNaN(newQuantity) || newQuantity < 0) {
       showError('Lütfen geçerli bir miktar girin');
       return;
@@ -415,7 +477,7 @@ const Cars = () => {
     try {
       setIsUpdatingStock(true);
       const quantityDifference = newQuantity - editingStock.quantity;
-      
+
       if (quantityDifference > 0) {
         // Stok artırılıyor - yeni transfer ekle
         const transferData = {
@@ -426,7 +488,7 @@ const Cars = () => {
           createdBy: user?.id
         };
         const transferResult = await carTransfersAPI.create(transferData);
-        
+
         // Ana stoktan düş
         const product = products.find(p => p.id === editingStock.productId);
         if (product) {
@@ -441,16 +503,16 @@ const Cars = () => {
       } else if (quantityDifference < 0) {
         // Stok azaltılıyor - transfer sil veya azalt
         const absoluteDifference = Math.abs(quantityDifference);
-        
+
         // Bu ürün için mevcut transferleri getir
         const response = await carTransfersAPI.getByCarId(selectedCar.id);
         const productTransfers = response.data.transfers.filter(t => t.productId === editingStock.productId);
-        
+
         // Transferleri azalt veya sil
         let remainingToReduce = absoluteDifference;
         for (const transfer of productTransfers) {
           if (remainingToReduce <= 0) break;
-          
+
           if (transfer.quantity <= remainingToReduce) {
             // Transferi tamamen sil
             await carTransfersAPI.delete(transfer.id);
@@ -472,7 +534,7 @@ const Cars = () => {
             remainingToReduce = 0;
           }
         }
-        
+
         // Ana stoka geri ekle
         const product = products.find(p => p.id === editingStock.productId);
         if (product) {
@@ -490,12 +552,12 @@ const Cars = () => {
       setSelectedCar(null);
       setEditingStock(null);
       setNewStockQuantity('');
-      
+
       // Refresh data
       fetchData();
       fetchProducts();
       fetchCarStocks();
-      
+
       showSuccess('Stok başarıyla güncellendi');
     } catch (error) {
       console.error('Error updating stock:', error);
@@ -700,16 +762,21 @@ const Cars = () => {
                           setSaleProductId('');
                           setSaleQuantity('');
                         }}
-                        className="inline-flex items-center justify-center gap-2 rounded-lg bg-blue-600 px-3 py-2 text-sm font-medium text-white transition-colors hover:bg-blue-700"
+                        className="inline-flex items-center justify-center gap-2 rounded-lg bg-indigo-600 px-3 py-2 text-sm font-medium text-white transition-colors hover:bg-indigo-700"
                       >
                         <Package className="h-4 w-4" />
                         Araçtan Satış
                       </button>
                       <button
-                        onClick={() => handleShowTransfers(car)}
-                        className="inline-flex items-center justify-center gap-2 rounded-lg border border-purple-200 bg-purple-50 px-3 py-2 text-sm font-medium text-purple-700 transition-colors hover:border-purple-300 hover:bg-purple-100 sm:col-span-2"
+                        onClick={() => {
+                          setSelectedCar(car);
+                          setShowHistoryModal(true);
+                          fetchCarHistory(car.id);
+                        }}
+                        className="inline-flex items-center justify-center gap-2 rounded-lg border border-indigo-200 bg-indigo-50 px-3 py-2 text-sm font-medium text-indigo-700 transition-colors hover:border-indigo-300 hover:bg-indigo-100 sm:col-span-1"
                       >
-                        Transfer Geçmişi
+                        <History className="h-4 w-4" />
+                        Stok Geçmişi
                       </button>
                     </div>
                   </div>
@@ -721,453 +788,564 @@ const Cars = () => {
       </div>
 
       {/* Add Car Modal */}
-      {showAddModal && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
-          <div className="bg-white rounded-lg p-6 w-full max-w-md mx-4">
-            <h2 className="text-lg font-semibold text-gray-900 mb-4">Araç Ekle</h2>
-            
-            {/* Car Plate */}
-            <div className="mb-6">
-              <label className="block text-sm font-medium text-gray-700 mb-2">
-                Plaka *
-              </label>
-              <input
-                type="text"
-                value={carPlate}
-                onChange={(e) => setCarPlate(e.target.value.toUpperCase())}
-                className="w-full px-3 py-2 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
-                placeholder="Plaka girin (örn: 34 ABC 123)"
-                maxLength={10}
-              />
-            </div>
-
-            {/* Actions */}
-            <div className="flex justify-end space-x-3">
-              <button
-                onClick={() => {
-                  setShowAddModal(false);
-                  setCarPlate('');
-                }}
-                className="px-4 py-2 text-gray-600 hover:text-gray-800 transition-colors"
-              >
-                İptal
-              </button>
-              <button
-                onClick={handleAddCar}
-                disabled={isAddingCar}
-                className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-              >
-                {isAddingCar ? 'İşleniyor...' : 'Ekle'}
-              </button>
-            </div>
+      <Modal
+        isOpen={showAddModal}
+        onClose={() => {
+          setShowAddModal(false);
+          setCarPlate('');
+        }}
+        title="Araç Ekle"
+        icon={Plus}
+        footer={
+          <>
+            <button
+              onClick={() => {
+                setShowAddModal(false);
+                setCarPlate('');
+              }}
+              className="px-4 py-2 text-gray-600 hover:text-gray-800 transition-colors"
+            >
+              İptal
+            </button>
+            <button
+              onClick={handleAddCar}
+              disabled={isAddingCar}
+              className="px-4 py-2 bg-indigo-600 text-white rounded-lg hover:bg-indigo-700 transition-colors disabled:opacity-50"
+            >
+              {isAddingCar ? 'Bakılıyor...' : 'Ekle'}
+            </button>
+          </>
+        }
+      >
+        <div className="space-y-4">
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-2">Plaka *</label>
+            <input
+              type="text"
+              value={carPlate}
+              onChange={(e) => setCarPlate(e.target.value.toUpperCase())}
+              className="w-full px-3 py-2 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500"
+              placeholder="Plaka girin (örn: 34 ABC 123)"
+              maxLength={10}
+              autoFocus
+            />
           </div>
         </div>
-      )}
+      </Modal>
 
       {/* Edit Car Modal */}
-      {editingCar && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
-          <div className="bg-white rounded-lg p-6 w-full max-w-md mx-4">
-            <h2 className="text-lg font-semibold text-gray-900 mb-4">Araç Düzenle</h2>
-            
-            {/* Car Plate */}
-            <div className="mb-6">
-              <label className="block text-sm font-medium text-gray-700 mb-2">
-                Plaka *
-              </label>
-              <input
-                type="text"
-                value={carPlate}
-                onChange={(e) => setCarPlate(e.target.value.toUpperCase())}
-                className="w-full px-3 py-2 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
-                placeholder="Plaka girin (örn: 34 ABC 123)"
-                maxLength={10}
-              />
-            </div>
-
-            {/* Actions */}
-            <div className="flex justify-end space-x-3">
-              <button
-                onClick={handleCancelEdit}
-                className="px-4 py-2 text-gray-600 hover:text-gray-800 transition-colors"
-              >
-                İptal
-              </button>
-              <button
-                onClick={handleUpdateCar}
-                disabled={isUpdatingCar}
-                className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-              >
-                {isUpdatingCar ? 'İşleniyor...' : 'Güncelle'}
-              </button>
-            </div>
+      <Modal
+        isOpen={!!editingCar}
+        onClose={handleCancelEdit}
+        title="Araç Düzenle"
+        icon={Edit}
+        footer={
+          <>
+            <button
+              onClick={handleCancelEdit}
+              className="px-4 py-2 text-gray-600 hover:text-gray-800 transition-colors"
+            >
+              İptal
+            </button>
+            <button
+              onClick={handleUpdateCar}
+              disabled={isUpdatingCar}
+              className="px-4 py-2 bg-indigo-600 text-white rounded-lg hover:bg-indigo-700 transition-colors disabled:opacity-50"
+            >
+              {isUpdatingCar ? 'Güncelleniyor...' : 'Güncelle'}
+            </button>
+          </>
+        }
+      >
+        <div className="space-y-4">
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-2">Plaka *</label>
+            <input
+              type="text"
+              value={carPlate}
+              onChange={(e) => setCarPlate(e.target.value.toUpperCase())}
+              className="w-full px-3 py-2 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500"
+              placeholder="Plaka girin (örn: 34 ABC 123)"
+              maxLength={10}
+              autoFocus
+            />
           </div>
         </div>
-      )}
+      </Modal>
 
       {/* Transfer Modal */}
-      {showTransferModal && selectedCar && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
-          <div className="bg-white rounded-lg p-6 w-full max-w-md mx-4">
-            <h2 className="text-lg font-semibold text-gray-900 mb-4">
-              Stok Transfer Et - {selectedCar.plate}
-            </h2>
-            
-            {/* Product Selection */}
-            <div className="mb-4">
-              <label className="block text-sm font-medium text-gray-700 mb-2">
-                Ürün Seçin *
-              </label>
-              <select
-                value={transferProductId}
-                onChange={(e) => setTransferProductId(e.target.value)}
-                className="w-full px-3 py-2 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
-              >
-                <option value="">Ürün seçin...</option>
-                {products.filter(p => p.stock > 0).map((product) => (
-                  <option key={product.id} value={product.id}>
-                    {product.brand} - {product.name} (Stok: {product.stock})
-                  </option>
-                ))}
-              </select>
-            </div>
+      <Modal
+        isOpen={showTransferModal && !!selectedCar}
+        onClose={() => {
+          setShowTransferModal(false);
+          setSelectedCar(null);
+          setTransferProductId('');
+          setTransferQuantity('');
+        }}
+        title="Stok Transfer Et"
+        description={selectedCar?.plate}
+        icon={ArrowRight}
+        footer={
+          <>
+            <button
+              onClick={() => {
+                setShowTransferModal(false);
+                setSelectedCar(null);
+                setTransferProductId('');
+                setTransferQuantity('');
+              }}
+              className="px-4 py-2 text-gray-600 hover:text-gray-800 transition-colors"
+            >
+              İptal
+            </button>
+            <button
+              onClick={handleTransfer}
+              disabled={isTransferring}
+              className="px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 transition-colors disabled:opacity-50"
+            >
+              {isTransferring ? 'Aktarılıyor...' : 'Transfer Et'}
+            </button>
+          </>
+        }
+      >
+        <div className="space-y-4">
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-2">Ürün Seçin *</label>
+            <select
+              value={transferProductId}
+              onChange={(e) => setTransferProductId(e.target.value)}
+              className="w-full px-3 py-2 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500"
+            >
+              <option value="">Ürün seçin...</option>
+              {products.filter(p => p.stock > 0).map((product) => (
+                <option key={product.id} value={product.id}>
+                  {product.brand} - {product.name} (Stok: {product.stock})
+                </option>
+              ))}
+            </select>
+          </div>
 
-            {/* Quantity */}
-            <div className="mb-6">
-              <label className="block text-sm font-medium text-gray-700 mb-2">
-                Miktar *
-              </label>
-              <input
-                type="number"
-                min="1"
-                max={products.find(p => p.id === transferProductId)?.stock || 0}
-                value={transferQuantity}
-                onChange={(e) => {
-                  const value = e.target.value;
-                  if (value === '' || (!isNaN(value) && parseInt(value) >= 0)) {
-                    setTransferQuantity(value);
-                  }
-                }}
-                onKeyDown={(e) => {
-                  // Allow: backspace, delete, tab, escape, enter
-                  if ([8, 9, 27, 13, 46].indexOf(e.keyCode) !== -1 ||
-                      // Allow: Ctrl+A, Ctrl+C, Ctrl+V, Ctrl+X
-                      (e.keyCode === 65 && e.ctrlKey === true) ||
-                      (e.keyCode === 67 && e.ctrlKey === true) ||
-                      (e.keyCode === 86 && e.ctrlKey === true) ||
-                      (e.keyCode === 88 && e.ctrlKey === true) ||
-                      // Allow: home, end, left, right
-                      (e.keyCode >= 35 && e.keyCode <= 39)) {
-                    return;
-                  }
-                  // Ensure that it is a number and stop the keypress
-                  if ((e.shiftKey || (e.keyCode < 48 || e.keyCode > 57)) && (e.keyCode < 96 || e.keyCode > 105)) {
-                    e.preventDefault();
-                  }
-                }}
-                className="w-full px-3 py-2 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
-                placeholder="Miktar girin..."
-              />
-              {transferProductId && (
-                <p className="text-sm text-gray-500 mt-1">
-                  Mevcut stok: {products.find(p => p.id === transferProductId)?.stock || 0}
-                </p>
-              )}
-            </div>
-
-            {/* Actions */}
-            <div className="flex justify-end space-x-3">
-              <button
-                onClick={() => {
-                  setShowTransferModal(false);
-                  setSelectedCar(null);
-                  setTransferProductId('');
-                  setTransferQuantity('');
-                }}
-                className="px-4 py-2 text-gray-600 hover:text-gray-800 transition-colors"
-              >
-                İptal
-              </button>
-              <button
-                onClick={handleTransfer}
-                disabled={isTransferring}
-                className="px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-              >
-                {isTransferring ? 'İşleniyor...' : 'Transfer Et'}
-              </button>
-            </div>
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-2">Miktar *</label>
+            <input
+              type="number"
+              min="1"
+              max={products.find(p => p.id === transferProductId)?.stock || 0}
+              value={transferQuantity}
+              onChange={(e) => setTransferQuantity(e.target.value)}
+              className="w-full px-3 py-2 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500"
+              placeholder="Miktar girin..."
+            />
+            {transferProductId && (
+              <p className="text-xs text-gray-500 mt-1">
+                Mevcut stok: {products.find(p => p.id === transferProductId)?.stock || 0}
+              </p>
+            )}
           </div>
         </div>
-      )}
+      </Modal>
 
       {/* Transfers List Modal */}
-      {showTransfers && selectedCar && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
-          <div className="bg-white rounded-lg p-6 w-full max-w-4xl mx-4 max-h-[80vh] overflow-hidden flex flex-col">
-            <div className="flex items-center justify-between mb-4">
-              <h2 className="text-lg font-semibold text-gray-900">
-                Transferler - {selectedCar.plate}
-              </h2>
-              <button
-                onClick={() => {
-                  setShowTransfers(false);
-                  setSelectedCar(null);
-                  setTransfers([]);
-                }}
-                className="p-2 text-gray-400 hover:text-gray-600"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-
-            <div className="flex-1 overflow-y-auto">
-              {transfers.length > 0 ? (
-                <div className="space-y-3">
-                  {transfers.map((transfer) => (
-                    <div
-                      key={transfer.id}
-                      className="bg-gray-50 border border-gray-200 rounded-lg p-4"
-                    >
-                      <div className="flex items-center justify-between">
-                        <div className="flex-1">
-                          <div className="flex items-center space-x-3">
-                            <ArrowRight className="w-5 h-5 text-green-600" />
-                            <div>
-                              <h3 className="font-semibold text-gray-900">
-                                {transfer.productBrand} - {transfer.productName}
-                              </h3>
-                              <p className="text-sm text-gray-600">
-                                Miktar: {transfer.quantity} | 
-                                Tarih: {new Date(transfer.transferDate).toLocaleDateString('tr-TR')}
-                              </p>
-                              {transfer.notes && (
-                                <p className="text-sm text-gray-500 mt-1">
-                                  Not: {transfer.notes}
-                                </p>
-                              )}
+      <Modal
+        isOpen={showTransfers && !!selectedCar}
+        onClose={() => {
+          setShowTransfers(false);
+          setSelectedCar(null);
+          setTransfers([]);
+        }}
+        title="Transfer Geçmişi"
+        description={selectedCar?.plate}
+        icon={History}
+        maxWidth="4xl"
+      >
+        <div className="flex flex-col max-h-[60vh]">
+          <div className="flex-1 overflow-y-auto pr-1">
+            {transfers.length > 0 ? (
+              <div className="space-y-3">
+                {transfers.map((transfer) => (
+                  <div
+                    key={transfer.id}
+                    className="bg-gray-50 border border-gray-200 rounded-xl p-4 transition-hover hover:border-indigo-100"
+                  >
+                    <div className="flex items-center justify-between">
+                      <div className="flex-1">
+                        <div className="flex items-center space-x-3">
+                          <div className={`p-2 rounded-lg ${transfer.quantity > 0 ? 'bg-green-100 text-green-600' : 'bg-amber-100 text-amber-600'}`}>
+                            <ArrowRight className={`w-5 h-5 ${transfer.quantity < 0 ? 'rotate-180' : ''}`} />
+                          </div>
+                          <div>
+                            <h3 className="font-semibold text-gray-900">
+                              {transfer.productBrand} - {transfer.productName}
+                            </h3>
+                            <div className="flex items-center gap-2 text-sm text-gray-600">
+                              <span className="font-medium">Adet: {transfer.quantity}</span>
+                              <span>•</span>
+                              <span>{new Date(transfer.transferDate).toLocaleDateString('tr-TR')}</span>
                             </div>
+                            {transfer.notes && (
+                              <p className="text-xs text-gray-500 mt-1 italic">
+                                "{transfer.notes}"
+                              </p>
+                            )}
                           </div>
                         </div>
-                        <button
-                          onClick={() => handleDeleteTransfer(transfer.id)}
-                          disabled={isDeletingTransfer === transfer.id}
-                          className="p-2 text-gray-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-                        >
-                          <Trash2 className="w-4 h-4" />
-                        </button>
                       </div>
+                      <button
+                        onClick={() => handleDeleteTransfer(transfer.id)}
+                        disabled={isDeletingTransfer === transfer.id}
+                        className="p-2 text-gray-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
                     </div>
-                  ))}
-                </div>
-              ) : (
-                <div className="text-center py-8 text-gray-500">
-                  <Package className="w-12 h-12 mx-auto mb-4 text-gray-300" />
-                  <p>Henüz transfer yapılmamış</p>
-                </div>
-              )}
-            </div>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <div className="text-center py-12 text-gray-500">
+                <Package className="w-12 h-12 mx-auto mb-4 text-gray-200" />
+                <p className="text-lg font-medium text-gray-400">Henüz transfer yapılmamış</p>
+              </div>
+            )}
           </div>
         </div>
-      )}
+      </Modal>
 
       {/* Edit Stock Modal */}
-      {showEditStockModal && selectedCar && editingStock && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
-          <div className="bg-white rounded-lg p-6 w-full max-w-md mx-4">
-            <h2 className="text-lg font-semibold text-gray-900 mb-4">
-              Stok Düzenle - {selectedCar.plate}
-            </h2>
-            
-            {/* Product Info */}
-            <div className="mb-4 p-3 bg-gray-50 rounded-lg">
-              <p className="font-medium text-gray-900">{editingStock.productBrand} - {editingStock.productName}</p>
-              <p className="text-sm text-gray-600">Mevcut miktar: {editingStock.quantity} adet</p>
-            </div>
+      <Modal
+        isOpen={showEditStockModal && !!selectedCar && !!editingStock}
+        onClose={() => {
+          setShowEditStockModal(false);
+          setSelectedCar(null);
+          setEditingStock(null);
+          setNewStockQuantity('');
+        }}
+        title="Stok Düzenle"
+        description={selectedCar?.plate}
+        icon={Edit}
+        footer={
+          <>
+            <button
+              onClick={() => {
+                setShowEditStockModal(false);
+                setSelectedCar(null);
+                setEditingStock(null);
+                setNewStockQuantity('');
+              }}
+              className="px-4 py-2 text-gray-600 hover:text-gray-800 transition-colors"
+            >
+              İptal
+            </button>
+            <button
+              onClick={handleUpdateStock}
+              disabled={isUpdatingStock}
+              className="px-4 py-2 bg-indigo-600 text-white rounded-lg hover:bg-indigo-700 transition-colors disabled:opacity-50"
+            >
+              {isUpdatingStock ? 'Güncelleniyor...' : 'Güncelle'}
+            </button>
+          </>
+        }
+      >
+        <div className="space-y-4">
+          <div className="p-3 bg-indigo-50 rounded-lg border border-indigo-100">
+            <p className="font-semibold text-indigo-900">{editingStock?.productBrand} - {editingStock?.productName}</p>
+            <p className="text-sm text-indigo-600 font-medium">Mevcut miktar: {editingStock?.quantity} adet</p>
+          </div>
 
-            {/* New Quantity */}
-            <div className="mb-6">
-              <label className="block text-sm font-medium text-gray-700 mb-2">
-                Yeni Miktar *
-              </label>
-              <input
-                type="number"
-                min="0"
-                value={newStockQuantity}
-                onChange={(e) => {
-                  const value = e.target.value;
-                  if (value === '' || (!isNaN(value) && parseInt(value) >= 0)) {
-                    setNewStockQuantity(value);
-                  }
-                }}
-                onKeyDown={(e) => {
-                  // Allow: backspace, delete, tab, escape, enter
-                  if ([8, 9, 27, 13, 46].indexOf(e.keyCode) !== -1 ||
-                      // Allow: Ctrl+A, Ctrl+C, Ctrl+V, Ctrl+X
-                      (e.keyCode === 65 && e.ctrlKey === true) ||
-                      (e.keyCode === 67 && e.ctrlKey === true) ||
-                      (e.keyCode === 86 && e.ctrlKey === true) ||
-                      (e.keyCode === 88 && e.ctrlKey === true) ||
-                      // Allow: home, end, left, right
-                      (e.keyCode >= 35 && e.keyCode <= 39)) {
-                    return;
-                  }
-                  // Ensure that it is a number and stop the keypress
-                  if ((e.shiftKey || (e.keyCode < 48 || e.keyCode > 57)) && (e.keyCode < 96 || e.keyCode > 105)) {
-                    e.preventDefault();
-                  }
-                }}
-                className="w-full px-3 py-2 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
-                placeholder="Yeni miktar girin..."
-              />
-              <p className="text-sm text-gray-500 mt-1">
-                {parseInt(newStockQuantity) > editingStock.quantity 
-                  ? `+${parseInt(newStockQuantity) - editingStock.quantity} adet eklenecek`
-                  : parseInt(newStockQuantity) < editingStock.quantity
-                  ? `${editingStock.quantity - parseInt(newStockQuantity)} adet ana stoka geri eklenecek`
-                  : 'Miktar değişmeyecek'
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-2">Yeni Miktar *</label>
+            <input
+              type="number"
+              min="0"
+              value={newStockQuantity}
+              onChange={(e) => setNewStockQuantity(e.target.value)}
+              className="w-full px-3 py-2 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500"
+              placeholder="Yeni miktar girin..."
+              autoFocus
+            />
+            {newStockQuantity !== '' && (
+              <p className="text-xs text-gray-500 mt-2 font-medium">
+                {parseInt(newStockQuantity) > (editingStock?.quantity || 0)
+                  ? `+${parseInt(newStockQuantity) - (editingStock?.quantity || 0)} adet eklenecek`
+                  : parseInt(newStockQuantity) < (editingStock?.quantity || 0)
+                    ? `${(editingStock?.quantity || 0) - parseInt(newStockQuantity)} adet ana stoka geri eklenecek`
+                    : 'Miktar değişmeyecek'
                 }
               </p>
-            </div>
-
-            {/* Actions */}
-            <div className="flex justify-end space-x-3">
-              <button
-                onClick={() => {
-                  setShowEditStockModal(false);
-                  setSelectedCar(null);
-                  setEditingStock(null);
-                  setNewStockQuantity('');
-                }}
-                className="px-4 py-2 text-gray-600 hover:text-gray-800 transition-colors"
-              >
-                İptal
-              </button>
-              <button
-                onClick={handleUpdateStock}
-                disabled={isUpdatingStock}
-                className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-              >
-                {isUpdatingStock ? 'İşleniyor...' : 'Güncelle'}
-              </button>
-            </div>
+            )}
           </div>
         </div>
-      )}
+      </Modal>
 
       {/* Car Sales Modal */}
-      {showSalesModal && selectedCar && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
-          <div className="bg-white rounded-lg p-6 w-full max-w-md mx-4">
-            <h2 className="text-lg font-semibold text-gray-900 mb-4">
-              Araçtan Satış Yap - {selectedCar.plate}
-            </h2>
-
-            {/* Product Selection from car stock */}
-            <div className="mb-4">
-              <label className="block text-sm font-medium text-gray-700 mb-2">Ürün Seçin *</label>
-              <select
-                value={saleProductId}
-                onChange={(e) => setSaleProductId(e.target.value)}
-                className="w-full px-3 py-2 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
-              >
-                <option value="">Ürün seçin...</option>
-                {(carStocks[selectedCar.id] || []).map((stock) => (
-                  <option key={stock.productId} value={stock.productId}>
-                    {stock.productBrand} - {stock.productName} (Araç stok: {stock.quantity})
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            {/* Quantity */}
-            <div className="mb-4">
-              <label className="block text-sm font-medium text-gray-700 mb-2">Miktar *</label>
-              <input
-                type="number"
-                min="1"
-                value={saleQuantity}
-                onChange={(e) => setSaleQuantity(e.target.value)}
-                className="w-full px-3 py-2 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
-                placeholder="Miktar girin"
-              />
-            </div>
-
-            {/* Auto price info */}
-            <div className="mb-6">
-              <label className="block text-sm font-medium text-gray-700 mb-1">Birim Fiyat (₺)</label>
-              <p className="text-sm text-gray-700 bg-gray-50 border border-gray-200 rounded px-3 py-2">
-                {(() => {
-                  const p = products.find(pr => pr.id === saleProductId);
-                  return p ? Number(p.price || 0).toLocaleString('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : '-';
-                })()}
-              </p>
-            </div>
-
-            {/* Actions */}
-            <div className="flex justify-end space-x-3">
-              <button
-                onClick={() => { setShowSalesModal(false); setSelectedCar(null); setSaleProductId(''); setSaleQuantity(''); }}
-                className="px-4 py-2 text-gray-600 hover:text-gray-800 transition-colors"
-              >
-                İptal
-              </button>
-              <button
-                onClick={async () => {
-                  if (isSavingSale) return;
-                  try {
-                    setIsSavingSale(true);
-                    const quantity = parseInt(saleQuantity);
-                    if (!saleProductId || !quantity || quantity <= 0 || isNaN(quantity)) {
-                      showError('Lütfen ürün ve geçerli miktar girin');
-                      return;
-                    }
-                    const product = products.find(pr => pr.id === saleProductId);
-                    const unitPrice = product ? parseFloat(product.price || 0) : 0;
-                    if (!unitPrice || isNaN(unitPrice) || unitPrice <= 0) {
-                      showError('Ürün fiyatı bulunamadı veya geçersiz');
-                      return;
-                    }
-                    const carStockForProduct = (carStocks[selectedCar.id] || []).find(s => s.productId === saleProductId);
-                    if (!carStockForProduct || quantity > carStockForProduct.quantity) {
-                      showError(`Araçta yeterli stok yok. Mevcut: ${carStockForProduct?.quantity || 0}`);
-                      return;
-                    }
-
-                    const totalPrice = unitPrice * quantity;
-                    await carSalesAPI.create({
-                      carId: selectedCar.id,
-                      productId: saleProductId,
-                      quantity,
-                      unitPrice,
-                      totalPrice,
-                      notes: ''
-                    });
-
-                    // No need to change main warehouse stock; it was moved on transfer. Just refresh car stocks.
-                    setShowSalesModal(false);
-                    setSelectedCar(null);
-                    setSaleProductId('');
-                    setSaleQuantity('');
-
-                    // Refresh UI
-                    await fetchCarStocks();
-                    showSuccess('Satış başarıyla kaydedildi');
-                  } catch (error) {
-                    console.error('Car sale error:', error);
-                    showError('Satış yapılırken hata oluştu');
-                  } finally {
-                    setIsSavingSale(false);
+      <Modal
+        isOpen={showSalesModal && !!selectedCar}
+        onClose={() => {
+          setShowSalesModal(false);
+          setSelectedCar(null);
+          setSaleProductId('');
+          setSaleQuantity('');
+        }}
+        title="Araçtan Satış Yap"
+        description={selectedCar?.plate}
+        icon={Package}
+        footer={
+          <>
+            <button
+              onClick={() => {
+                setShowSalesModal(false);
+                setSelectedCar(null);
+                setSaleProductId('');
+                setSaleQuantity('');
+              }}
+              className="px-4 py-2 text-gray-600 hover:text-gray-800 transition-colors"
+            >
+              İptal
+            </button>
+            <button
+              onClick={async () => {
+                if (isSavingSale) return;
+                try {
+                  setIsSavingSale(true);
+                  const quantity = parseInt(saleQuantity);
+                  if (!saleProductId || !quantity || quantity <= 0 || isNaN(quantity)) {
+                    showError('Lütfen ürün ve geçerli miktar girin');
+                    return;
                   }
-                }}
-                disabled={isSavingSale}
-                className="px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-              >
-                {isSavingSale ? 'İşleniyor...' : 'Satışı Kaydet'}
-              </button>
-            </div>
+                  const product = products.find(pr => pr.id === saleProductId);
+                  const unitPrice = product ? parseFloat(product.price || 0) : 0;
+                  if (!unitPrice || isNaN(unitPrice) || unitPrice <= 0) {
+                    showError('Ürün fiyatı bulunamadı veya geçersiz');
+                    return;
+                  }
+                  const carStockForProduct = (carStocks[selectedCar.id] || []).find(s => s.productId === saleProductId);
+                  if (!carStockForProduct || quantity > carStockForProduct.quantity) {
+                    showError(`Araçta yeterli stok yok. Mevcut: ${carStockForProduct?.quantity || 0}`);
+                    return;
+                  }
+
+                  const totalPrice = unitPrice * quantity;
+                  await carSalesAPI.create({
+                    carId: selectedCar.id,
+                    productId: saleProductId,
+                    quantity,
+                    unitPrice,
+                    totalPrice,
+                    notes: ''
+                  });
+
+                  setShowSalesModal(false);
+                  setSelectedCar(null);
+                  setSaleProductId('');
+                  setSaleQuantity('');
+                  await fetchCarStocks();
+                  showSuccess('Satış başarıyla kaydedildi');
+                } catch (error) {
+                  console.error('Car sale error:', error);
+                  showError('Satış yapılırken hata oluştu');
+                } finally {
+                  setIsSavingSale(false);
+                }
+              }}
+              disabled={isSavingSale}
+              className="px-4 py-2 bg-indigo-600 text-white rounded-lg hover:bg-indigo-700 transition-colors disabled:opacity-50"
+            >
+              {isSavingSale ? 'Kaydediliyor...' : 'Satışı Kaydet'}
+            </button>
+          </>
+        }
+      >
+        <div className="space-y-4">
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-2">Ürün Seçin *</label>
+            <select
+              value={saleProductId}
+              onChange={(e) => setSaleProductId(e.target.value)}
+              className="w-full px-3 py-2 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500"
+            >
+              <option value="">Ürün seçin...</option>
+              {(carStocks[selectedCar?.id] || []).map((stock) => (
+                <option key={stock.productId} value={stock.productId}>
+                  {stock.productBrand} - {stock.productName} (Araç stok: {stock.quantity})
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-2">Miktar *</label>
+            <input
+              type="number"
+              min="1"
+              value={saleQuantity}
+              onChange={(e) => setSaleQuantity(e.target.value)}
+              className="w-full px-3 py-2 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500"
+              placeholder="Miktar girin"
+            />
+          </div>
+
+          <div className="p-3 bg-gray-50 rounded-lg border border-gray-100">
+            <label className="block text-xs font-semibold text-gray-500 uppercase mb-1">Birim Fiyat (₺)</label>
+            <p className="text-lg font-bold text-gray-900">
+              {(() => {
+                const p = products.find(pr => pr.id === saleProductId);
+                return p ? Number(p.price || 0).toLocaleString('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : '0,00';
+              })()}
+            </p>
           </div>
         </div>
-      )}
+      </Modal>
+
+      {/* Stock History Modal */}
+      <Modal
+        isOpen={showHistoryModal && !!selectedCar}
+        onClose={() => {
+          setShowHistoryModal(false);
+          setSelectedCar(null);
+          setCarHistory([]);
+        }}
+        title="Araç Stok Geçmişi"
+        description={selectedCar?.plate}
+        icon={History}
+        maxWidth="5xl"
+        footer={
+          <button
+            onClick={() => { setShowHistoryModal(false); setSelectedCar(null); setCarHistory([]); setHistoryTab('all'); }}
+            className="px-6 py-2.5 bg-gray-100 text-gray-700 font-medium rounded-lg hover:bg-gray-200 transition-colors"
+          >
+            Kapat
+          </button>
+        }
+      >
+        <div className="flex flex-col max-h-[70vh]">
+          {/* Tabs */}
+          <div className="flex items-center gap-1 mb-6 p-1 bg-gray-100/50 rounded-xl w-fit">
+            <button
+              onClick={() => setHistoryTab('all')}
+              className={`px-4 py-2 text-sm font-semibold rounded-lg transition-all ${historyTab === 'all'
+                ? 'bg-white text-indigo-600 shadow-sm'
+                : 'text-gray-500 hover:text-gray-700 hover:bg-white/50'
+                }`}
+            >
+              Tüm Hareketler
+            </button>
+            <button
+              onClick={() => setHistoryTab('in')}
+              className={`px-4 py-2 text-sm font-semibold rounded-lg transition-all ${historyTab === 'in'
+                ? 'bg-white text-green-600 shadow-sm'
+                : 'text-gray-500 hover:text-gray-700 hover:bg-white/50'
+                }`}
+            >
+              Gelen Stok
+            </button>
+            <button
+              onClick={() => setHistoryTab('out')}
+              className={`px-4 py-2 text-sm font-semibold rounded-lg transition-all ${historyTab === 'out'
+                ? 'bg-white text-red-600 shadow-sm'
+                : 'text-gray-500 hover:text-gray-700 hover:bg-white/50'
+                }`}
+            >
+              Çıkan Stok
+            </button>
+          </div>
+
+          <div className="flex-1 overflow-y-auto custom-scrollbar pr-1">
+            {loadingHistory ? (
+              <div className="flex flex-col items-center justify-center py-12 text-gray-500">
+                <div className="animate-spin rounded-full h-10 w-10 border-b-2 border-indigo-600 mb-4"></div>
+                <p>Veriler yükleniyor...</p>
+              </div>
+            ) : (
+              (() => {
+                const filteredHistory = carHistory.filter(item => {
+                  if (historyTab === 'all') return true;
+                  if (historyTab === 'in') return item.quantity > 0;
+                  if (historyTab === 'out') return item.quantity < 0;
+                  return true;
+                });
+
+                if (filteredHistory.length === 0) {
+                  return (
+                    <div className="flex flex-col items-center justify-center py-12 text-gray-400">
+                      <History className="h-12 w-12 mb-4 text-gray-200" />
+                      <p>Bu kategoride henüz bir hareket bulunmuyor.</p>
+                    </div>
+                  );
+                }
+
+                return (
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-left">
+                      <thead className="sticky top-0 bg-gray-50 z-10">
+                        <tr>
+                          <th className="px-4 py-3 text-xs font-semibold uppercase tracking-wider text-gray-500">Tarih</th>
+                          <th className="px-4 py-3 text-xs font-semibold uppercase tracking-wider text-gray-500">İşlem</th>
+                          <th className="px-4 py-3 text-xs font-semibold uppercase tracking-wider text-gray-500">Ürün</th>
+                          <th className="px-4 py-3 text-xs font-semibold uppercase tracking-wider text-gray-500 text-center">Stok Değişimi</th>
+                          <th className="px-4 py-3 text-xs font-semibold uppercase tracking-wider text-gray-500 text-right">Miktar</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-gray-100">
+                        {filteredHistory.map((item) => (
+                          <tr key={item.id} className="hover:bg-gray-50 transition-colors">
+                            <td className="px-4 py-4 whitespace-nowrap">
+                              <div className="flex flex-col text-xs">
+                                <span className="font-medium text-gray-900">{new Date(item.date).toLocaleDateString('tr-TR')}</span>
+                                <span className="text-gray-500">{new Date(item.date).toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' })}</span>
+                              </div>
+                            </td>
+                            <td className="px-4 py-4 whitespace-nowrap">
+                              <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-tight ${item.typeKey === 'transfer_in' ? 'bg-green-100 text-green-800' :
+                                item.typeKey === 'sale' ? 'bg-blue-100 text-blue-800' :
+                                  'bg-amber-100 text-amber-800'
+                                }`}>
+                                {item.type}
+                              </span>
+                            </td>
+                            <td className="px-4 py-4">
+                              <div className="flex flex-col">
+                                <span className="text-sm font-semibold text-gray-900">{item.productBrand}</span>
+                                <span className="text-xs text-gray-600">{item.productName}</span>
+                              </div>
+                            </td>
+                            <td className="px-4 py-4 whitespace-nowrap text-center">
+                              <div className="flex items-center justify-center gap-2">
+                                <span className="text-xs text-gray-400 font-medium">{item.prevBalance}</span>
+                                <ArrowRight className="w-3 h-3 text-gray-300" />
+                                <span className="text-sm font-bold text-gray-700">{item.newBalance}</span>
+                              </div>
+                            </td>
+                            <td className="px-4 py-4 whitespace-nowrap text-right">
+                              <div className="flex items-center justify-end gap-3">
+                                <span className={`text-sm font-bold ${item.quantity > 0 ? 'text-green-600' : 'text-red-600'}`}>
+                                  {item.quantity > 0 ? '+' : ''}{item.quantity}
+                                </span>
+                                <button
+                                  onClick={() => {
+                                    if (item.typeKey === 'sale') {
+                                      handleDeleteSale(item.id);
+                                    } else {
+                                      handleDeleteTransfer(item.id);
+                                    }
+                                  }}
+                                  className="p-1 text-gray-300 hover:text-red-600 hover:bg-red-50 rounded transition-colors"
+                                  title="Sil"
+                                >
+                                  <Trash2 className="h-4 w-4" />
+                                </button>
+                              </div>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                );
+              })()
+            )}
+          </div>
+        </div>
+      </Modal>
     </div>
   );
 };

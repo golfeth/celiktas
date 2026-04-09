@@ -6,6 +6,7 @@ import {
   ArrowLeft,
   Package,
   ShoppingCart,
+  ArrowRight,
   TrendingUp,
   Calendar,
   Edit,
@@ -972,11 +973,12 @@ const ProductDetail = () => {
                 <thead className="bg-gray-50">
                   <tr className="border-b border-gray-200">
                     <th className="px-3 py-2 text-left text-xs font-semibold text-gray-700 uppercase tracking-wider" style={{ width: '15%' }}>Tarih</th>
-                    <th className="px-3 py-2 text-left text-xs font-semibold text-gray-700 uppercase tracking-wider" style={{ width: '20%' }}>Tür</th>
-                    <th className="px-3 py-2 text-center text-xs font-semibold text-gray-700 uppercase tracking-wider" style={{ width: '10%' }}>Miktar</th>
+                    <th className="px-3 py-2 text-left text-xs font-semibold text-gray-700 uppercase tracking-wider" style={{ width: '15%' }}>Tür</th>
+                    <th className="px-3 py-2 text-center text-xs font-semibold text-gray-700 uppercase tracking-wider" style={{ width: '15%' }}>Stok Değişimi</th>
+                    <th className="px-3 py-2 text-right text-xs font-semibold text-gray-700 uppercase tracking-wider" style={{ width: '10%' }}>Miktar</th>
                     <th className="px-3 py-2 text-right text-xs font-semibold text-gray-700 uppercase tracking-wider" style={{ width: '15%' }}>Birim Fiyat</th>
                     <th className="px-3 py-2 text-right text-xs font-semibold text-gray-700 uppercase tracking-wider" style={{ width: '15%' }}>Toplam</th>
-                    <th className="px-3 py-2 text-center text-xs font-semibold text-gray-700 uppercase tracking-wider" style={{ width: '25%' }}>İşlemler</th>
+                    <th className="px-3 py-2 text-center text-xs font-semibold text-gray-700 uppercase tracking-wider" style={{ width: '15%' }}>İşlemler</th>
                   </tr>
                 </thead>
                 <tbody className="bg-white divide-y divide-gray-200">
@@ -987,7 +989,7 @@ const ProductDetail = () => {
                         id: `sale-${sale.id}`,
                         type: sale.car_id ? 'car_sale' : 'sale',
                         date: new Date(sale.sale_date),
-                        quantity: sale.quantity,
+                        quantity: -Math.abs(sale.quantity),
                         unitPrice: parseFloat(sale.unit_price || sale.unitPrice),
                         totalPrice: parseFloat(sale.total_price || sale.totalPrice),
                         carId: sale.car_id,
@@ -997,7 +999,7 @@ const ProductDetail = () => {
                         id: `movement-${movement.id}`,
                         type: 'movement',
                         date: new Date(movement.created_at),
-                        quantity: movement.quantity,
+                        quantity: movement.movement_type === 'in' ? Math.abs(movement.quantity) : -Math.abs(movement.quantity),
                         movementType: movement.movement_type,
                         referenceType: movement.reference_type,
                         notes: movement.notes,
@@ -1005,9 +1007,23 @@ const ProductDetail = () => {
                       }))
                     ];
 
-                    // Show all movements including 'out' movements for manual stock adjustments
+                    // Sort by date descending (newest first)
+                    combinedData.sort((a, b) => b.date - a.date);
 
-                    // Sort by date descending
+                    // Calculate running balance BACKWARDS from current stock
+                    let currentBalance = parseFloat(product?.stock || 0);
+                    combinedData = combinedData.map(item => {
+                      const newBalance = currentBalance;
+                      // Warehouse moves: direct sales and stock movements (transfers, manual)
+                      // Car sales don't affect WAREHOUSE stock balance again (already handled by transfers)
+                      const affectsWarehouse = item.type !== 'car_sale';
+                      const change = affectsWarehouse ? item.quantity : 0;
+                      const prevBalance = newBalance - change;
+                      currentBalance = prevBalance;
+                      return { ...item, prevBalance, newBalance };
+                    });
+
+                    // Sort by date descending for UI
                     combinedData.sort((a, b) => b.date - a.date);
 
                     if (combinedData.length > 0) {
@@ -1037,6 +1053,10 @@ const ProductDetail = () => {
                                   </div>
                                 )}
                               </div>
+                            ) : item.referenceType === 'car_transfer' ? (
+                              <span className="inline-flex px-2 py-1 text-xs font-semibold rounded-full bg-purple-100 text-purple-800">
+                                Araç Transferi
+                              </span>
                             ) : (
                               <span className={`inline-flex px-2 py-1 text-xs font-semibold rounded-full ${item.movementType === 'in'
                                 ? 'bg-blue-100 text-blue-800'
@@ -1055,8 +1075,15 @@ const ProductDetail = () => {
                             )}
                           </td>
                           <td className="px-3 py-2 whitespace-nowrap text-center">
-                            <span className="text-sm font-semibold text-gray-900">
-                              {item.quantity}
+                            <div className="flex items-center justify-center gap-2">
+                              <span className="text-xs text-gray-400 font-medium">{item.prevBalance}</span>
+                              <ArrowRight className="w-3 h-3 text-gray-300" />
+                              <span className="text-sm font-bold text-gray-700">{item.newBalance}</span>
+                            </div>
+                          </td>
+                          <td className="px-3 py-2 whitespace-nowrap text-right">
+                            <span className={`text-sm font-bold ${item.quantity > 0 ? 'text-green-600' : 'text-red-600'}`}>
+                              {item.quantity > 0 ? '+' : ''}{item.quantity}
                             </span>
                           </td>
                           <td className="px-3 py-2 whitespace-nowrap text-right">
