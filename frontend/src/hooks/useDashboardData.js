@@ -79,10 +79,13 @@ const useDashboardData = (userRole, showError) => {
     });
 
     const [loading, setLoading] = useState(true);
+    const [refreshing, setRefreshing] = useState(false);
+    const [adminDataLoading, setAdminDataLoading] = useState(false);
 
     // Admin dashboard için özel veri çekme fonksiyonu
     const fetchAdminDashboardData = useCallback(async (startDate, endDate) => {
         try {
+            setAdminDataLoading(true);
             const dashboardResponse = await dashboardAPI.getDashboardSummary({
                 startDate: startDate,
                 endDate: endDate
@@ -224,11 +227,14 @@ const useDashboardData = (userRole, showError) => {
                 }
             });
             setServiceData({ income: [], expenses: [] });
+        } finally {
+            setAdminDataLoading(false);
         }
     }, [showError]);
 
     const fetchDashboardData = useCallback(async (startDate, endDate) => {
         try {
+            setRefreshing(true);
             setLoading(true);
 
             // Fetch all stats in parallel for faster loading
@@ -294,6 +300,8 @@ const useDashboardData = (userRole, showError) => {
             console.error('Dashboard data error:', error);
         } finally {
             setLoading(false);
+            // Small delay before removing refreshing to let animation complete
+            setTimeout(() => setRefreshing(false), 300);
         }
     }, [userRole, fetchAdminDashboardData]);
 
@@ -345,6 +353,8 @@ const useDashboardData = (userRole, showError) => {
         dashboardData,
         serviceData,
         loading,
+        refreshing,
+        adminDataLoading,
         fetchDashboardData,
         fetchAdminDashboardData,
         saveFinancialSummaryForDate
