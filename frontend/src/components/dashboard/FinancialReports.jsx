@@ -3,7 +3,7 @@ import React, { useState, useMemo } from 'react';
 const FinancialReports = ({ dashboardData, dateFilter, adminDataLoading }) => {
     // Skeleton loader component
     const SkeletonField = ({ width = "w-24", height = "h-6" }) => (
-        <div className={`${width} ${height} bg-gray-200 animate-pulse rounded-md inline-block`}></div>
+        <span className={`inline-block ${width} ${height} bg-gray-200 animate-pulse rounded-md`}></span>
     );
 
     // Active tab state

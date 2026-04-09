@@ -24,7 +24,7 @@ const DashboardAdminOverview = ({
 
     // Skeleton loader component for numbers
     const SkeletonField = ({ width = "w-24", height = "h-8" }) => (
-        <div className={`${width} ${height} bg-gray-200 animate-pulse rounded-md`}></div>
+        <span className={`inline-block ${width} ${height} bg-gray-200 animate-pulse rounded-md`}></span>
     );
 
     // Use cashExpenses from dashboardData with memoization

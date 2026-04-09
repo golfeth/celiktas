@@ -1,141 +1,141 @@
-import { dashboardAPI } from '../utils/api';
+import { supabase } from '../config/supabase';
+import { dashboardService } from './dashboardService';
 
-/**
- * Fetches service data (income and expenses) for a given date range
- * Using existing dashboard API endpoints
- * @param {Object} params - Query parameters
- * @param {Date} params.startDate - Start date
- * @param {Date} params.endDate - End date
- * @returns {Promise<Object>} Service data with income and expenses arrays
- */
-export const getServiceData = async (params) => {
-    try {
-        const response = await dashboardAPI.getDashboardSummary({
-            startDate: params.startDate,
-            endDate: params.endDate
-        });
-        
-        const serviceData = response.data?.serviceData || { income: [], expenses: [] };
-        return {
-            success: true,
-            data: {
-                income: (serviceData.income || []).map(item => ({
-                    id: item.id,
-                    name: item.name || '',
-                    amount: parseFloat(item.amount || 0)
-                })),
-                expenses: (serviceData.expenses || []).map(item => ({
-                    id: item.id,
-                    name: item.name || '',
-                    amount: parseFloat(item.amount || 0)
-                }))
+export const serviceDataService = {
+    // Fetches service data (income and expenses) for a given date range
+    getServiceData: async (params) => {
+        try {
+            const startDateStr = params.startDate.toISOString().split('T')[0];
+            const endDateStr = params.endDate.toISOString().split('T')[0];
+
+            const { data, error } = await supabase
+                .from('service_transactions')
+                .select('*')
+                .gte('date', startDateStr)
+                .lte('date', endDateStr)
+                .order('date', { ascending: false });
+
+            if (error) throw error;
+
+            const income = (data || []).filter(t => t.type === 'income').map(item => ({
+                id: item.id,
+                name: item.name || '',
+                amount: parseFloat(item.amount || 0),
+                description: item.description,
+                date: item.date
+            }));
+
+            const expenses = (data || []).filter(t => t.type === 'expense').map(item => ({
+                id: item.id,
+                name: item.name || '',
+                amount: parseFloat(item.amount || 0),
+                description: item.description,
+                date: item.date
+            }));
+
+            return {
+                success: true,
+                data: { income, expenses }
+            };
+        } catch (error) {
+            console.error('Get service data error:', error);
+            return {
+                success: false,
+                error: error.message,
+                data: { income: [], expenses: [] }
+            };
+        }
+    },
+
+    saveServiceData: async (payload) => {
+        try {
+            const { income, expenses, removed, date } = payload;
+            const { data: { user } } = await supabase.auth.getUser();
+
+            const operations = [];
+
+            // Delete removed items
+            if (removed && removed.length > 0) {
+                operations.push(supabase.from('service_transactions').delete().in('id', removed));
             }
-        };
-    } catch (error) {
-        console.error('Get service data error:', error);
-        return {
-            success: false,
-            error: error.response?.data?.message || error.message,
-            data: { income: [], expenses: [] }
-        };
-    }
-};
 
-/**
- * Saves service data (income and expenses)
- * Uses existing dashboard API saveServiceData endpoint
- * @param {Object} payload - Payload containing income, expenses, removed items, and date
- * @param {Array} payload.income - Income items array
- * @param {Array} payload.expenses - Expense items array
- * @param {Array} payload.removed - IDs of removed items
- * @param {string} payload.date - Date in YYYY-MM-DD format
- * @returns {Promise<Object>} Response with success status
- */
-export const saveServiceData = async (payload) => {
-    try {
-        const response = await dashboardAPI.saveServiceData(payload);
-        return {
-            success: true,
-            message: response.data?.message || 'Veriler kaydedildi',
-            data: response.data
-        };
-    } catch (error) {
-        console.error('Save service data error:', error);
-        return {
-            success: false,
-            error: error.response?.data?.message || error.message
-        };
-    }
-};
-
-/**
- * Deletes a service data item by ID
- * @param {string|number} itemId - Item ID to delete
- * @returns {Promise<Object>} Response with success status
- */
-export const deleteServiceItem = async (itemId) => {
-    try {
-        const response = await dashboardAPI.deleteServiceTransaction(itemId);
-        return {
-            success: true,
-            message: response.data?.message || 'Veri silindi'
-        };
-    } catch (error) {
-        console.error('Delete service item error:', error);
-        return {
-            success: false,
-            error: error.response?.data?.message || error.message
-        };
-    }
-};
-
-/**
- * Gets service data summary for a date range
- * @param {Object} params - Query parameters
- * @param {Date} params.startDate - Start date
- * @param {Date} params.endDate - End date
- * @returns {Promise<Object>} Service data summary
- */
-export const getServiceDataSummary = async (params) => {
-    try {
-        const response = await dashboardAPI.getDashboardSummary({
-            startDate: params.startDate,
-            endDate: params.endDate
-        });
-        
-        const serviceData = response.data?.serviceData || { income: [], expenses: [] };
-        const totalIncome = (serviceData.income || []).reduce((sum, item) => sum + parseFloat(item.amount || 0), 0);
-        const totalExpenses = (serviceData.expenses || []).reduce((sum, item) => sum + parseFloat(item.amount || 0), 0);
-        
-        return {
-            success: true,
-            data: {
-                totalIncome,
-                totalExpenses,
-                netFlow: totalIncome - totalExpenses,
-                itemCount: (serviceData.income?.length || 0) + (serviceData.expenses?.length || 0)
+            // Upsert income
+            if (income && income.length > 0) {
+                const incomeData = income.map(item => ({
+                    id: typeof item.id === 'string' && item.id.startsWith('new-') ? undefined : item.id,
+                    date,
+                    type: 'income',
+                    name: item.name,
+                    amount: item.amount,
+                    created_by: user?.id
+                }));
+                operations.push(supabase.from('service_transactions').upsert(incomeData));
             }
-        };
-    } catch (error) {
-        console.error('Get service data summary error:', error);
-        return {
-            success: false,
-            error: error.response?.data?.message || error.message,
-            data: {
-                totalIncome: 0,
-                totalExpenses: 0,
-                netFlow: 0,
-                itemCount: 0
-            }
-        };
-    }
-};
 
-const serviceDataService = {
-    getServiceData,
-    saveServiceData,
-    deleteServiceItem,
-    getServiceDataSummary
+            // Upsert expenses
+            if (expenses && expenses.length > 0) {
+                const expensesData = expenses.map(item => ({
+                    id: typeof item.id === 'string' && item.id.startsWith('new-') ? undefined : item.id,
+                    date,
+                    type: 'expense',
+                    name: item.name,
+                    amount: item.amount,
+                    created_by: user?.id
+                }));
+                operations.push(supabase.from('service_transactions').upsert(expensesData));
+            }
+
+            await Promise.all(operations);
+            await dashboardService.saveFinancialSummary(date);
+
+            return { success: true };
+        } catch (error) {
+            console.error('Save service data error:', error);
+            return { success: false, error: error.message };
+        }
+    },
+
+    deleteServiceTransaction: async (id) => {
+        try {
+            const { data: transaction, error: fetchError } = await supabase.from('service_transactions').select('date').eq('id', id).single();
+            if (fetchError) throw fetchError;
+
+            const { error: deleteError } = await supabase.from('service_transactions').delete().eq('id', id);
+            if (deleteError) throw deleteError;
+
+            await dashboardService.saveFinancialSummary(transaction.date);
+            return { success: true };
+        } catch (error) {
+            console.error('Delete service transaction error:', error);
+            throw error;
+        }
+    },
+
+    // Add a single service transaction
+    addServiceTransaction: async (transactionData) => {
+        try {
+            const { data: { user } } = await supabase.auth.getUser();
+            const { data, error } = await supabase
+                .from('service_transactions')
+                .insert([{
+                    date: transactionData.date,
+                    type: transactionData.type,
+                    name: transactionData.name,
+                    amount: transactionData.amount,
+                    description: transactionData.description,
+                    created_by: user?.id
+                }])
+                .select()
+                .single();
+
+            if (error) throw error;
+            await dashboardService.saveFinancialSummary(transactionData.date);
+            return { data };
+        } catch (error) {
+            console.error('Add service transaction error:', error);
+            throw error;
+        }
+    }
 };
 
 export default serviceDataService;
