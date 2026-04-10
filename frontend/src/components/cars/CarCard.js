@@ -51,11 +51,11 @@ const CarCard = ({
             <div className="flex-1 overflow-hidden px-4 py-3">
                 <h4 className="mb-2 text-sm font-medium text-gray-700">Araçtaki Ürünler</h4>
                 {stockList.length === 0 ? (
-                    <div className="flex h-full flex-col items-center justify-center rounded-lg border border-dashed border-gray-200 bg-gray-50 py-6 text-xs text-gray-500">
+                    <div className="flex h-full flex-col items-center justify-center rounded-lg border border-dashed border-gray-200 bg-gray-50 py-12 text-xs text-gray-500 min-h-[160px]">
                         Bu araç için stok transferi yapılmamış.
                     </div>
                 ) : (
-                    <ul className="space-y-2 overflow-y-auto pr-1 text-sm max-h-40">
+                    <ul className="space-y-2 overflow-y-auto pr-1 text-sm max-h-[400px]">
                         {stockList.map((stock) => (
                             <li
                                 key={`${car.id}-${stock.productId}`}
