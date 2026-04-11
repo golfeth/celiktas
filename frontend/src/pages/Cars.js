@@ -70,7 +70,7 @@ const Cars = () => {
 
       <CarFleetStats summary={fleetSummary} />
 
-      <div className="flex-1 overflow-hidden px-6 py-4">
+      <div className="flex-1 overflow-y-auto min-h-0 px-6 py-4">
         {loading ? (
           <div className="flex h-full flex-col items-center justify-center text-sm text-gray-500">
             <div className="mb-3 h-10 w-10 animate-spin rounded-full border-2 border-indigo-200 border-t-indigo-600"></div>
@@ -82,7 +82,7 @@ const Cars = () => {
             Henüz araç eklenmemiş.
           </div>
         ) : (
-          <div className="grid grid-cols-1 gap-4 lg:grid-cols-2 xl:grid-cols-3 overflow-y-auto pr-1 pb-10">
+          <div className="grid grid-cols-1 gap-4 lg:grid-cols-2 xl:grid-cols-3 pr-1 pb-10">
             {filteredCars.map((car) => {
               const carStockList = carStocks[car.id] || [];
               const totalQuantity = carStockList.reduce((sum, item) => sum + (item.quantity || 0), 0);
