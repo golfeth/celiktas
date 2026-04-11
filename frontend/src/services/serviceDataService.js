@@ -59,30 +59,30 @@ export const serviceDataService = {
                 operations.push(supabase.from('service_transactions').delete().in('id', removed));
             }
 
-            // Upsert income
+            // Handle Income
             if (income && income.length > 0) {
-                const incomeData = income.map(item => ({
-                    id: item.isNew ? undefined : item.id,
-                    date,
-                    type: 'income',
-                    name: item.name,
-                    amount: item.amount,
-                    created_by: user?.id
+                const newIncome = income.filter(item => item.isNew).map(item => ({
+                    date, type: 'income', name: item.name, amount: parseFloat(item.amount), created_by: user?.id
                 }));
-                operations.push(supabase.from('service_transactions').upsert(incomeData));
+                const existingIncome = income.filter(item => !item.isNew).map(item => ({
+                    id: item.id, date, type: 'income', name: item.name, amount: parseFloat(item.amount), created_by: user?.id
+                }));
+
+                if (newIncome.length > 0) operations.push(supabase.from('service_transactions').insert(newIncome));
+                if (existingIncome.length > 0) operations.push(supabase.from('service_transactions').upsert(existingIncome));
             }
 
-            // Upsert expenses
+            // Handle Expenses
             if (expenses && expenses.length > 0) {
-                const expensesData = expenses.map(item => ({
-                    id: item.isNew ? undefined : item.id,
-                    date,
-                    type: 'expense',
-                    name: item.name,
-                    amount: item.amount,
-                    created_by: user?.id
+                const newExpenses = expenses.filter(item => item.isNew).map(item => ({
+                    date, type: 'expense', name: item.name, amount: parseFloat(item.amount), created_by: user?.id
                 }));
-                operations.push(supabase.from('service_transactions').upsert(expensesData));
+                const existingExpenses = expenses.filter(item => !item.isNew).map(item => ({
+                    id: item.id, date, type: 'expense', name: item.name, amount: parseFloat(item.amount), created_by: user?.id
+                }));
+
+                if (newExpenses.length > 0) operations.push(supabase.from('service_transactions').insert(newExpenses));
+                if (existingExpenses.length > 0) operations.push(supabase.from('service_transactions').upsert(existingExpenses));
             }
 
             await Promise.all(operations);

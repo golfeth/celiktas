@@ -104,6 +104,7 @@ const useDashboardData = (userRole, showError) => {
                     manualCashIncome: dashboardSummary.dailyCashFlow.manualCashIncome,
                     manualCashExpenses: dashboardSummary.dailyCashFlow.manualCashExpenses,
                     serviceExpenses: dashboardSummary.dailyCashFlow.serviceExpenses,
+                    manualIncomeData: dashboardSummary.manualIncomeData || [],
                 },
                 carSalesFlow: dashboardSummary.carSalesFlow,
                 salesSummary: {
@@ -212,7 +213,8 @@ const useDashboardData = (userRole, showError) => {
                     cashExpenses: 0,
                     manualCashIncome: 0,
                     manualCashExpenses: 0,
-                    serviceExpenses: 0
+                    serviceExpenses: 0,
+                    manualIncomeData: []
                 },
                 productProfits: { totalProfit: 0, profitMargin: 0, products: [] },
                 revenue: { daily: 0, weekly: 0, monthly: 0, growth: 0 },

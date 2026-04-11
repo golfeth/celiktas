@@ -192,9 +192,7 @@ export const dashboardAPI = {
     const { income, removed, date } = data;
     // Process removals first
     if (removed && removed.length > 0) {
-      for (const id of removed) {
-        await cashService.deleteManualRevenue(id);
-      }
+      await cashService.deleteManualRevenueBatch(removed);
     }
     // Process new/updated income
     if (income && income.length > 0) {
@@ -213,9 +211,7 @@ export const dashboardAPI = {
     const { expenses, removed, date } = data;
     // Process removals first
     if (removed && removed.length > 0) {
-      for (const id of removed) {
-        await cashService.deleteExpense(id);
-      }
+      await cashService.deleteExpenseBatch(removed);
     }
     // Process new/updated expenses
     if (expenses && expenses.length > 0) {

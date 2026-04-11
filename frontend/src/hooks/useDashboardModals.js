@@ -67,7 +67,7 @@ const useDashboardModals = (
     }, [showServiceDataModal, serviceData, serviceFormDirty]);
 
     useEffect(() => {
-        if (showExpenseListModal && dashboardData.expenseData) {
+        if (showExpenseListModal && dashboardData.expenseData && !cashExpenseDirty) {
             setCashExpenseDraft(
                 (dashboardData.expenseData || []).map(expense => ({
                     ...expense,
@@ -78,10 +78,10 @@ const useDashboardModals = (
             setCashExpenseRemoved([]);
             setCashExpenseDirty(false);
         }
-    }, [showExpenseListModal, dashboardData.expenseData]);
+    }, [showExpenseListModal, dashboardData.expenseData, cashExpenseDirty]);
 
     useEffect(() => {
-        if (showCashIncomeModal) {
+        if (showCashIncomeModal && !cashIncomeDirty) {
             const loadCashIncome = async () => {
                 setCashIncomeModalLoading(true);
                 try {
@@ -101,7 +101,7 @@ const useDashboardModals = (
             };
             loadCashIncome();
         }
-    }, [showCashIncomeModal, startDate]);
+    }, [showCashIncomeModal, cashIncomeDirty, startDate]);
 
     // Handlers
     const fetchSoldProducts = useCallback(async () => {
@@ -236,12 +236,16 @@ const useDashboardModals = (
         setCashExpenseDirty(true);
     };
 
-    const removeCashExpenseDraft = (tempId) => {
-        setCashExpenseDraft(prev => prev.filter(expense => expense.tempId !== tempId && expense.id !== tempId));
-        const itemToRemove = cashExpenseDraft.find(expense => expense.tempId === tempId || expense.id === tempId);
-        if (itemToRemove && itemToRemove.id && !itemToRemove.isNew) {
-            setCashExpenseRemoved(prev => [...prev, itemToRemove.id]);
-        }
+    const removeCashExpenseDraft = (id) => {
+        setCashExpenseDraft(prev => {
+            const itemToRemove = prev?.find(item => item.id === id || item.tempId === id);
+
+            if (itemToRemove && !itemToRemove.isNew) {
+                setCashExpenseRemoved(prevRemoved => [...(prevRemoved || []), itemToRemove.id]);
+            }
+
+            return prev.filter(item => item.id !== id && item.tempId !== id);
+        });
         setCashExpenseDirty(true);
     };
 
@@ -292,12 +296,16 @@ const useDashboardModals = (
         setCashIncomeDirty(true);
     };
 
-    const removeCashIncomeDraft = (tempId) => {
-        setCashIncomeDraft(prev => prev.filter(income => income.tempId !== tempId && income.id !== tempId));
-        const itemToRemove = cashIncomeDraft.find(income => income.tempId === tempId || income.id === tempId);
-        if (itemToRemove && itemToRemove.id && !itemToRemove.isNew) {
-            setCashIncomeRemoved(prev => [...prev, itemToRemove.id]);
-        }
+    const removeCashIncomeDraft = (id) => {
+        setCashIncomeDraft(prev => {
+            const itemToRemove = prev?.find(item => item.id === id || item.tempId === id);
+
+            if (itemToRemove && !itemToRemove.isNew) {
+                setCashIncomeRemoved(prevRemoved => [...(prevRemoved || []), itemToRemove.id]);
+            }
+
+            return prev.filter(item => item.id !== id && item.tempId !== id);
+        });
         setCashIncomeDirty(true);
     };
 

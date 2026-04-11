@@ -85,6 +85,18 @@ export const cashService = {
         }
     },
 
+    deleteManualRevenueBatch: async (ids, date) => {
+        try {
+            const { error } = await supabase.from('daily_revenue_manual').delete().in('id', ids);
+            if (error) throw error;
+            if (date) await dashboardService.saveFinancialSummary(date);
+            return { success: true };
+        } catch (error) {
+            console.error('Delete manual revenue batch error:', error);
+            throw error;
+        }
+    },
+
     // Expenses (daily_expenses)
     getExpenses: async (params = {}) => {
         try {
@@ -160,6 +172,18 @@ export const cashService = {
             return { success: true };
         } catch (error) {
             console.error('Delete expense error:', error);
+            throw error;
+        }
+    },
+
+    deleteExpenseBatch: async (ids, date) => {
+        try {
+            const { error } = await supabase.from('daily_expenses').delete().in('id', ids);
+            if (error) throw error;
+            if (date) await dashboardService.saveFinancialSummary(date);
+            return { success: true };
+        } catch (error) {
+            console.error('Delete expense batch error:', error);
             throw error;
         }
     }

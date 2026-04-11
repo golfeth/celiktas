@@ -117,7 +117,7 @@ const Dashboard = () => {
                             setCashExpenseModalLoading={modalProps.setCashExpenseModalLoading}
                             setShowActiveCustomersModal={modalProps.setShowActiveCustomersModal}
                             setShowProfitModal={modalProps.setShowProfitModal}
-                            cashIncomeData={modalProps.cashIncomeDraft}
+                            cashIncomeData={dashboardData?.dailyCashFlow?.manualIncomeData || []}
                             adminDataLoading={adminDataLoading}
                             section="cashflow"
                         />

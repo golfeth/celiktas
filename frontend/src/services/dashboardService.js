@@ -59,12 +59,13 @@ export const dashboardService = {
                 supabase.from('daily_expenses').select('*').gte('date', startDateStr).lte('date', endDateStr).order('date', { ascending: false }),
                 supabase.from('sales').select('*, products(id, name, brand, cost, price)').gte('sale_date', startDate.toISOString()).lte('sale_date', endDate.toISOString()),
                 supabase.from('car_sales').select('*, products(id, name, brand, cost, price), cars(id, plate)').gte('sale_date', startDate.toISOString()).lte('sale_date', endDate.toISOString()),
-                supabase.from('customers').select('balance').eq('is_active', true)
+                supabase.from('customers').select('id, name, phone, balance')
             ]);
 
             if (serviceRes.error) throw serviceRes.error;
             if (expensesRes.error) throw expensesRes.error;
 
+            const customers = customersRes.data || [];
             const filteredServiceTransactions = serviceRes.data || [];
             const filteredExpenseRows = expensesRes.data || [];
             const totalExpensesFromExpenses = filteredExpenseRows.reduce((sum, e) => sum + parseFloat(e.amount || 0), 0);
@@ -134,7 +135,13 @@ export const dashboardService = {
                 ...filteredServiceTransactions.map(t => ({ ...t, source: 'service', type: t.type === 'income' ? 'income' : 'expense' })),
                 ...filteredExpenseRows.map(e => ({ ...e, source: 'expense', type: 'expense' })),
                 ...(manualFlow || []).map(m => ({ ...m, source: 'manual', type: m.type })),
-                ...(balanceTransactions || []).filter(t => t.type === 'payment').map(t => ({ ...t, source: 'payment', type: 'income' }))
+                ...(balanceTransactions || []).filter(t => t.type === 'payment').map(t => ({
+                    ...t,
+                    source: 'payment',
+                    type: 'income',
+                    date: t.transaction_date || t.created_at || new Date().toISOString(),
+                    customerName: (customers || []).find(c => String(c.id) === String(t.customer_id))?.name || t.customers?.name || t.customer_name || 'Bilinmeyen Müşteri'
+                }))
             ].sort((a, b) => new Date(b.date || b.transaction_date || b.created_at) - new Date(a.date || a.transaction_date || a.created_at));
 
             return {
@@ -152,6 +159,11 @@ export const dashboardService = {
                         manualCashExpenses: manualCashExpenses,
                         serviceExpenses: serviceExpenses,
                     },
+                    serviceData: {
+                        income: filteredServiceTransactions.filter(t => t.type === 'income'),
+                        expenses: filteredServiceTransactions.filter(t => t.type === 'expense')
+                    },
+                    manualIncomeData: (manualFlow || []).filter(t => t.type === 'income'),
                     carSalesFlow: {
                         income: carSalesIncome,
                         transactions: carSalesRes.data || []
@@ -181,8 +193,9 @@ export const dashboardService = {
                         sales: stockSalesRes.data || [],
                         payments: (balanceTransactions || []).filter(t => t.type === 'payment').map(t => ({
                             ...t,
-                            customerName: t.customers?.name || t.customer_name || '',
-                            phone: t.customers?.phone || t.phone || ''
+                            date: t.transaction_date || t.created_at || new Date().toISOString(),
+                            customerName: (customers || []).find(c => String(c.id) === String(t.customer_id))?.name || t.customers?.name || t.customer_name || 'Bilinmeyen Müşteri',
+                            phone: (customers || []).find(c => String(c.id) === String(t.customer_id))?.phone || t.phone || ''
                         })),
                         transfers: [],
                         returns: []
