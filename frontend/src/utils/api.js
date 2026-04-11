@@ -188,6 +188,48 @@ export const dashboardAPI = {
   addCashIncome: (data) => cashService.addManualRevenue({ ...data, type: 'income' }),
   updateCashIncome: (id, data) => cashService.updateManualRevenue(id, { ...data, type: 'income' }),
   deleteCashIncome: cashService.deleteManualRevenue,
+  saveCashIncome: async (data) => {
+    const { income, removed, date } = data;
+    // Process removals first
+    if (removed && removed.length > 0) {
+      for (const id of removed) {
+        await cashService.deleteManualRevenue(id);
+      }
+    }
+    // Process new/updated income
+    if (income && income.length > 0) {
+      for (const item of income) {
+        const itemData = { ...item, date, type: 'income' };
+        if (item.isNew && !item.id) {
+          await cashService.addManualRevenue(itemData);
+        } else {
+          await cashService.updateManualRevenue(item.id, itemData);
+        }
+      }
+    }
+    return { success: true };
+  },
+  saveCashExpenses: async (data) => {
+    const { expenses, removed, date } = data;
+    // Process removals first
+    if (removed && removed.length > 0) {
+      for (const id of removed) {
+        await cashService.deleteExpense(id);
+      }
+    }
+    // Process new/updated expenses
+    if (expenses && expenses.length > 0) {
+      for (const item of expenses) {
+        const itemData = { ...item, date };
+        if (item.isNew && !item.id) {
+          await cashService.addExpense(itemData);
+        } else {
+          await cashService.updateExpense(item.id, itemData);
+        }
+      }
+    }
+    return { success: true };
+  },
   getSoldProductsQuantity: dashboardService.getSoldProductsQuantity,
   getCarSoldProductsQuantity: dashboardService.getCarSoldProductsQuantity,
   updateDailyRevenue: dashboardService.saveFinancialSummary,
@@ -223,21 +265,82 @@ export const transactionAPI = {
   getSales: (params) => dashboardService.getDashboardSummary(params).then(res => ({ data: { sales: res.data.dailyCashFlow.transactions.filter(t => !t.isPayment) } })), // Simplified
   getDailyData: async (date, params) => {
     const res = await dashboardService.getDashboardSummary({ startDate: date, endDate: date, ...params });
-    return { balanceTransactions: res.data.dailyCashFlow.transactions, sales: [] }; // Sales need separate fetch if detailed
+    const formattedSales = [
+      ...(res.data.systemFlows.sales || []).map(s => ({
+        id: s.id,
+        productName: s.products?.name || s.product_name || 'Bilinmeyen Ürün',
+        salesId: `SAT-${s.id?.toString().slice(0, 4)}`,
+        amount: s.total_price || 0,
+        quantity: s.quantity || 1,
+        date: s.sale_date || s.created_at,
+        type: 'product'
+      })),
+      ...(res.data.carSalesFlow.transactions || []).map(cs => ({
+        id: cs.id,
+        productName: cs.products?.name || cs.product_name || 'Bilinmeyen Ürün',
+        brand: cs.products?.brand || '',
+        carPlate: cs.cars?.plate || cs.car_plate || 'Bilinmeyen Araç',
+        salesId: `ARAC-${cs.id?.toString().slice(0, 4)}`,
+        amount: cs.total_price || 0,
+        quantity: cs.quantity || 1,
+        date: cs.sale_date || cs.created_at,
+        type: 'car'
+      }))
+    ].sort((a, b) => new Date(b.date) - new Date(a.date));
+
+    const formattedPayments = (res.data.systemFlows.payments || []).map(p => ({
+      ...p,
+      amount: p.amount || 0,
+      customerName: p.customerName || p.customer_name || p.customers?.name || 'Bilinmeyen',
+      transactionType: p.type === 'payment' || p.amount > 0 ? 'Ödeme alındı' : 'Ödeme türü',
+      date: p.transaction_date || p.created_at,
+      isPayment: true
+    }));
+
+    return { balanceTransactions: formattedPayments, sales: formattedSales };
   },
   getWeeklyData: async (date, params) => {
     const end = new Date(date);
     const start = new Date(date);
     start.setDate(start.getDate() - 6);
     const res = await dashboardService.getDashboardSummary({ startDate: start, endDate: end, ...params });
-    return { balanceTransactions: res.data.dailyCashFlow.transactions, sales: [] };
+
+    // Using same formatting blocks
+    const formattedSales = [
+      ...(res.data.systemFlows.sales || []).map(s => ({
+        id: s.id, productName: s.products?.name || s.product_name || 'Bilinmeyen Ürün', salesId: `SAT-${s.id?.toString().slice(0, 4)}`, amount: s.total_price || 0, quantity: s.quantity || 1, date: s.sale_date || s.created_at, type: 'product'
+      })),
+      ...(res.data.carSalesFlow.transactions || []).map(cs => ({
+        id: cs.id, productName: cs.products?.name || cs.product_name || 'Bilinmeyen Ürün', brand: cs.products?.brand || '', carPlate: cs.cars?.plate || 'Bilinmeyen Araç', salesId: `ARAC-${cs.id?.toString().slice(0, 4)}`, amount: cs.total_price || 0, quantity: cs.quantity || 1, date: cs.sale_date || cs.created_at, type: 'car'
+      }))
+    ].sort((a, b) => new Date(b.date) - new Date(a.date));
+
+    const formattedPayments = (res.data.systemFlows.payments || []).map(p => ({
+      ...p, amount: p.amount || 0, customerName: p.customerName || p.customer_name || p.customers?.name || 'Bilinmeyen', transactionType: 'Ödeme alındı', date: p.transaction_date || p.created_at, isPayment: true
+    }));
+
+    return { balanceTransactions: formattedPayments, sales: formattedSales };
   },
   getMonthlyData: async (date, params) => {
     const d = new Date(date);
     const start = new Date(d.getFullYear(), d.getMonth(), 1);
     const end = new Date(d.getFullYear(), d.getMonth() + 1, 0);
     const res = await dashboardService.getDashboardSummary({ startDate: start, endDate: end, ...params });
-    return { balanceTransactions: res.data.dailyCashFlow.transactions, sales: [] };
+
+    const formattedSales = [
+      ...(res.data.systemFlows.sales || []).map(s => ({
+        id: s.id, productName: s.products?.name || s.product_name || 'Bilinmeyen Ürün', salesId: `SAT-${s.id?.toString().slice(0, 4)}`, amount: s.total_price || 0, quantity: s.quantity || 1, date: s.sale_date || s.created_at, type: 'product'
+      })),
+      ...(res.data.carSalesFlow.transactions || []).map(cs => ({
+        id: cs.id, productName: cs.products?.name || cs.product_name || 'Bilinmeyen Ürün', brand: cs.products?.brand || '', carPlate: cs.cars?.plate || 'Bilinmeyen Araç', salesId: `ARAC-${cs.id?.toString().slice(0, 4)}`, amount: cs.total_price || 0, quantity: cs.quantity || 1, date: cs.sale_date || cs.created_at, type: 'car'
+      }))
+    ].sort((a, b) => new Date(b.date) - new Date(a.date));
+
+    const formattedPayments = (res.data.systemFlows.payments || []).map(p => ({
+      ...p, amount: p.amount || 0, customerName: p.customerName || p.customer_name || p.customers?.name || 'Bilinmeyen', transactionType: 'Ödeme alındı', date: p.transaction_date || p.created_at, isPayment: true
+    }));
+
+    return { balanceTransactions: formattedPayments, sales: formattedSales };
   },
   getCarTransfers: carTransfersService.getAll, // Assuming this exists or map it
   getSummaryStats: async (params) => {

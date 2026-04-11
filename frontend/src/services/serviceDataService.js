@@ -62,7 +62,7 @@ export const serviceDataService = {
             // Upsert income
             if (income && income.length > 0) {
                 const incomeData = income.map(item => ({
-                    id: typeof item.id === 'string' && item.id.startsWith('new-') ? undefined : item.id,
+                    id: item.isNew ? undefined : item.id,
                     date,
                     type: 'income',
                     name: item.name,
@@ -75,7 +75,7 @@ export const serviceDataService = {
             // Upsert expenses
             if (expenses && expenses.length > 0) {
                 const expensesData = expenses.map(item => ({
-                    id: typeof item.id === 'string' && item.id.startsWith('new-') ? undefined : item.id,
+                    id: item.isNew ? undefined : item.id,
                     date,
                     type: 'expense',
                     name: item.name,

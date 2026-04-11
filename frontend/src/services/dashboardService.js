@@ -179,7 +179,11 @@ export const dashboardService = {
                     },
                     systemFlows: {
                         sales: stockSalesRes.data || [],
-                        payments: (balanceTransactions || []).filter(t => t.type === 'payment'),
+                        payments: (balanceTransactions || []).filter(t => t.type === 'payment').map(t => ({
+                            ...t,
+                            customerName: t.customers?.name || t.customer_name || '',
+                            phone: t.customers?.phone || t.phone || ''
+                        })),
                         transfers: [],
                         returns: []
                     },

@@ -264,7 +264,7 @@ const CashOperationsModal = ({
                                         await handleSaveExpenses();
                                     }
                                     if (incomeDraft.length === 0 && expenseDraft.length === 0 && incomeRemoved.length === 0 && expenseRemoved.length === 0) {
-                                        alert('Kaydedilecek veri bulunamadı. Lütfen gelir veya gider ekleyin.');
+                                        onClose();
                                     }
                                 }}
                                 disabled={savingIncome || savingExpenses}

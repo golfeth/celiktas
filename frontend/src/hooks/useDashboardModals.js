@@ -157,14 +157,21 @@ const useDashboardModals = (
     };
 
     const removeServiceDraftItem = (type, id) => {
-        setServiceFormDraft(prev => ({
-            ...prev,
-            [type]: prev[type].filter(item => item.id !== id)
-        }));
-        setServiceFormRemoved(prev => ({
-            ...prev,
-            [type]: [...prev[type], id]
-        }));
+        setServiceFormDraft(prev => {
+            const itemToRemove = prev[type]?.find(item => item.id === id);
+
+            if (itemToRemove && !itemToRemove.isNew) {
+                setServiceFormRemoved(prevRemoved => ({
+                    ...prevRemoved,
+                    [type]: [...(prevRemoved[type] || []), id]
+                }));
+            }
+
+            return {
+                ...prev,
+                [type]: prev[type].filter(item => item.id !== id)
+            };
+        });
         setServiceFormDirty(true);
     };
 
@@ -189,8 +196,8 @@ const useDashboardModals = (
             const validExpenseItems = serviceFormDraft.expenses.filter(item => item.name && parseFloat(item.amount || 0) > 0);
 
             if (validIncomeItems.length === 0 && validExpenseItems.length === 0 && allRemovedItems.length === 0) {
-                showError('Kaydedecek herhangi bir veri yok. Lütfen gelir veya gider ekleyin.');
-                setSavingServiceForm(false);
+                setShowServiceDataModal(false);
+                setServiceFormDirty(false);
                 return;
             }
 
@@ -250,8 +257,8 @@ const useDashboardModals = (
         try {
             const validExpenses = cashExpenseDraft.filter(expense => expense.description && expense.amount > 0);
             if (validExpenses.length === 0 && cashExpenseRemoved.length === 0) {
-                showError('Kaydedecek herhangi bir veri yok. Lütfen gider ekleyin.');
-                setSavingCashExpenses(false);
+                setShowExpenseListModal(false);
+                setCashExpenseDirty(false);
                 return;
             }
 
@@ -306,8 +313,8 @@ const useDashboardModals = (
         try {
             const validIncome = cashIncomeDraft.filter(income => income.description && income.amount > 0);
             if (validIncome.length === 0 && cashIncomeRemoved.length === 0) {
-                showError('Kaydedecek herhangi bir veri yok. Lütfen gelir ekleyin.');
-                setSavingCashIncome(false);
+                setShowCashIncomeModal(false);
+                setCashIncomeDirty(false);
                 return;
             }
 

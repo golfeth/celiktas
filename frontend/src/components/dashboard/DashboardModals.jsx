@@ -68,7 +68,7 @@ const DashboardModals = ({
             <ActiveCustomersModal
                 show={showActiveCustomersModal}
                 onClose={() => setShowActiveCustomersModal(false)}
-                activeCustomers={dashboardData?.activeCustomers || []}
+                transactions={dashboardData?.systemFlows?.payments || []}
             />
 
             {/* Cash Flow Modal */}
