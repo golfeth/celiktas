@@ -104,8 +104,8 @@ export const dashboardService = {
             const { data: balanceTransactions, error: balanceError } = await supabase
                 .from('balance_transactions')
                 .select('*')
-                .gte('transaction_date', startDateStr)
-                .lte('transaction_date', endDateStr);
+                .gte('transaction_date', startDate.toISOString())
+                .lte('transaction_date', endDate.toISOString());
             if (balanceError) throw balanceError;
 
             // Fetch manual cash movements
@@ -212,7 +212,7 @@ export const dashboardService = {
                 supabase.from('sales').select('total_price').gte('sale_date', startDate.toISOString()).lte('sale_date', endDate.toISOString()),
                 supabase.from('car_sales').select('total_price').gte('sale_date', startDate.toISOString()).lte('sale_date', endDate.toISOString()),
                 supabase.from('service_transactions').select('type, amount').gte('date', dateStr).lte('date', dateStr),
-                supabase.from('balance_transactions').select('type, amount').gte('transaction_date', dateStr).lte('transaction_date', dateStr),
+                supabase.from('balance_transactions').select('type, amount').gte('transaction_date', startDate.toISOString()).lte('transaction_date', endDate.toISOString()),
                 supabase.from('daily_expenses').select('amount').gte('date', dateStr).lte('date', dateStr),
                 supabase.from('daily_revenue_manual').select('amount').gte('date', dateStr).lte('date', dateStr)
             ]);

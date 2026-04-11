@@ -226,11 +226,17 @@ export const transactionAPI = {
     return { balanceTransactions: res.data.dailyCashFlow.transactions, sales: [] }; // Sales need separate fetch if detailed
   },
   getWeeklyData: async (date, params) => {
-    const res = await dashboardService.getDashboardSummary({ dateRange: 'week', endDate: date, ...params });
+    const end = new Date(date);
+    const start = new Date(date);
+    start.setDate(start.getDate() - 6);
+    const res = await dashboardService.getDashboardSummary({ startDate: start, endDate: end, ...params });
     return { balanceTransactions: res.data.dailyCashFlow.transactions, sales: [] };
   },
   getMonthlyData: async (date, params) => {
-    const res = await dashboardService.getDashboardSummary({ dateRange: 'month', endDate: date, ...params });
+    const d = new Date(date);
+    const start = new Date(d.getFullYear(), d.getMonth(), 1);
+    const end = new Date(d.getFullYear(), d.getMonth() + 1, 0);
+    const res = await dashboardService.getDashboardSummary({ startDate: start, endDate: end, ...params });
     return { balanceTransactions: res.data.dailyCashFlow.transactions, sales: [] };
   },
   getCarTransfers: carTransfersService.getAll, // Assuming this exists or map it

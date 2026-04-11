@@ -137,6 +137,9 @@ export const productOperationService = {
             customer_id: operationData.customerId || operationData.customer_id,
             product_name: operationData.productName || operationData.product_name,
             serial_number: operationData.serialNumber || operationData.serial_number,
+            brand: operationData.brand || null,
+            model: operationData.model || null,
+            notes: operationData.notes || null,
             created_by: user?.id
         }]).select().single();
         if (error) throw error;

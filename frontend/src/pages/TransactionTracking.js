@@ -115,9 +115,13 @@ const TransactionTracking = () => {
             switch (dateFilter) {
                 case 'daily':
                     data = await transactionAPI.getDailyData(currentDate, searchParams);
+                    const dayStart = new Date(currentDate);
+                    dayStart.setHours(0, 0, 0, 0);
+                    const dayEnd = new Date(currentDate);
+                    dayEnd.setHours(23, 59, 59, 999);
                     transfersData = await transactionAPI.getCarTransfers({
-                        startDate: new Date(currentDate).setHours(0, 0, 0, 0),
-                        endDate: new Date(currentDate).setHours(23, 59, 59, 999),
+                        startDate: dayStart.toISOString(),
+                        endDate: dayEnd.toISOString(),
                         limit: 50
                     });
                     break;
@@ -151,9 +155,13 @@ const TransactionTracking = () => {
                     break;
                 default:
                     data = await transactionAPI.getDailyData(currentDate, searchParams);
+                    const defStart = new Date(currentDate);
+                    defStart.setHours(0, 0, 0, 0);
+                    const defEnd = new Date(currentDate);
+                    defEnd.setHours(23, 59, 59, 999);
                     transfersData = await transactionAPI.getCarTransfers({
-                        startDate: new Date(currentDate).setHours(0, 0, 0, 0),
-                        endDate: new Date(currentDate).setHours(23, 59, 59, 999),
+                        startDate: defStart.toISOString(),
+                        endDate: defEnd.toISOString(),
                         limit: 50
                     });
             }
@@ -202,9 +210,13 @@ const TransactionTracking = () => {
                     switch (dateFilter) {
                         case 'daily':
                             data = await transactionAPI.getDailyData(currentDate, searchParams);
+                            const aDayStart = new Date(currentDate);
+                            aDayStart.setHours(0, 0, 0, 0);
+                            const aDayEnd = new Date(currentDate);
+                            aDayEnd.setHours(23, 59, 59, 999);
                             transfersData = await transactionAPI.getCarTransfers({
-                                startDate: new Date(currentDate).setHours(0, 0, 0, 0),
-                                endDate: new Date(currentDate).setHours(23, 59, 59, 999),
+                                startDate: aDayStart.toISOString(),
+                                endDate: aDayEnd.toISOString(),
                                 limit: 50
                             });
                             break;
@@ -238,9 +250,13 @@ const TransactionTracking = () => {
                             break;
                         default:
                             data = await transactionAPI.getDailyData(currentDate, searchParams);
+                            const aDefStart = new Date(currentDate);
+                            aDefStart.setHours(0, 0, 0, 0);
+                            const aDefEnd = new Date(currentDate);
+                            aDefEnd.setHours(23, 59, 59, 999);
                             transfersData = await transactionAPI.getCarTransfers({
-                                startDate: new Date(currentDate).setHours(0, 0, 0, 0),
-                                endDate: new Date(currentDate).setHours(23, 59, 59, 999),
+                                startDate: aDefStart.toISOString(),
+                                endDate: aDefEnd.toISOString(),
                                 limit: 50
                             });
                     }
@@ -289,8 +305,8 @@ const TransactionTracking = () => {
                                     key={filter.key}
                                     onClick={() => setDateFilter(filter.key)}
                                     className={`px-3 py-1 text-sm font-medium rounded-md transition-colors ${dateFilter === filter.key
-                                            ? 'bg-white text-blue-600 shadow-sm'
-                                            : 'text-gray-600 hover:text-gray-900'
+                                        ? 'bg-white text-blue-600 shadow-sm'
+                                        : 'text-gray-600 hover:text-gray-900'
                                         }`}
                                 >
                                     {filter.label}
@@ -419,44 +435,44 @@ const TransactionTracking = () => {
                             </h2>
                         </div>
 
-                    <div className="space-y-3">
-                        {loading ? (
-                            <div className="text-center py-8 text-gray-500">
-                                <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600 mx-auto mb-4"></div>
-                                <p>İşlemler yükleniyor...</p>
-                            </div>
-                        ) : filteredBalanceTransactions.length > 0 ? (
-                            filteredBalanceTransactions.map((transaction) => (
-                                <div
-                                    key={transaction.id}
-                                    className="flex items-center justify-between p-4 bg-gray-50 rounded-lg hover:bg-gray-100 transition-colors"
-                                >
-                                    <div className="flex items-center space-x-3">
-                                        <div>
-                                            <p className="font-medium text-gray-900">{displayUpperCase(transaction.customerName)}</p>
-                                            <p className="text-sm text-gray-500">{displayUpperCase(transaction.brand)} - {displayUpperCase(transaction.productName)} - {displayUpperCase(transaction.model)}</p>
-                                            <p className="text-sm text-gray-600">{transaction.transactionType}</p>
+                        <div className="space-y-3">
+                            {loading ? (
+                                <div className="text-center py-8 text-gray-500">
+                                    <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600 mx-auto mb-4"></div>
+                                    <p>İşlemler yükleniyor...</p>
+                                </div>
+                            ) : filteredBalanceTransactions.length > 0 ? (
+                                filteredBalanceTransactions.map((transaction) => (
+                                    <div
+                                        key={transaction.id}
+                                        className="flex items-center justify-between p-4 bg-gray-50 rounded-lg hover:bg-gray-100 transition-colors"
+                                    >
+                                        <div className="flex items-center space-x-3">
+                                            <div>
+                                                <p className="font-medium text-gray-900">{displayUpperCase(transaction.customerName)}</p>
+                                                <p className="text-sm text-gray-500">{displayUpperCase(transaction.brand)} - {displayUpperCase(transaction.productName)} - {displayUpperCase(transaction.model)}</p>
+                                                <p className="text-sm text-gray-600">{transaction.transactionType}</p>
+                                            </div>
+                                        </div>
+                                        <div className="text-right">
+                                            <p className={`font-bold text-green-600`}>
+                                                {transaction.transactionType.includes('Ödeme alındı') ? '-' : '+'}
+                                                {transaction.amount.toLocaleString('tr-TR', {
+                                                    minimumFractionDigits: 2,
+                                                    maximumFractionDigits: 2
+                                                })} ₺
+                                            </p>
+                                            <p className="text-sm text-gray-500">{formatDateShort(new Date(transaction.date))}</p>
                                         </div>
                                     </div>
-                                    <div className="text-right">
-                                        <p className={`font-bold text-green-600`}>
-                                            {transaction.transactionType.includes('Ödeme alındı') ? '-' : '+'}
-                                            {transaction.amount.toLocaleString('tr-TR', {
-                                                minimumFractionDigits: 2,
-                                                maximumFractionDigits: 2
-                                            })} ₺
-                                        </p>
-                                        <p className="text-sm text-gray-500">{formatDateShort(new Date(transaction.date))}</p>
-                                    </div>
+                                ))
+                            ) : (
+                                <div className="text-center py-8 text-gray-500">
+                                    <TrendingUp className="w-12 h-12 mx-auto mb-4 text-gray-300" />
+                                    <p>Henüz ödeme alınmış işlem bulunmuyor</p>
                                 </div>
-                            ))
-                        ) : (
-                            <div className="text-center py-8 text-gray-500">
-                                <TrendingUp className="w-12 h-12 mx-auto mb-4 text-gray-300" />
-                                <p>Henüz ödeme alınmış işlem bulunmuyor</p>
-                            </div>
-                        )}
-                    </div>
+                            )}
+                        </div>
                     </div>
                 )}
 
@@ -540,8 +556,8 @@ const TransactionTracking = () => {
                                     <div
                                         key={transfer.id}
                                         className={`flex items-center justify-between p-4 rounded-lg hover:bg-opacity-80 transition-colors ${isReturn
-                                                ? 'bg-orange-50 hover:bg-orange-100'
-                                                : 'bg-purple-50 hover:bg-purple-100'
+                                            ? 'bg-orange-50 hover:bg-orange-100'
+                                            : 'bg-purple-50 hover:bg-purple-100'
                                             }`}
                                     >
                                         <div className="flex items-center space-x-3">

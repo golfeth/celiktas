@@ -228,6 +228,38 @@ export const customerService = {
     },
     deleteTransaction: (id) => customerService.deleteBalanceTransaction(id),
 
+    // Product operation bridge methods (delegates to productOperationService)
+    getProductOperations: async (customerId, params = {}) => {
+        const { productOperationService } = await import('./productOperationService');
+        const result = await productOperationService.getProductOperations(customerId, params);
+        return { data: { operations: result.operations || [] } };
+    },
+    addProductOperation: async (customerId, operationData) => {
+        const { productOperationService } = await import('./productOperationService');
+        return productOperationService.createOperation({
+            customerId,
+            productName: operationData.productName,
+            serialNumber: operationData.serialNumber,
+            brand: operationData.brand,
+            model: operationData.model,
+            notes: operationData.notes
+        });
+    },
+    updateProductOperation: async (id, operationData) => {
+        const { productOperationService } = await import('./productOperationService');
+        return productOperationService.updateOperation(id, {
+            product_name: operationData.productName,
+            serial_number: operationData.serialNumber,
+            brand: operationData.brand,
+            model: operationData.model,
+            notes: operationData.notes
+        });
+    },
+    deleteProductOperation: async (id) => {
+        const { productOperationService } = await import('./productOperationService');
+        return productOperationService.deleteOperation(id);
+    },
+
     getBalanceHistory: async (customerId) => {
         const { data, error } = await supabase
             .from('balance_transactions')

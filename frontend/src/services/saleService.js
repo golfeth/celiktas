@@ -96,7 +96,60 @@ export const saleService = {
             console.error('Delete sale error:', error);
             throw error;
         }
-    }
+    },
+
+    updateSale: async (saleId, saleData) => {
+        try {
+            const { data, error } = await supabase
+                .from('sales')
+                .update({
+                    quantity: saleData.quantity,
+                    unit_price: saleData.unitPrice,
+                    total_price: saleData.totalPrice,
+                    notes: saleData.notes
+                })
+                .eq('id', saleId)
+                .select()
+                .single();
+
+            if (error) throw error;
+            return { data };
+        } catch (error) {
+            console.error('Update sale error:', error);
+            throw error;
+        }
+    },
+
+    getSalesStats: async (params = {}) => {
+        try {
+            let query = supabase.from('sales').select('total_price, quantity');
+
+            if (params.startDate) query = query.gte('sale_date', params.startDate instanceof Date ? params.startDate.toISOString() : params.startDate);
+            if (params.endDate) query = query.lte('sale_date', params.endDate instanceof Date ? params.endDate.toISOString() : params.endDate);
+
+            const { data, error } = await query;
+            if (error) throw error;
+
+            const totalSales = (data || []).reduce((sum, s) => sum + parseFloat(s.total_price || 0), 0);
+            const periodQuantity = (data || []).reduce((sum, s) => sum + parseInt(s.quantity || 0, 10), 0);
+
+            return {
+                data: {
+                    periodSales: totalSales,
+                    periodQuantity: periodQuantity,
+                    totalSales: totalSales,
+                    growthRate: 0
+                }
+            };
+        } catch (error) {
+            console.error('Get sales stats error:', error);
+            throw error;
+        }
+    },
+
+    getDailySales: (params) => saleService.getSalesHistory(params),
+    getWeeklySales: (params) => saleService.getSalesHistory(params),
+    getMonthlySales: (params) => saleService.getSalesHistory(params)
 };
 
 export default saleService;
