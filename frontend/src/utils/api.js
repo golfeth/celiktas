@@ -185,6 +185,43 @@ export const dashboardAPI = {
   deleteServiceTransaction: serviceDataService.deleteServiceTransaction,
   saveServiceData: serviceDataService.saveServiceData,
   getCashIncome: cashService.getManualRevenue,
+  saveCashOperations: async (data) => {
+    const { income, removedIncome, expenses, removedExpenses, date } = data;
+    const dateStr = typeof date === 'string' ? date : date.toISOString().split('T')[0];
+
+    // Process income removals first
+    if (removedIncome && removedIncome.length > 0) {
+      await cashService.deleteManualRevenueBatch(removedIncome, dateStr);
+    }
+    // Process expense removals first
+    if (removedExpenses && removedExpenses.length > 0) {
+      await cashService.deleteExpenseBatch(removedExpenses, dateStr);
+    }
+    // Process new/updated income
+    if (income && income.length > 0) {
+      for (const item of income) {
+        const itemData = { ...item, date: dateStr, type: 'income' };
+        if (item.isNew && !item.id) {
+          await cashService.addManualRevenue(itemData);
+        } else {
+          await cashService.updateManualRevenue(item.id, itemData);
+        }
+      }
+    }
+    // Process new/updated expenses
+    if (expenses && expenses.length > 0) {
+      for (const item of expenses) {
+        const itemData = { ...item, date: dateStr };
+        if (item.isNew && !item.id) {
+          await cashService.addExpense(itemData);
+        } else {
+          await cashService.updateExpense(item.id, itemData);
+        }
+      }
+    }
+    try { await dashboardService.saveFinancialSummary(dateStr); } catch (e) { /* non-critical */ }
+    return { success: true };
+  },
   addCashIncome: (data) => cashService.addManualRevenue({ ...data, type: 'income' }),
   updateCashIncome: (id, data) => cashService.updateManualRevenue(id, { ...data, type: 'income' }),
   deleteCashIncome: cashService.deleteManualRevenue,
@@ -192,7 +229,7 @@ export const dashboardAPI = {
     const { income, removed, date } = data;
     // Process removals first
     if (removed && removed.length > 0) {
-      await cashService.deleteManualRevenueBatch(removed);
+      await cashService.deleteManualRevenueBatch(removed, date);
     }
     // Process new/updated income
     if (income && income.length > 0) {
@@ -205,13 +242,14 @@ export const dashboardAPI = {
         }
       }
     }
+    try { await dashboardService.saveFinancialSummary(date); } catch (e) { /* non-critical */ }
     return { success: true };
   },
   saveCashExpenses: async (data) => {
     const { expenses, removed, date } = data;
     // Process removals first
     if (removed && removed.length > 0) {
-      await cashService.deleteExpenseBatch(removed);
+      await cashService.deleteExpenseBatch(removed, date);
     }
     // Process new/updated expenses
     if (expenses && expenses.length > 0) {
@@ -224,6 +262,7 @@ export const dashboardAPI = {
         }
       }
     }
+    try { await dashboardService.saveFinancialSummary(date); } catch (e) { /* non-critical */ }
     return { success: true };
   },
   getSoldProductsQuantity: dashboardService.getSoldProductsQuantity,

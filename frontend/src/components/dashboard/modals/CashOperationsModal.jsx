@@ -5,8 +5,8 @@ const CashOperationsModal = ({
     show,
     onClose,
     loading,
-    savingIncome,
-    savingExpenses,
+    savingCashIncome,
+    savingCashExpenses,
     incomeDraft = [],
     expenseDraft = [],
     incomeRemoved = [],
@@ -15,11 +15,10 @@ const CashOperationsModal = ({
     addIncomeDraft,
     removeIncomeDraft,
     handleIncomeDraftChange,
-    handleSaveIncome,
     addExpenseDraft,
     removeExpenseDraft,
     handleExpenseDraftChange,
-    handleSaveExpenses,
+    handleSaveCashOperations,
     getTotalAmount
 }) => {
     if (!show) return null;
@@ -42,7 +41,7 @@ const CashOperationsModal = ({
                             onClick={onClose}
                             className="self-start inline-flex items-center justify-center rounded-full border border-gray-200 bg-white p-2 text-gray-500 hover:text-gray-700 hover:border-gray-300 transition-colors"
                             aria-label="Kapat"
-                            disabled={savingIncome || savingExpenses}
+                            disabled={savingCashIncome || savingCashExpenses}
                         >
                             <X className="w-5 h-5" />
                         </button>
@@ -69,7 +68,7 @@ const CashOperationsModal = ({
                                     <button
                                         type="button"
                                         onClick={addIncomeDraft}
-                                        disabled={savingIncome}
+                                        disabled={savingCashIncome}
                                         className="inline-flex items-center gap-2 rounded-lg bg-green-600 px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-green-700 disabled:cursor-not-allowed disabled:opacity-60"
                                     >
                                         <Plus className="w-4 h-4" />
@@ -122,7 +121,7 @@ const CashOperationsModal = ({
                                                         type="button"
                                                         onClick={() => removeIncomeDraft(income.tempId || income.id)}
                                                         className="inline-flex items-center justify-center gap-2 rounded-lg border border-red-200 px-4 py-3 text-sm font-medium text-red-600 transition-colors hover:border-red-300 hover:bg-red-50 hover:text-red-700"
-                                                        disabled={savingIncome}
+                                                        disabled={savingCashIncome}
                                                         title="Bu geliri sil"
                                                     >
                                                         <X className="w-4 h-4" />
@@ -151,7 +150,7 @@ const CashOperationsModal = ({
                                     <button
                                         type="button"
                                         onClick={addExpenseDraft}
-                                        disabled={savingExpenses}
+                                        disabled={savingCashExpenses}
                                         className="inline-flex items-center gap-2 rounded-lg bg-red-600 px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-60"
                                     >
                                         <Plus className="w-4 h-4" />
@@ -204,7 +203,7 @@ const CashOperationsModal = ({
                                                         type="button"
                                                         onClick={() => removeExpenseDraft(expense.tempId || expense.id)}
                                                         className="inline-flex items-center justify-center gap-2 rounded-lg border border-red-200 px-4 py-3 text-sm font-medium text-red-600 transition-colors hover:border-red-300 hover:bg-red-50 hover:text-red-700"
-                                                        disabled={savingExpenses}
+                                                        disabled={savingCashExpenses}
                                                         title="Bu gideri sil"
                                                     >
                                                         <X className="w-4 h-4" />
@@ -250,27 +249,17 @@ const CashOperationsModal = ({
                             <button
                                 type="button"
                                 onClick={onClose}
-                                disabled={savingIncome || savingExpenses}
+                                disabled={savingCashIncome || savingCashExpenses}
                                 className="inline-flex items-center justify-center rounded-lg border border-gray-300 px-5 py-2.5 text-sm font-medium text-gray-700 transition-colors hover:bg-gray-100 disabled:cursor-not-allowed disabled:opacity-60"
                             >
                                 Kapat
                             </button>
                             <button
-                                onClick={async () => {
-                                    if (incomeDraft.length > 0 || incomeRemoved.length > 0) {
-                                        await handleSaveIncome();
-                                    }
-                                    if (expenseDraft.length > 0 || expenseRemoved.length > 0) {
-                                        await handleSaveExpenses();
-                                    }
-                                    if (incomeDraft.length === 0 && expenseDraft.length === 0 && incomeRemoved.length === 0 && expenseRemoved.length === 0) {
-                                        onClose();
-                                    }
-                                }}
-                                disabled={savingIncome || savingExpenses}
+                                onClick={handleSaveCashOperations}
+                                disabled={savingCashIncome || savingCashExpenses}
                                 className="inline-flex items-center justify-center rounded-lg bg-blue-600 px-6 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-60"
                             >
-                                {(savingIncome || savingExpenses) ? 'Kaydediliyor...' : 'Kaydet'}
+                                {(savingCashIncome || savingCashExpenses) ? 'Kaydediliyor...' : 'Kaydet'}
                             </button>
                         </div>
                     </div>

@@ -47,16 +47,21 @@ export const serviceDataService = {
         }
     },
 
-    saveServiceData: async (payload) => {
+saveServiceData: async (payload) => {
         try {
             const { income, expenses, removed, date } = payload;
             const { data: { user } } = await supabase.auth.getUser();
 
-            const operations = [];
-
-            // Delete removed items
+            // Delete removed items FIRST (before inserts/updates)
             if (removed && removed.length > 0) {
-                operations.push(supabase.from('service_transactions').delete().in('id', removed));
+                const { error: deleteError } = await supabase
+                    .from('service_transactions')
+                    .delete()
+                    .in('id', removed);
+                if (deleteError) {
+                    console.error('Delete service transactions error:', deleteError);
+                    throw deleteError;
+                }
             }
 
             // Handle Income
@@ -68,8 +73,14 @@ export const serviceDataService = {
                     id: item.id, date, type: 'income', name: item.name, amount: parseFloat(item.amount), created_by: user?.id
                 }));
 
-                if (newIncome.length > 0) operations.push(supabase.from('service_transactions').insert(newIncome));
-                if (existingIncome.length > 0) operations.push(supabase.from('service_transactions').upsert(existingIncome));
+                if (newIncome.length > 0) {
+                    const { error: insertError } = await supabase.from('service_transactions').insert(newIncome);
+                    if (insertError) throw insertError;
+                }
+                if (existingIncome.length > 0) {
+                    const { error: upsertError } = await supabase.from('service_transactions').upsert(existingIncome);
+                    if (upsertError) throw upsertError;
+                }
             }
 
             // Handle Expenses
@@ -81,11 +92,16 @@ export const serviceDataService = {
                     id: item.id, date, type: 'expense', name: item.name, amount: parseFloat(item.amount), created_by: user?.id
                 }));
 
-                if (newExpenses.length > 0) operations.push(supabase.from('service_transactions').insert(newExpenses));
-                if (existingExpenses.length > 0) operations.push(supabase.from('service_transactions').upsert(existingExpenses));
+                if (newExpenses.length > 0) {
+                    const { error: insertError } = await supabase.from('service_transactions').insert(newExpenses);
+                    if (insertError) throw insertError;
+                }
+                if (existingExpenses.length > 0) {
+                    const { error: upsertError } = await supabase.from('service_transactions').upsert(existingExpenses);
+                    if (upsertError) throw upsertError;
+                }
             }
 
-            await Promise.all(operations);
             await dashboardService.saveFinancialSummary(date);
 
             return { success: true };

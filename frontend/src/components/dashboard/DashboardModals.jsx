@@ -41,14 +41,14 @@ const DashboardModals = ({
     addCashIncomeDraft,
     removeCashIncomeDraft,
     handleCashIncomeDraftChange,
-    handleSaveCashIncome,
+    savingCashIncome,
     cashExpenseDraft,
     cashExpenseRemoved,
     savingCashExpenses,
     addCashExpenseDraft,
     removeCashExpenseDraft,
     handleCashExpenseDraftChange,
-    handleSaveCashExpenses,
+    handleSaveCashOperations,
     // Service Data
     showServiceDataModal,
     setShowServiceDataModal,
@@ -102,11 +102,12 @@ const DashboardModals = ({
                 addIncomeDraft={addCashIncomeDraft}
                 removeIncomeDraft={removeCashIncomeDraft}
                 handleIncomeDraftChange={handleCashIncomeDraftChange}
-                handleSaveIncome={handleSaveCashIncome}
                 addExpenseDraft={addCashExpenseDraft}
                 removeExpenseDraft={removeCashExpenseDraft}
                 handleExpenseDraftChange={handleCashExpenseDraftChange}
-                handleSaveExpenses={handleSaveCashExpenses}
+                handleSaveCashOperations={handleSaveCashOperations}
+                savingCashIncome={savingCashIncome}
+                savingCashExpenses={savingCashExpenses}
                 getTotalAmount={getTotalAmount}
             />
 

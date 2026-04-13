@@ -256,35 +256,46 @@ const useDashboardModals = (
         setCashExpenseDirty(true);
     };
 
-    const handleSaveCashExpenses = async () => {
+    // Unified cash operations save handler (income + expenses together)
+    const handleSaveCashOperations = async () => {
         setSavingCashExpenses(true);
+        setSavingCashIncome(true);
         try {
+            const validIncome = cashIncomeDraft.filter(income => income.description && income.amount > 0);
             const validExpenses = cashExpenseDraft.filter(expense => expense.description && expense.amount > 0);
-            if (validExpenses.length === 0 && cashExpenseRemoved.length === 0) {
+
+            if (validIncome.length === 0 && validExpenses.length === 0 && cashIncomeRemoved.length === 0 && cashExpenseRemoved.length === 0) {
+                setShowCashIncomeModal(false);
                 setShowExpenseListModal(false);
+                setCashIncomeDirty(false);
                 setCashExpenseDirty(false);
                 return;
             }
 
-            await dashboardAPI.saveCashExpenses({
+            const dateStr = startDate.getFullYear() + '-' + String(startDate.getMonth() + 1).padStart(2, '0') + '-' + String(startDate.getDate()).padStart(2, '0');
+
+            await dashboardAPI.saveCashOperations({
+                income: validIncome,
+                removedIncome: cashIncomeRemoved,
                 expenses: validExpenses,
-                removed: cashExpenseRemoved,
-                date: startDate.getFullYear() + '-' + String(startDate.getMonth() + 1).padStart(2, '0') + '-' + String(startDate.getDate()).padStart(2, '0')
+                removedExpenses: cashExpenseRemoved,
+                date: dateStr
             });
 
-            showSuccess('Kasa giderleri kaydedildi');
+            showSuccess('Kasa işlemleri kaydedildi');
+            setShowCashIncomeModal(false);
             setShowExpenseListModal(false);
+            setCashIncomeDirty(false);
             setCashExpenseDirty(false);
             await fetchAdminDashboardData(startDate, endDate);
         } catch (error) {
-            console.error('Cash expenses save error:', error);
-            showError('Kasa giderleri kaydedilemedi: ' + (error.message || 'Bilinmeyen hata'));
+            console.error('Cash operations save error:', error);
+            showError('Kasa işlemleri kaydedilemedi: ' + (error.message || 'Bilinmeyen hata'));
         } finally {
             setSavingCashExpenses(false);
+            setSavingCashIncome(false);
         }
     };
-
-    // Cash income handlers
     const addCashIncomeDraft = () => {
         const newTempId = Date.now();
         setCashIncomeDraft(prev => [...(prev || []), {
@@ -316,34 +327,6 @@ const useDashboardModals = (
         setCashIncomeDirty(true);
     };
 
-    const handleSaveCashIncome = async () => {
-        setSavingCashIncome(true);
-        try {
-            const validIncome = cashIncomeDraft.filter(income => income.description && income.amount > 0);
-            if (validIncome.length === 0 && cashIncomeRemoved.length === 0) {
-                setShowCashIncomeModal(false);
-                setCashIncomeDirty(false);
-                return;
-            }
-
-            await dashboardAPI.saveCashIncome({
-                income: validIncome,
-                removed: cashIncomeRemoved,
-                date: startDate.getFullYear() + '-' + String(startDate.getMonth() + 1).padStart(2, '0') + '-' + String(startDate.getDate()).padStart(2, '0')
-            });
-
-            showSuccess('Kasa gelirleri kaydedildi');
-            setShowCashIncomeModal(false);
-            setCashIncomeDirty(false);
-            await fetchAdminDashboardData(startDate, endDate);
-        } catch (error) {
-            console.error('Cash income save error:', error);
-            showError('Kasa gelirleri kaydedilemedi: ' + (error.message || 'Bilinmeyen hata'));
-        } finally {
-            setSavingCashIncome(false);
-        }
-    };
-
     return {
         // Modal states
         showActiveCustomersModal, setShowActiveCustomersModal,
@@ -371,7 +354,6 @@ const useDashboardModals = (
         cashExpenseModalLoading, setCashExpenseModalLoading,
         addCashExpenseDraft,
         removeCashExpenseDraft, handleCashExpenseDraftChange,
-        handleSaveCashExpenses,
 
         // Cash income states
         cashIncomeDraft, cashIncomeRemoved,
@@ -379,7 +361,9 @@ const useDashboardModals = (
         cashIncomeModalLoading, setCashIncomeModalLoading,
         addCashIncomeDraft,
         removeCashIncomeDraft, handleCashIncomeDraftChange,
-        handleSaveCashIncome,
+
+        // Unified cash operations save
+        handleSaveCashOperations,
 
         // Handlers
         handleSoldQuantityClick,
