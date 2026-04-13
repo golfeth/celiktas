@@ -287,7 +287,7 @@ export const transactionAPI = {
     const formattedPayments = (res.data.systemFlows.payments || []).map(p => ({
       ...p,
       amount: p.amount || 0,
-      customerName: p.customerName || p.customer_name || p.customers?.name || 'Bilinmeyen',
+      customerName: p.customerName || p.customer_name || (p.customers ? `${p.customers.first_name || ''} ${p.customers.last_name || ''}`.trim() : null) || 'Bilinmeyen',
       transactionType: p.type === 'payment' || p.amount > 0 ? 'Ödeme alındı' : 'Ödeme türü',
       date: p.transaction_date || p.created_at,
       isPayment: true
@@ -312,7 +312,7 @@ export const transactionAPI = {
     ].sort((a, b) => new Date(b.date) - new Date(a.date));
 
     const formattedPayments = (res.data.systemFlows.payments || []).map(p => ({
-      ...p, amount: p.amount || 0, customerName: p.customerName || p.customer_name || p.customers?.name || 'Bilinmeyen', transactionType: 'Ödeme alındı', date: p.transaction_date || p.created_at, isPayment: true
+      ...p, amount: p.amount || 0, customerName: p.customerName || p.customer_name || (p.customers ? `${p.customers.first_name || ''} ${p.customers.last_name || ''}`.trim() : null) || 'Bilinmeyen', transactionType: 'Ödeme alındı', date: p.transaction_date || p.created_at, isPayment: true
     }));
 
     return { balanceTransactions: formattedPayments, sales: formattedSales };
@@ -333,7 +333,7 @@ export const transactionAPI = {
     ].sort((a, b) => new Date(b.date) - new Date(a.date));
 
     const formattedPayments = (res.data.systemFlows.payments || []).map(p => ({
-      ...p, amount: p.amount || 0, customerName: p.customerName || p.customer_name || p.customers?.name || 'Bilinmeyen', transactionType: 'Ödeme alındı', date: p.transaction_date || p.created_at, isPayment: true
+      ...p, amount: p.amount || 0, customerName: p.customerName || p.customer_name || (p.customers ? `${p.customers.first_name || ''} ${p.customers.last_name || ''}`.trim() : null) || 'Bilinmeyen', transactionType: 'Ödeme alındı', date: p.transaction_date || p.created_at, isPayment: true
     }));
 
     return { balanceTransactions: formattedPayments, sales: formattedSales };

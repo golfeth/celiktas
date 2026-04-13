@@ -59,7 +59,7 @@ export const dashboardService = {
                 supabase.from('daily_expenses').select('*').gte('date', startDateStr).lte('date', endDateStr).order('date', { ascending: false }),
                 supabase.from('sales').select('*, products(id, name, brand, cost, price)').gte('sale_date', startDate.toISOString()).lte('sale_date', endDate.toISOString()),
                 supabase.from('car_sales').select('*, products(id, name, brand, cost, price), cars(id, plate)').gte('sale_date', startDate.toISOString()).lte('sale_date', endDate.toISOString()),
-                supabase.from('customers').select('id, name, phone, balance')
+                supabase.from('customers').select('id, first_name, last_name, phone, balance')
             ]);
 
             if (serviceRes.error) throw serviceRes.error;
@@ -140,7 +140,7 @@ export const dashboardService = {
                     source: 'payment',
                     type: 'income',
                     date: t.transaction_date || t.created_at || new Date().toISOString(),
-                    customerName: (customers || []).find(c => String(c.id) === String(t.customer_id))?.name || t.customers?.name || t.customer_name || 'Bilinmeyen Müşteri'
+                    customerName: (() => { const c = (customers || []).find(c => String(c.id) === String(t.customer_id)); return c ? `${c.first_name || ''} ${c.last_name || ''}`.trim() : (t.customers ? `${t.customers.first_name || ''} ${t.customers.last_name || ''}`.trim() : null) || t.customer_name || 'Bilinmeyen Müşteri'; })()
                 }))
             ].sort((a, b) => new Date(b.date || b.transaction_date || b.created_at) - new Date(a.date || a.transaction_date || a.created_at));
 
@@ -194,8 +194,8 @@ export const dashboardService = {
                         payments: (balanceTransactions || []).filter(t => t.type === 'payment').map(t => ({
                             ...t,
                             date: t.transaction_date || t.created_at || new Date().toISOString(),
-                            customerName: (customers || []).find(c => String(c.id) === String(t.customer_id))?.name || t.customers?.name || t.customer_name || 'Bilinmeyen Müşteri',
-                            phone: (customers || []).find(c => String(c.id) === String(t.customer_id))?.phone || t.phone || ''
+                            customerName: (() => { const c = (customers || []).find(c => String(c.id) === String(t.customer_id)); return c ? `${c.first_name || ''} ${c.last_name || ''}`.trim() : (t.customers ? `${t.customers.first_name || ''} ${t.customers.last_name || ''}`.trim() : null) || t.customer_name || 'Bilinmeyen Müşteri'; })(),
+                            phone: (() => { const c = (customers || []).find(c => String(c.id) === String(t.customer_id)); return c ? c.phone || '' : ''; })()
                         })),
                         transfers: [],
                         returns: []

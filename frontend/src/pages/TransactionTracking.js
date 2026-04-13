@@ -455,8 +455,7 @@ const TransactionTracking = () => {
                                             </div>
                                         </div>
                                         <div className="text-right">
-                                            <p className={`font-bold text-green-600`}>
-                                                {transaction.transactionType.includes('Ödeme alındı') ? '-' : '+'}
+                                            <p className="font-bold text-green-600">
                                                 {transaction.amount.toLocaleString('tr-TR', {
                                                     minimumFractionDigits: 2,
                                                     maximumFractionDigits: 2
