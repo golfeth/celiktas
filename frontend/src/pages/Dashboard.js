@@ -81,7 +81,7 @@ const Dashboard = () => {
                                 dateFilter={dateFilter}
                                 getTotalAmount={getTotalAmount}
                                 onServiceDataModalOpen={() => modalProps.setShowServiceDataModal(true)}
-                                onExpenseListModalOpen={() => modalProps.setShowExpenseListModal(true)}
+                                onExpenseListModalOpen={() => { modalProps.setShowCashIncomeModal(true); modalProps.setShowExpenseListModal(true); }}
                                 setCashExpenseModalLoading={modalProps.setCashExpenseModalLoading}
                                 setShowActiveCustomersModal={modalProps.setShowActiveCustomersModal}
                                 setShowProfitModal={modalProps.setShowProfitModal}
@@ -96,7 +96,7 @@ const Dashboard = () => {
                                 dateFilter={dateFilter}
                                 getTotalAmount={getTotalAmount}
                                 onServiceDataModalOpen={() => modalProps.setShowServiceDataModal(true)}
-                                onExpenseListModalOpen={() => modalProps.setShowExpenseListModal(true)}
+                                onExpenseListModalOpen={() => { modalProps.setShowCashIncomeModal(true); modalProps.setShowExpenseListModal(true); }}
                                 setCashExpenseModalLoading={modalProps.setCashExpenseModalLoading}
                                 setShowActiveCustomersModal={modalProps.setShowActiveCustomersModal}
                                 setShowProfitModal={modalProps.setShowProfitModal}
@@ -112,8 +112,8 @@ const Dashboard = () => {
                             dateFilter={dateFilter}
                             getTotalAmount={getTotalAmount}
                             onServiceDataModalOpen={() => modalProps.setShowServiceDataModal(true)}
-                            onExpenseListModalOpen={() => modalProps.setShowExpenseListModal(true)}
-                            onCashIncomeModalOpen={() => modalProps.setShowCashIncomeModal(true)}
+                            onExpenseListModalOpen={() => { modalProps.setShowCashIncomeModal(true); modalProps.setShowExpenseListModal(true); }}
+                            onCashIncomeModalOpen={() => { modalProps.setShowCashIncomeModal(true); modalProps.setShowExpenseListModal(true); }}
                             setCashExpenseModalLoading={modalProps.setCashExpenseModalLoading}
                             setShowActiveCustomersModal={modalProps.setShowActiveCustomersModal}
                             setShowProfitModal={modalProps.setShowProfitModal}
@@ -130,7 +130,7 @@ const Dashboard = () => {
                             dateFilter={dateFilter}
                             getTotalAmount={getTotalAmount}
                             onServiceDataModalOpen={() => modalProps.setShowServiceDataModal(true)}
-                            onExpenseListModalOpen={() => modalProps.setShowExpenseListModal(true)}
+                            onExpenseListModalOpen={() => { modalProps.setShowCashIncomeModal(true); modalProps.setShowExpenseListModal(true); }}
                             setCashExpenseModalLoading={modalProps.setCashExpenseModalLoading}
                             setShowActiveCustomersModal={modalProps.setShowActiveCustomersModal}
                             setShowProfitModal={modalProps.setShowProfitModal}

@@ -157,21 +157,19 @@ const useDashboardModals = (
     };
 
     const removeServiceDraftItem = (type, id) => {
-        setServiceFormDraft(prev => {
-            const itemToRemove = prev[type]?.find(item => item.id === id);
+        const itemToRemove = serviceFormDraft[type]?.find(item => item.id === id);
 
-            if (itemToRemove && !itemToRemove.isNew) {
-                setServiceFormRemoved(prevRemoved => ({
-                    ...prevRemoved,
-                    [type]: [...(prevRemoved[type] || []), id]
-                }));
-            }
+        if (itemToRemove && !itemToRemove.isNew) {
+            setServiceFormRemoved(prevRemoved => ({
+                ...prevRemoved,
+                [type]: [...(prevRemoved[type] || []), id]
+            }));
+        }
 
-            return {
-                ...prev,
-                [type]: prev[type].filter(item => item.id !== id)
-            };
-        });
+        setServiceFormDraft(prev => ({
+            ...prev,
+            [type]: prev[type].filter(item => item.id !== id)
+        }));
         setServiceFormDirty(true);
     };
 
@@ -237,15 +235,13 @@ const useDashboardModals = (
     };
 
     const removeCashExpenseDraft = (id) => {
-        setCashExpenseDraft(prev => {
-            const itemToRemove = prev?.find(item => item.id === id || item.tempId === id);
+        const itemToRemove = cashExpenseDraft?.find(item => item.id === id || item.tempId === id);
 
-            if (itemToRemove && !itemToRemove.isNew) {
-                setCashExpenseRemoved(prevRemoved => [...(prevRemoved || []), itemToRemove.id]);
-            }
+        if (itemToRemove && !itemToRemove.isNew) {
+            setCashExpenseRemoved(prevRemoved => [...(prevRemoved || []), itemToRemove.id]);
+        }
 
-            return prev.filter(item => item.id !== id && item.tempId !== id);
-        });
+        setCashExpenseDraft(prev => prev.filter(item => item.id !== id && item.tempId !== id));
         setCashExpenseDirty(true);
     };
 
@@ -308,15 +304,13 @@ const useDashboardModals = (
     };
 
     const removeCashIncomeDraft = (id) => {
-        setCashIncomeDraft(prev => {
-            const itemToRemove = prev?.find(item => item.id === id || item.tempId === id);
+        const itemToRemove = cashIncomeDraft?.find(item => item.id === id || item.tempId === id);
 
-            if (itemToRemove && !itemToRemove.isNew) {
-                setCashIncomeRemoved(prevRemoved => [...(prevRemoved || []), itemToRemove.id]);
-            }
+        if (itemToRemove && !itemToRemove.isNew) {
+            setCashIncomeRemoved(prevRemoved => [...(prevRemoved || []), itemToRemove.id]);
+        }
 
-            return prev.filter(item => item.id !== id && item.tempId !== id);
-        });
+        setCashIncomeDraft(prev => prev.filter(item => item.id !== id && item.tempId !== id));
         setCashIncomeDirty(true);
     };
 
